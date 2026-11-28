@@ -24,6 +24,10 @@ Raw sheets (tools/raw):
   crowd.png   Google gemini-3.1-flash-image edit with six weapon icons from the atlas as the style reference,
               3 x 2 cells on magenta: three flails and three polearms; cell 0 (a light flail) is the Flail, cell 1
               (a spiked ball) the Morning Star, cell 3 the Glaive, cell 5 (blackened steel, brass) the Halberd.
+  twinblades.png  Google gemini-3.1-flash-image edit with six weapon icons from the atlas (and a first try's one good
+              twinblade) as the style reference, 3 x 2 cells on magenta: six double-bladed swords; cell 4 (curved
+              blades, red grip; the user's pick) is the Twinblade, cell 1 (brass guards) the Dervish Blade, cell 2
+              (blackened steel, a moonstone in the grip) the Moonsteel Twinblade.
 Then it rewrites assets/meta.json and the inline `const META = ...` line in index.html.
 """
 import ast, json, pathlib, re, sys
@@ -57,6 +61,7 @@ SHEETS = [
     ("scrolls.png", 3, 2, [(0, "frostscroll")]),
     ("crossbows.png", 3, 2, [(0, "crossbow"), (2, "arbalest")]),
     ("crowd.png", 3, 2, [(0, "flail"), (1, "morningstar"), (3, "glaive"), (5, "halberd")]),
+    ("twinblades.png", 3, 2, [(4, "twinblade"), (1, "dervishblade"), (2, "moonblade")]),
 ]
 
 

@@ -68,7 +68,7 @@
     <h2>Crossbows</h2>
     <button class="sc" id="sbXbow"><b>Crossbows</b>Depth 18, in the middle of the level's big room, with the three best ranged weapons: the Gilded Arbalest equipped (key 5: 62–104 a bolt, a long 1.4 s reload), the Heavy Crossbow (key 4) and the War Bow (key 2) to compare. Two skeletons, two ghouls and two Pit Demons sleep around you; a hit wakes one. The bar shows each weapon's damage, reload and draw, the last shot and a tally per weapon. Key 1 is your longsword.</button>
     <h2>Weapons</h2>
-    <button class="sc" id="sbArmoury"><b>The armoury</b>A hand-made level: you stand in a big hall with one ordinary (common) piece of every weapon and armor type laid out on the floor in rows, from the Short Sword to the Gilded Arbalest, flails and polearms included, plus fire bombs and scrolls of frost, and 10 health potions in your pack. Up the corridor to the north (up on screen): five rooms of monster packs, ever stronger (depths 3, 6, 9, 12, 15; 5 to 12 monsters, champions in the last two). Down to the south: five small rooms of one or two monsters each, ever stronger (the same depths). Pick a weapon and try it on a crowd or on a single foe.</button>
+    <button class="sc" id="sbArmoury"><b>The armoury</b>A hand-made level: you stand in a big hall with one ordinary (common) piece of every weapon and armor type laid out on the floor in rows, from the Short Sword to the Gilded Arbalest, flails, polearms and twinblades included, plus fire bombs and scrolls of frost, and 10 health potions in your pack. Up the corridor to the north (up on screen): five rooms of monster packs, ever stronger (depths 3, 6, 9, 12, 15; 5 to 12 monsters, champions in the last two). Down to the south: five small rooms of one or two monsters each, ever stronger (the same depths). Pick a weapon and try it on a crowd or on a single foe.</button>
     <h2>Characters</h2>
     <button class="sc" id="sbLooks2"><b>Character viewer</b>Walk around an empty big room as any character that has a sprite sheet: the hero, the monsters and the Keepers of the Crypt. Pick the look in the bar; click to walk, and watch every direction.</button>
     <h2>Lakes</h2>
@@ -344,7 +344,7 @@
     for (const r of [hall, ...north, ...south]) { brazier(r.x, r.y); brazier(r.x + r.w - 1, r.y + r.h - 1); if (r === hall) { brazier(r.x + r.w - 1, r.y); brazier(r.x, r.y + r.h - 1); } }
     // the floor: every weapon type (by kind, then depth), then every armor type, then bombs and scrolls, in rows
     const keys = Object.keys(BASES).filter(k => BASES[k].slot !== 'ring' && BASES[k].slot !== 'amulet');
-    const order = ['sword', 'axe', 'flail', 'polearm', 'bow', 'head', 'chest', 'hands', 'feet'], grp = k => BASES[k].kind || BASES[k].slot;
+    const order = ['sword', 'axe', 'flail', 'polearm', 'twinblade', 'bow', 'head', 'chest', 'hands', 'feet'], grp = k => BASES[k].kind || BASES[k].slot;
     keys.sort((a, b) => order.indexOf(grp(a)) - order.indexOf(grp(b)) || BASES[a].lvl - BASES[b].lvl);
     const rows = []; for (const k of keys) { const g = grp(k); if (!rows.length || rows[rows.length - 1].g !== g) rows.push({ g, ks: [] }); rows[rows.length - 1].ks.push(k); }
     rows.push({ g: 'use', its: [makeBombs(10), makeBombs(10), makePotion('frost', 5), makePotion('frost', 5)] });

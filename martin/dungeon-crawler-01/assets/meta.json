@@ -416,6 +416,18 @@
   "halberd": [
    0,
    864
+  ],
+  "twinblade": [
+   96,
+   864
+  ],
+  "dervishblade": [
+   192,
+   864
+  ],
+  "moonblade": [
+   288,
+   864
   ]
  },
  "props": {

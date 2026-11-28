@@ -221,7 +221,7 @@ The picker (*Crypt Sandbox*) groups the scenarios:
 - **Weapons:**
   - **The armoury** (`sbArmoury`, `armouryMap`): a level of its own, made by the sandbox (not `buildLevel`), 200 ×
     200 tiles at depth 9. A hall of 22 × 22 tiles with a brazier in each corner; on its floor, in rows by group (swords,
-    axes, flails, polearms, bows, helms, body armor, gloves, boots), one common item of every weapon and armor type,
+    axes, flails, polearms, twinblades, bows, helms, body armor, gloves, boots), one common item of every weapon and armor type,
     each rolled at its own unlock depth, and a last row of two stacks of 10 fire bombs and two of 5 scrolls of frost.
     The test hero stands in the free strip along the hall's east side with 10 health potions. North (up on screen,
     smaller x and y): a chain of five 12 × 12 **pack rooms**, each joined to the one before by a 2-wide L corridor,
@@ -1524,12 +1524,12 @@ for a fixed amount (see [Fire bombs](#fire-bombs)).
 
 Every hit deals at least 1 damage.
 
-**Melee (swords, axes, flails, polearms, bare hands).** Right-click a monster to walk into range and strike it; holding the
+**Melee (swords, axes, flails, polearms, twinblades, bare hands).** Right-click a monster to walk into range and strike it; holding the
 button keeps attacking. Right-clicking empty ground swings at once toward the cursor. A swing hits *every*
 monster within reach and inside the arc, 0.08 s into a 0.24 s animation (a flail's spin 0.32 s). Monsters right next to the hero are
 hit regardless of angle. Only the **main target** takes full damage; every other monster hit takes a share by
-weapon type (`KIND_CLEAVE`: 25 % for swords and bare hands, `CLEAVE`; 40 % for axes; 35 % for polearms; all of it
-for flails). The main target is the clicked monster; for a swing at the ground (or if the clicked monster isn't
+weapon type (`KIND_CLEAVE`: 25 % for swords and bare hands, `CLEAVE`; 40 % for axes and twinblades; 35 % for
+polearms; all of it for flails). The main target is the clicked monster; for a swing at the ground (or if the clicked monster isn't
 in the swing), it is the hit monster closest to the aim direction (nearer one on a near-tie). Each monster
 gets its own damage and crit roll, then its own armor reduction.
 
@@ -1539,6 +1539,7 @@ gets its own damage and crit roll, then its own armor reduction.
 | Axe | 1.45 | 1.25 rad (wide cleave, 40 %) |
 | Flail | 1.5 | π (all around; every monster full; knocks back) |
 | Polearm | 2.5 | 0.8 rad (a little narrower than a sword: its strength is the reach; the others 35 %) |
+| Twinblade | 1.5 | 1.1 rad in front **and** 1.1 rad behind (`back`; the others 40 %) |
 | Bare hands | 1.25 | 0.8 rad |
 
 **Crowd weapons** (since v154) are for when many monsters close in. A **flail** spins all the way round: every
@@ -1551,8 +1552,14 @@ sword's (since v157; it was a 180° sweep at 2.3 tiles), its target taking the f
 a glancing 35 % (since v158; it was all of it, which made it the strongest weapon against any group of two or more), at about 85 % of a sword's damage per second on one. Knockback is meant to become a
 possible magic affix later (the item's `knock`). In the Rift another player's monster is thrown by its owner's game
 (`kn`). Their swings sound heavier (a whirl for the flail), and the swing's slash is drawn as a full circle for a
-flail and wider for a polearm. Flails and polearms share one drop group (`ITEM_GROUP`: `crowd`), so together they
-drop about as often as swords, axes or bows.
+flail and wider for a polearm. A **twinblade** (since v176) has a blade at each end of the grip: its swing cuts a wide
+arc in front (1.1 rad each side, wider than a sword's) and the same arc straight behind the hero (`KIND_INFO.back`,
+checked in `resolveSwing`), so it suits being surrounded front and back, but misses monsters at the hero's sides. It
+hits harder than a flail of its depth (Twinblade 13.5 damage per second on one monster at depth 4, where a Flail
+does 10; about 83 % of an axe of its depth) and takes 0.28 s to swing; two slashes are drawn, the rear one sweeping
+behind the hero, with a double cut of a sound. In the Rift its swing's `b` carries the rear arc to the others.
+Flails, polearms and twinblades share one drop group (`ITEM_GROUP`: `crowd`), so together they drop about as often
+as swords, axes or bows.
 
 **Ranged (bows).** A right click fires an arrow at the hovered monster, or toward the cursor. The hero first
 **draws the bow**, standing still, for `BOW_DRAW.base + BOW_DRAW.perCd × (cooldown − 0.6)` s (0.15 s for a Short
@@ -1709,6 +1716,9 @@ sources (`LOOT_PLUS`, below). Every type has its own icon.
 | Glaive | polearm | 16–26, 0.95 s | 6 |
 | Morning Star | flail | 16–28, 1.1 s, knock 0.7 | 10 |
 | Halberd | polearm | 30–46, 1.0 s | 13 |
+| Twinblade | twinblade | 8–15, 0.85 s | 4 |
+| Dervish Blade | twinblade | 17–29, 0.9 s | 9 |
+| Moonsteel Twinblade | twinblade | 23–38, 0.9 s | 14 |
 | Short Bow | bow | 3–6, 0.6 s | 1 |
 | Hunting Bow | bow | 5–9, 0.65 s | 2 |
 | Yew Longbow | bow | 8–14, 0.75 s | 5 |
@@ -2903,6 +2913,11 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
     atlas on magenta as the style reference: three flails and three polearms. Cell 0 (a light flail, wooden
     handle) is the Flail (`flail`), cell 1 (a spiked ball) the Morning Star (`morningstar`), cell 3 the Glaive
     (`glaive`), cell 5 (blackened steel and brass) the Halberd (`halberd`); rows 9–10 of `items.webp`.
+  - `tools/raw/twinblades.png`: Google `gemini-3.1-flash-image` `edit` (1K, 3:2, ~$0.07; a first try at ~$0.07
+    painted mostly forked blades and only its plain steel one was kept, as a second reference) with six weapon
+    icons from the atlas on magenta as the style reference: six double-bladed swords. Cell 4 (curved blades, a red
+    cloth grip) is the Twinblade (`twinblade`), cell 1 (brass guards) the Dervish Blade (`dervishblade`), cell 2
+    (blackened steel, a moonstone in the grip) the Moonsteel Twinblade (`moonblade`); row 10 of `items.webp`.
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
 - **Dirt and searched bones** (built by `tools/add_props.py`, ~$0.14 for the two used images, ~$0.26 with the
   rejected dirt and the replaced arch-door sheet):

@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v176 — twinblades (2026-11-28)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 176`)*
+
+- A new melee weapon type, the **twinblade**: a blade at each end of the grip, so every swing cuts a wide arc in
+  front of the hero **and the same arc behind**. Three of them: Twinblade (depth 4), Dervish Blade (9), Moonsteel
+  Twinblade (14), harder hitting than a flail, a little under an axe. They drop with the flails and polearms, and
+  the armoury scenario lays them out too.
+
 ## v175 — heroes stand still properly (2026-11-28)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 175`)*
+Commit: 22a7d15
 
 - Every hero look (knight, stocky knight, huntress, woodsman, scout, woodsman with the stick guide) has a
   **standing frame** in all 8 directions: when the hero stops, it stands at rest on both feet, arms relaxed, instead
