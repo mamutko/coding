@@ -505,7 +505,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 176;
+const VERSION = 177;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -944,10 +944,10 @@ const BASES = {
   halberd:      { name: 'Halberd', slot: 'weapon', kind: 'polearm', min: 30, max: 46, cd: 1.0, lvl: 13 },
   greataxe:     { name: 'Great Axe', slot: 'weapon', kind: 'axe', min: 31, max: 53, cd: 1.05, lvl: 14 },
   // twinblades (v176): a blade at each end of the grip, so a swing cuts a wide arc in front AND the same arc behind
-  // (KIND_INFO back); harder hitting than a flail of its depth, a little under an axe on one monster
-  twinblade:    { name: 'Twinblade', slot: 'weapon', kind: 'twinblade', min: 8, max: 15, cd: 0.85, lvl: 4 },
-  dervishblade: { name: 'Dervish Blade', slot: 'weapon', kind: 'twinblade', min: 17, max: 29, cd: 0.9, lvl: 9 },
-  moonblade:    { name: 'Moonsteel Twinblade', slot: 'weapon', kind: 'twinblade', min: 23, max: 38, cd: 0.9, lvl: 14 },
+  // (KIND_INFO back); since v177 (asked for) far harder hitting than anything else of its depth
+  twinblade:    { name: 'Twinblade', slot: 'weapon', kind: 'twinblade', min: 20, max: 40, cd: 0.85, lvl: 4 },
+  dervishblade: { name: 'Dervish Blade', slot: 'weapon', kind: 'twinblade', min: 29, max: 41, cd: 0.9, lvl: 9 },
+  moonblade:    { name: 'Moonsteel Twinblade', slot: 'weapon', kind: 'twinblade', min: 35, max: 50, cd: 0.9, lvl: 14 },
   shortbow:     { name: 'Short Bow', slot: 'weapon', kind: 'bow', min: 3, max: 6, cd: 0.6, lvl: 1 },
   huntingbow:   { name: 'Hunting Bow', slot: 'weapon', kind: 'bow', min: 5, max: 9, cd: 0.65, lvl: 2 },
   longbow:      { name: 'Yew Longbow', slot: 'weapon', kind: 'bow', min: 8, max: 14, cd: 0.75, lvl: 5 },

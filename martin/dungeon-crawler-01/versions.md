@@ -9,13 +9,14 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v176 — twinblades (2026-11-28)
+## v176–v177 — twinblades (2026-11-28)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 176`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 177`)*
 
 - A new melee weapon type, the **twinblade**: a blade at each end of the grip, so every swing cuts a wide arc in
   front of the hero **and the same arc behind**. Three of them: Twinblade (depth 4), Dervish Blade (9), Moonsteel
-  Twinblade (14), harder hitting than a flail, a little under an axe. They drop with the flails and polearms, and
+  Twinblade (14). Since v177 they hit much harder: the Twinblade 20–40, the Dervish Blade 29–41 and the Moonsteel
+  Twinblade 35–50 (12 more each than at first). They drop with the flails and polearms, and
   the armoury scenario lays them out too.
 
 ## v175 — heroes stand still properly (2026-11-28)

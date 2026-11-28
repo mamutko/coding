@@ -1555,8 +1555,9 @@ possible magic affix later (the item's `knock`). In the Rift another player's mo
 flail and wider for a polearm. A **twinblade** (since v176) has a blade at each end of the grip: its swing cuts a wide
 arc in front (1.1 rad each side, wider than a sword's) and the same arc straight behind the hero (`KIND_INFO.back`,
 checked in `resolveSwing`), so it suits being surrounded front and back, but misses monsters at the hero's sides. It
-hits harder than a flail of its depth (Twinblade 13.5 damage per second on one monster at depth 4, where a Flail
-does 10; about 83 % of an axe of its depth) and takes 0.28 s to swing; two slashes are drawn, the rear one sweeping
+hits far harder than anything else of its depth (since v177, as asked: the Twinblade does 35 damage per second on one
+monster from depth 4, where a Flail does 10 and a Bearded Axe 16, as much as a Knight's Greatsword at depth 15;
+the Dervish Blade and Moonsteel Twinblade are each 12 more than at v176) and takes 0.28 s to swing; two slashes are drawn, the rear one sweeping
 behind the hero, with a double cut of a sound. In the Rift its swing's `b` carries the rear arc to the others.
 Flails, polearms and twinblades share one drop group (`ITEM_GROUP`: `crowd`), so together they drop about as often
 as swords, axes or bows.
@@ -1716,9 +1717,9 @@ sources (`LOOT_PLUS`, below). Every type has its own icon.
 | Glaive | polearm | 16–26, 0.95 s | 6 |
 | Morning Star | flail | 16–28, 1.1 s, knock 0.7 | 10 |
 | Halberd | polearm | 30–46, 1.0 s | 13 |
-| Twinblade | twinblade | 8–15, 0.85 s | 4 |
-| Dervish Blade | twinblade | 17–29, 0.9 s | 9 |
-| Moonsteel Twinblade | twinblade | 23–38, 0.9 s | 14 |
+| Twinblade | twinblade | 20–40, 0.85 s | 4 |
+| Dervish Blade | twinblade | 29–41, 0.9 s | 9 |
+| Moonsteel Twinblade | twinblade | 35–50, 0.9 s | 14 |
 | Short Bow | bow | 3–6, 0.6 s | 1 |
 | Hunting Bow | bow | 5–9, 0.65 s | 2 |
 | Yew Longbow | bow | 8–14, 0.75 s | 5 |
