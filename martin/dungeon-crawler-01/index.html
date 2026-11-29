@@ -301,6 +301,9 @@
   #heroList .row button { font-size: 14px; padding: 6px 12px; }
   #heroCfg .looks button.on, #heroCfg .row button.on { border-color: var(--gold); color: #fff; }
   #heroCfg input[type=email], #heroCfg input[type=text] { flex: 1; min-width: 0; }
+  #heroCfg .pubdev { display: flex; gap: 10px; text-align: left; align-items: flex-start; font-size: 14px; line-height: 1.35; cursor: pointer; }
+  #heroCfg .pubdev input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--gold); flex: none; }
+  #heroCfg .pubdev span { color: var(--ink-dim); } #heroCfg .pubdev b { color: var(--ink); font-weight: 400; }
   #heroCfg input::placeholder, #heroCard input::placeholder { color: rgba(232,220,196,0.35); }
   #heroCfg input:focus::placeholder, #heroCard input:focus::placeholder { color: transparent; }   /* (an example, not text to edit: gone on focus) */
   #heroCfg .box:has(.help) { width: min(560px, calc(100% - 32px)); }
@@ -504,7 +507,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 178;
+const VERSION = 179;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6354,6 +6357,15 @@ function openNewHero() {
 $('newBtn').addEventListener('click', () => openNewHero());
 // ---- Signing in: an email, and a sign-in link sent to it; opening the link brings the player back here signed in
 // (account.js follows the sign-in state and loads the server heroes)
+// "This is a public device" (a switch under the sign-in field, off each time the box is opened): nothing of the
+// sign-in is kept once this tab is closed (account.js, accSetPublic). Either way a sign-in ends after 2 weeks unplayed.
+let loginPublic = false;
+function publicSwitch() {
+  const l = document.createElement('label'); l.className = 'pubdev';
+  const c = document.createElement('input'); c.type = 'checkbox'; c.checked = loginPublic; c.addEventListener('change', () => { loginPublic = c.checked; });
+  const t = document.createElement('span'); t.innerHTML = '<b>This is a public device</b><br>Don\'t stay signed in: closing this tab signs you out.';
+  l.append(c, t); return l;
+}
 function openLogin(step = 'pin') {
   const { box, close, row, button } = cfgBox(); const h3 = document.createElement('h3'); box.appendChild(h3);
   const msg = document.createElement('p'); msg.className = 'warn'; msg.style.display = 'none';
@@ -6373,12 +6385,12 @@ function openLogin(step = 'pin') {
     pi.style.textTransform = 'uppercase'; pi.style.letterSpacing = '3px'; setTimeout(() => pi.focus(), 0);
     pi.addEventListener('input', () => { pi.value = pi.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); pi.classList.remove('bad'); });
     const go = button('Use this PIN', async () => { if (!PIN_RE.test(pi.value)) { pi.classList.add('bad'); say('A PIN is two letters and four digits, like JS4821.'); return; }
-      go.disabled = true; go.textContent = 'Signing in…'; const err = await accUsePin(pi.value); go.disabled = false; go.textContent = 'Use this PIN';
+      go.disabled = true; go.textContent = 'Signing in…'; accSetPublic(loginPublic); const err = await accUsePin(pi.value); go.disabled = false; go.textContent = 'Use this PIN';
       if (err) say(err); else close(); });
     pi.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    row(pi, go); box.appendChild(msg);
+    row(pi, go); box.appendChild(msg); box.appendChild(publicSwitch());
     const n = document.createElement('p'); n.className = 'small'; n.style.margin = '0';
-    n.textContent = 'This device remembers the PIN until you sign out, or until you come back more than 48 hours after last playing.';
+    n.textContent = 'Otherwise this device remembers the PIN until you sign out, or until you come back more than 2 weeks after last playing.';
     box.appendChild(n);
     row(button('Cancel', close)).style.justifyContent = 'flex-end';
     return;
@@ -6388,11 +6400,14 @@ function openLogin(step = 'pin') {
     const p = document.createElement('p'); p.style.margin = '0'; p.textContent = 'Sign in to keep heroes on the server and play them from any device. We email you a sign-in link; no password.'; box.appendChild(p);
     const em = document.createElement('input'); em.type = 'email'; em.placeholder = 'Your email'; em.value = ACC.email; em.autocomplete = 'email'; setTimeout(() => em.focus(), 0);
     const go = button('Send link', async () => { const v = em.value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { em.classList.add('bad'); return; }
-      go.disabled = true; go.textContent = 'Sending…'; const err = await accSendLink(v); go.disabled = false; go.textContent = 'Send link';
+      go.disabled = true; go.textContent = 'Sending…'; accSetPublic(loginPublic); const err = await accSendLink(v); go.disabled = false; go.textContent = 'Send link';
       if (err) say(err); else openLogin('sent'); });
     em.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     em.addEventListener('input', () => em.classList.remove('bad'));
-    row(em, go); box.appendChild(msg);
+    row(em, go); box.appendChild(msg); box.appendChild(publicSwitch());
+    const n = document.createElement('p'); n.className = 'small'; n.style.margin = '0';
+    n.textContent = 'Otherwise you stay signed in on this device until you sign out, or until you come back more than 2 weeks after last playing.';
+    box.appendChild(n);
     row(button('Cancel', close)).style.justifyContent = 'flex-end';
   } else {
     h3.textContent = 'Check your email';
@@ -6402,7 +6417,7 @@ function openLogin(step = 'pin') {
     row(button('Use another email', () => openLogin('email')), button('Send again', async () => { const err = await accSendLink(ACC.email); say(err || 'Another link is on its way.', !!err); }), button('Close', close)).style.justifyContent = 'space-between';
   }
 }
-$('acctBtn').addEventListener('click', () => { if (ACC.user) accSignOut(); else openLogin(); });
+$('acctBtn').addEventListener('click', () => { if (ACC.user) accSignOut(); else { loginPublic = false; openLogin(); } });
 // a dialog box in #heroCfg: { box, close, row, button }
 function cfgBox() {
   const wrap = $('heroCfg'), box = wrap.querySelector('.box'); box.innerHTML = ''; wrap.classList.remove('hidden');
@@ -6454,7 +6469,7 @@ async function pinLinkArrived() {
   const h = new URLSearchParams(location.hash.slice(1)), pin = (h.get('pin') || '').toUpperCase(), hero = h.get('hero');
   if (!pin) return;
   history.replaceState(null, '', location.pathname + location.search);   // (the PIN out of the address bar)
-  const err = await accUsePin(pin);
+  accSetPublic(false); const err = await accUsePin(pin);
   if (err) return heroNote('Sign-in link', err, true);
   const want = hero && Object.values(ACC.heroes).find(e => e.id === 's:' + hero || e.name.toLowerCase() === hero.toLowerCase());
   if (want) choose(want.id); else titleRefresh();
@@ -6492,9 +6507,12 @@ $('helpBtn').addEventListener('click', () => {
     <p><b>PIN</b> — choose two capital letters (your initials, say) and four digits, e.g. JS4821. No account and no
     email: the same PIN brings your server heroes back on any device. A PIN is not a password: anyone who picks the
     same PIN shares those heroes, and PINs can be guessed, so it is mainly for testing and may be retired. This
-    device remembers it until you sign out, or until you come back more than 48 hours after last playing.</p>
+    device remembers it until you sign out, or until you come back more than 2 weeks after last playing.</p>
     <p><b>Email link</b> — a sign-in link is sent to your email; opening it brings you back here, signed in. For
-    now it only works for invited addresses.</p>`;
+    now it only works for invited addresses. You stay signed in until you sign out, or until you come back more than 2
+    weeks after last playing.</p>
+    <p><b>This is a public device</b> — tick it when signing in on a shared or public computer: nothing of the
+    sign-in is kept, and closing the tab signs you out.</p>`;
   box.appendChild(d); row(button('Close', close)).style.justifyContent = 'flex-end';
 });
 
@@ -6572,7 +6590,7 @@ function startGame() {
   audio();
   const e = getEntry(pickSel);
   if (!e) { titleRefresh(); return; }
-  accTouch();   // (a PIN: the time of the last play, account.js)
+  accTouch();   // (signed in: the time of the last play, account.js)
   newGame(e);
   G.running = true; G.camSnap = true; G.deathShown = false; naming = false;
   $('heroCfg').classList.add('hidden'); $('heroList').classList.add('hidden'); $('screen').classList.add('hidden'); $('equip').classList.add('hidden'); hideTip();

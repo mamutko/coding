@@ -500,8 +500,22 @@ and the picker shows no saved heroes.
     PIN, the title screen shows its two letters at the top left (*JS*, since v169 without the word PIN), and a server hero's card says *Kept on the
     server (PIN JS)*. The browser keeps the PIN (`crypt-of-endless-night.pin`: the PIN and the time of the last play,
     updated on entering the world, on each save and once a minute while playing) until **Sign out**, or until the
-    game is opened more than **48 hours** after the last play (`PIN_IDLE`): then it is forgotten without a word and
-    the player is signed out. Signing in by email ends a PIN sign-in, and the other way round.
+    game is opened more than **2 weeks** after the last play (`ACC_IDLE`; 48 hours before v179): then it is forgotten
+    without a word and the player is signed out. Signing in by email ends a PIN sign-in, and the other way round.
+  - **Staying signed in** (since v179): both ways of signing in are kept in the browser until **Sign out**, or until the
+    game is opened more than **2 weeks** (`ACC_IDLE`) after the last play while signed in
+    (`crypt-of-endless-night.active`, updated by `accTouch` on entering the world, on each save and once a minute while
+    playing); then the sign-in ends silently (`accInit`: a PIN is forgotten; an email session is ended with
+    `signOut({ scope: 'local' })`, which also revokes it on the server). An email sign-in made before v179 starts its
+    2 weeks on the first load after the update.
+  - **This is a public device** (since v179): a switch under the PIN and email fields of the sign-in box, off each
+    time the box is opened ("Don't stay signed in: closing this tab signs you out"). Switched on, nothing of the
+    sign-in outlives the tab (`accSetPublic`): a PIN is kept in `sessionStorage` instead of `localStorage` (a reload
+    keeps it, a new tab or a new browser session doesn't); for email, `crypt-of-endless-night.public` notes that the
+    sign-in was made on a public device and `crypt-of-endless-night.alive` (`sessionStorage`) marks the tab it belongs
+    to: the tab the link was sent from, or the tab the link opens in (`ACC_ARRIVING`: its tokens in the address). A
+    stored email session found on load in any other tab is ended (`signOut({ scope: 'local' })`). Sign out clears all
+    of it. A PIN link signs in as not public.
   - **PIN links** (since v166): `<the game's address>#pin=JS4821` signs in with that PIN when opened, and
     `…&hero=<id>` also makes that server hero the current one (its row id; a hero's name works too). The PIN rides
     after the `#`, so it is never sent to the web server, and it is taken out of the address bar once read

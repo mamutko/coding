@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v179 — public devices; signed out after 2 weeks away (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 179`)*
+
+- The sign-in box has a **This is a public device** switch (off by default). Switched on, the sign-in (PIN or email)
+  is not kept: closing the tab signs you out.
+- Either way, a sign-in now ends silently when the game is opened more than **2 weeks** after the last play, for
+  email sign-ins too (a PIN used to be forgotten after 48 hours).
+
 ## v178 — one side of heroes at a time; a new tester name (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 178`)*
+Commit: 0fb851c
 
 - Signed in, the title screen and **Switch hero** show only the heroes on the server; signed out, only those on this
   device. Signed in, ⧉ copies a server hero to this device, and **Copy from this device** at the foot of Switch hero
