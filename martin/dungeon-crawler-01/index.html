@@ -485,12 +485,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js?v=181"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=181"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=181"></script>
-<script src="net.js?v=181"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=181"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=181"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=182"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=182"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=182"></script>
+<script src="net.js?v=182"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=182"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=182"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -509,7 +509,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 181;
+const VERSION = 182;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6201,7 +6201,9 @@ const PICK_KEY = 'crypt-of-endless-night.pick';   // the hero last chosen on thi
 const localId = () => 'h' + Date.now().toString(36) + Math.floor(rnd() * 1e6).toString(36);
 function getEntry(id) { return !id ? null : isServerId(id) ? ACC.heroes[id] || null : readSave().heroes[id] || null; }
 function putEntry(e) {
-  if (isServerId(e.id)) { accPut(e).then(ok => { if (!ok && G && G.running) log('Progress could not be saved to the server.', '#e06a5a'); }); return true; }
+  if (isServerId(e.id)) { accPut(e).then(ok => { if (ok) return;   // a failure is told: in the log while playing, else in a box (v182)
+    if (G && G.running) log('Progress could not be saved to the server.', '#e06a5a');
+    else heroNote('Not saved', `${e.name} could not be saved to the server, so this change will be gone after a reload. Check the connection, reload the page and try again.`, true); }); return true; }
   const sv = readSave(); sv.heroes[e.id] = e; sv.last = e.id; return writeSave(sv);
 }
 function delEntry(id) { if (isServerId(id)) return accDel(id); const sv = readSave(); delete sv.heroes[id]; if (sv.last === id) sv.last = null; writeSave(sv); }
@@ -6666,7 +6668,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=181'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=182'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

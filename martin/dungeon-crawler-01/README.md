@@ -549,7 +549,9 @@ and the picker shows no saved heroes.
     **Row-level security** lets each signed-in player read, add, change and delete only their own rows; signed-out
     visitors (`anon`) get nothing. In the game a server hero's id is `s:` + its row id (`isServerId`).
   - **Saving a server hero** works like a local one (`saveHero` → `putEntry` → `accPut`, an upsert), at the same
-    moments, sent in the background; if it fails the log says "Progress could not be saved to the server." The list
+    moments, sent in the background; if it fails the log says "Progress could not be saved to the server." (on the
+    title screen, since v182, a box says so: a rename or a new look that did not reach the server would otherwise be
+    lost silently on the next reload) The list
     is loaded when the player signs in (`accLoad`) and kept in memory (`ACC.heroes`); signing out forgets it.
   - **Resuming** generates a *new* layout for the saved depth and restores the saved hero with the life it had
     when saved (capped at max life; saves made before life was saved start at full life). Item

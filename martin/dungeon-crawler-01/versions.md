@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v182 — a failed server save is told on the title screen (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 182`)*
+
+- Renaming a server hero (or changing its look) on the title screen when the save does not reach the server now
+  shows a box saying so, instead of the change silently vanishing on the next reload.
+
 ## v181 — the sign-in box fixed and tidied (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 181`)*
+Commit: 27c4ca4
 
 - Fixed: the PIN sign-in could stay stuck on *Signing in…* (a browser running the new page with an older cached
   script). The game's scripts are now loaded with the version in their address, a failure shows a message instead,
