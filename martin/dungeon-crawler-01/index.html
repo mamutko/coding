@@ -248,12 +248,11 @@
   #screen #scenBtn, #screen #catBtn { font-size: 13px; padding: 6px 12px; }
   #screen #catBtn[hidden] { display: none; }
   #heroRow { display: flex; width: min(600px, 100%); margin: 6px 0 4px; }
-  #screen #switchBtn, #screen #newBtn { font-size: 14px; padding: 8px 16px; }
+  #screen #switchBtn, #screen #newBtn, #screen #detailsBtn { font-size: 14px; padding: 8px 16px; }
+  @media (max-width: 520px) { #screen #switchBtn, #screen #newBtn, #screen #detailsBtn { font-size: 13px; padding: 8px 9px; letter-spacing: 0.5px; } }   /* (the three on one row on a phone) */
   @media (max-width: 520px) { #startRow { flex-wrap: wrap; justify-content: center; } #screen #startBtn { flex-basis: 100%; } }
-  #heroCard:not(:has(.hcFirst)) { cursor: pointer; }
-  #heroCard:not(:has(.hcFirst)):hover { border-color: var(--gold); background: linear-gradient(rgba(60,40,26,0.9), rgba(24,15,10,0.9)); }
   #heroCard { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; margin: 0; padding: 12px 16px;
-    border: 1px solid var(--gold-dim); background: linear-gradient(rgba(40,26,18,0.85), rgba(16,10,8,0.85)); text-align: left; min-height: 120px; }
+    border: none; background: radial-gradient(ellipse at center, rgba(16,10,8,0.7) 55%, rgba(16,10,8,0)); text-align: left; min-height: 120px; }   /* (not a button since v185: no frame, no hover) */
   #heroCard canvas { width: 120px; height: 120px; flex: none; }
   #heroCard .hcInfo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   #heroCard .hcName { font-family: Cinzel, serif; font-size: 24px; color: #fff3d6; overflow-wrap: anywhere; }
@@ -469,9 +468,9 @@
 <div id="screen">
   <h1>Crypt of Endless Night</h1>
   <p id="screenText">Descend the endless crypt alone. Every stair leads deeper, and every depth breeds fouler things.</p>
-  <div id="heroRow"><div id="heroCard" title="Hero settings: rename, look"></div></div>
+  <div id="heroRow"><div id="heroCard"></div></div>
   <div id="heroList" class="hidden"><div class="box"></div></div>
-  <div id="startRow"><button id="switchBtn" disabled>Switch hero</button><button id="newBtn">New hero</button><button id="startBtn" disabled>Loading…</button></div>
+  <div id="startRow"><button id="switchBtn" disabled>Switch hero</button><button id="newBtn">New hero</button><button id="detailsBtn" disabled title="Rename this hero, change its look">Hero details</button><button id="startBtn" disabled>Loading…</button></div>
   <div id="heroCfg" class="hidden"><div class="box"></div></div>
   <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
   <div id="topBtns"><button id="helpBtn" title="Controls and signing in">Help</button>
@@ -486,12 +485,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js?v=184"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=184"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=184"></script>
-<script src="net.js?v=184"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=184"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=184"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=185"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=185"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=185"></script>
+<script src="net.js?v=185"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=185"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=185"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -510,7 +509,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 184;
+const VERSION = 185;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6266,7 +6265,7 @@ function titleRefresh() {
   const st = $('startBtn'); st.textContent = 'Enter the World'; st.disabled = !e;
   $('scenBtn').hidden = !tester() && !new URLSearchParams(location.search).has('sandbox');   // the scenarios: testers, and in the sandbox
   $('catBtn').hidden = !tester();
-  $('switchBtn').disabled = false;
+  $('switchBtn').disabled = false; $('detailsBtn').disabled = !e;
   const a = $('acctText'), ab = $('acctBtn');
   a.innerHTML = ''; if (ACC.user && ACC.user.pin) { const i = document.createElement('span'); i.className = 'initials'; i.textContent = ACC.user.pin.slice(0, 2); i.title = 'Signed in with a PIN (for testing)'; a.append(i); }
   else a.textContent = ACC.user ? accName() : !ACC.ready ? '' : ACC.sb ? '' : 'Offline: heroes on this device only';
@@ -6473,7 +6472,7 @@ function confirmErase(id) {
   row(button('Erase for good', () => { delEntry(id); if (pickSel === id) pickSel = null; close(); titleRefresh(); if (!$('heroList').classList.contains('hidden')) renderHeroList(); }, 'danger'),
     button('Cancel', close)).style.justifyContent = 'space-between';
 }
-$('heroCard').addEventListener('click', e => { if (!e.target.closest('input, button') && getEntry(pickSel)) openHeroCfg(); });   // the card opens the hero's settings
+$('detailsBtn').addEventListener('click', () => { if (getEntry(pickSel)) openHeroCfg(); });   // the hero's settings (since v185; the card is no longer clickable)
 // ---- PIN links: <page>#pin=JS4821 signs in with that PIN; &hero=<id> also makes that server hero the current one.
 // After the hash (never sent to the web server), and taken out of the address bar once read. Made in the Switch hero
 // overlay (the PIN alone) and in a server hero's settings (the PIN and that hero), copied to the clipboard.
@@ -6515,7 +6514,7 @@ $('helpBtn').addEventListener('click', () => {
     <p>Signed out, your heroes are kept on this device. Signed in, you play the heroes kept on the server, from any
     device. <b>Switch hero</b> lists the heroes of the side you are on; 🗑&#xFE0E; beside a hero erases it (it asks
     first). Signed in, ⧉ copies a server hero to this device, and <b>Copy from this device</b> brings this device's
-    heroes to the server. Click your hero to rename it or change its look.</p>
+    heroes to the server. <b>Hero details</b> renames your hero or changes its look.</p>
     <h4>Signing in</h4>
     <p><b>PIN</b> — choose two capital letters (your initials, say) and four digits, e.g. JS4821. No account and no
     email: the same PIN brings your server heroes back on any device. A PIN is not a password: anyone who picks the
@@ -6669,7 +6668,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=184'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=185'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

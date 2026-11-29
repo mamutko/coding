@@ -449,14 +449,16 @@ and the picker shows no saved heroes.
   surface*), its gold, where it is kept (*Kept on this device* / *Kept on the server*), and since v168 a small grid of
   what it wears and wields (weapon, helm, armor, gloves, boots, amulet, two rings; each icon edged in its rarity's
   colour, its name on hover; empty slots dimmed). On phones (520 px wide or less) the portrait (smaller) and the details
-  stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). **Clicking the card** opens the hero's
-  settings. Below it, in one row, **Switch hero**, **New hero** and **Enter the World** (the row sticks to the bottom
-  edge when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other two). At the top right **Help**, **Full screen**
+  stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). Since v185 the card is
+  not a button: no frame, no hover, a click does nothing. Below it, in one row, **Switch hero**, **New hero**, **Hero
+  details** (the hero's settings; greyed out with no hero) and **Enter the World** (the row sticks to the bottom edge
+  when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other three, which
+  shrink a little to share one line). At the top right **Help**, **Full screen**
   and **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
-    wheel or pinch, F5), heroes (this device when signed out, the server when signed in, copying, the card's settings) and the two ways to sign in
+    wheel or pinch, F5), heroes (this device when signed out, the server when signed in, copying, Hero details) and the two ways to sign in
     (PIN and email link, with the PIN's warnings).
   - **Testers** (`tester()`: since v178, a hero named **Brunn The 85th von Halfstadt** (`TESTER_NAME`; any capitals,
     spaces collapsed) among this device's heroes or the signed-in server heroes; v171–v177 it was a PIN starting MI
@@ -481,7 +483,7 @@ and the picker shows no saved heroes.
   - **New hero** asks for a name (up to 32 characters, spaces collapsed; an empty one is refused with a red
     border) and says where it is kept: on the server when signed in, on this device when signed out. Creating saves
     the new hero (level 1, on the surface, the starting kit) and makes it the current one.
-  - **The hero's settings** (a click on the card; there is no cogwheel since v165): rename it (**Rename** or
+  - **The hero's settings** (**Hero details**, since v185; before, a click on the card): rename it (**Rename** or
     Enter), export it (testers only), pick its
     **Look** (Knight, Stocky knight, Huntress, Woodsman, Scout, Mannequin, two per row; the lit one is current; a
     click saves it at once, see [Hero looks](#hero-looks)). (Erasing is in the Switch hero list since v168.)

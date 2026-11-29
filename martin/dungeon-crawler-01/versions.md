@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v185 — Hero details (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 185`)*
+
+- The hero card on the title screen is no longer a button (no frame, no hover, clicking it does nothing); a new
+  **Hero details** button, right of **New hero**, opens the hero's settings (rename, look).
+
 ## v184 — Sign in at the top right (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 184`)*
+Commit: fd8b83c
 
 - **Sign in** / **Sign out** moved to the top right of the title screen, after Help and Full screen; signed in, the
   PIN's two letters (or the email) are shown to its right.
