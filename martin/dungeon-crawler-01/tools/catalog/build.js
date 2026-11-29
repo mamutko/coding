@@ -17,7 +17,16 @@ const server = http.createServer((req, res) => {
 });
 const DEPTHS = 20;   // monster stats and the depth-by-depth list go to depth DEPTHS (past the deepest item type, 18)
 
+// The game's own scripts are loaded as name.js?v=<VERSION> (index.html), so a browser never runs a new index.html with
+// an older cached script (GitHub Pages lets browsers keep files ~10 min). Each push runs this build, which stamps them.
+function stampScripts() {
+  const f = path.join(ROOT, 'index.html'), html = fs.readFileSync(f, 'utf8'), v = (html.match(/const VERSION = (\d+);/) || [])[1];
+  if (!v) return;
+  const out = html.replace(/(<script src="(?!https?:|\/\/)[^"?]+\.js)(\?v=\d+)?"/g, `$1?v=${v}"`).replace(/(sb\.src = 'sandbox\.js)(\?v=\d+)?'/, `$1?v=${v}'`);
+  if (out !== html) { fs.writeFileSync(f, out); console.log('index.html: scripts stamped ?v=' + v); }
+}
 (async () => {
+  stampScripts();
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const b = await chromium.launch(); const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));

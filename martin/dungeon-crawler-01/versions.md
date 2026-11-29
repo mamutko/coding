@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v181 — the sign-in box fixed and tidied (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 181`)*
+
+- Fixed: the PIN sign-in could stay stuck on *Signing in…* (a browser running the new page with an older cached
+  script). The game's scripts are now loaded with the version in their address, a failure shows a message instead,
+  and no call to the server can hang the box.
+- The box: the field is labelled **PIN:** (or **Email:**) and **Sign in** (or **Send link**) sits at the bottom
+  beside **Cancel**.
+
 ## v179–v180 — public devices; signed out after 2 weeks away (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 180`)*
+Commit: 71a7a8d
 
 - The sign-in box has a **This is a public device** switch (off by default). Switched on, the sign-in (PIN or email)
   is not kept: closing the tab signs you out.

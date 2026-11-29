@@ -38,6 +38,15 @@ function accTouch() {
   ls(ACTIVE_KEY, String(Date.now()));
   if (ACC.user.pin) pinWrite({ pin: ACC.user.pin, last: Date.now() });
 }
+// No call to the server may hang the game (v181): each one gets ACC_WAIT ms, then counts as failed. A PIN's calls go
+// through a client of their own (pinDb) that keeps no session: the main client's calls first wait for supabase-js's
+// session lock, shared by every tab of the game, which another tab (asleep in the background, say) can hold for long.
+const ACC_WAIT = 12000;
+const accWait = (pr, ms = ACC_WAIT) => Promise.race([Promise.resolve(pr).catch(e => ({ error: e || { message: 'failed' } })),
+  new Promise(res => setTimeout(() => res({ error: { message: 'the server did not answer in time' }, timeout: true }), ms))]);
+let PIN_DB = null;
+const pinDb = () => PIN_DB || (PIN_DB = window.supabase && window.supabase.createClient ? window.supabase.createClient(NET_CFG.url, NET_CFG.key,
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'crypt-of-endless-night.pin-client' } }) : ACC.sb);
 // a new sign-in: on a public device or not (the switch in the sign-in box)
 function accSetPublic(pub) { ls(PUB_KEY, pub ? '1' : null); if (pub) ss(ALIVE_KEY, '1'); else ss(ALIVE_KEY, null); }
 
@@ -54,10 +63,10 @@ async function accInit() {
   // an email session kept from before: ended when idle too long, or when it was made on a public device in another
   // tab or an earlier browser session (no ALIVE_KEY here); a session arriving now from the link is kept
   try {
-    const { data } = await sb.auth.getSession();
+    const { data } = await accWait(sb.auth.getSession());
     if (data && data.session) {
       if (ACC_ARRIVING) { if (accPublic()) ss(ALIVE_KEY, '1'); ls(ACTIVE_KEY, String(Date.now())); }
-      else if (idle || (accPublic() && !ss(ALIVE_KEY))) { await sb.auth.signOut({ scope: 'local' }); ls(PUB_KEY, null); ls(ACTIVE_KEY, null); }
+      else if (idle || (accPublic() && !ss(ALIVE_KEY))) { await accWait(sb.auth.signOut({ scope: 'local' })); ls(PUB_KEY, null); ls(ACTIVE_KEY, null); }
       else if (!last) ls(ACTIVE_KEY, String(Date.now()));   // (signed in before v179: the 2 weeks start now)
     }
   } catch (e) { console.warn('[acc] session check', e); }
@@ -74,9 +83,11 @@ async function accUsePin(pin) {
   pin = (pin || '').trim().toUpperCase();
   if (!PIN_RE.test(pin)) return 'A PIN is two letters and four digits, like JS4821.';
   if (!ACC.sb) return 'No connection to the server.';
-  if (ACC.user && !ACC.user.pin) try { await ACC.sb.auth.signOut(); } catch (e) {}
+  if (ACC.user && !ACC.user.pin) await accWait(ACC.sb.auth.signOut(), 5000);
   ACC.user = { id: 'pin', pin }; accTouch(); await accLoad();   // (accSetPublic was called by the sign-in box)
-  return ACC.err ? 'The server could not be reached: ' + ACC.err : '';
+  if (!ACC.err) return '';
+  const err = 'The server could not be reached: ' + ACC.err + '. Try again.';   // not signed in after all
+  pinWrite(null); ACC.user = null; ACC.heroes = {}; ACC.loaded = false; ACC.err = ''; accChanged(); return err;
 }
 function accChanged() { if (typeof titleRefresh === 'function') titleRefresh(); }
 
@@ -84,7 +95,7 @@ function accChanged() { if (typeof titleRefresh === 'function') titleRefresh(); 
 // redirect URLs: Supabase dashboard, Authentication, URL Configuration)
 async function accSendLink(email) {
   if (!ACC.sb) return 'No connection to the server.';
-  const { error } = await ACC.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
+  const { error } = await accWait(ACC.sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } }));
   if (error) return error.message || 'The link could not be sent.';
   ACC.email = email; return '';
 }
@@ -92,7 +103,7 @@ async function accSignOut() {
   ss(ALIVE_KEY, null); ls(ACTIVE_KEY, null);
   if (ACC.user && ACC.user.pin) { pinWrite(null); ls(PUB_KEY, null); ACC.user = null; ACC.heroes = {}; ACC.loaded = false; accChanged(); return; }
   ls(PUB_KEY, null);
-  if (ACC.sb) try { await ACC.sb.auth.signOut(); } catch (e) {}
+  if (ACC.sb) await accWait(ACC.sb.auth.signOut());
 }
 
 // The server heroes, as save entries ({ id, name, depth, lvl, saved, hero }) keyed by id, like readSave().heroes
@@ -100,7 +111,7 @@ const rowEntry = r => ({ id: 's:' + r.id, name: r.name, depth: r.depth, lvl: r.l
 async function accLoad() {
   ACC.loaded = false; ACC.err = ''; accChanged();
   const pin = ACC.user && ACC.user.pin;
-  const { data, error } = pin ? await ACC.sb.rpc('mdc1_pin_list', { p_pin: pin }) : await ACC.sb.from(ACC_TABLE).select('id,name,lvl,depth,hero,saved_at');
+  const { data, error } = await accWait(pin ? pinDb().rpc('mdc1_pin_list', { p_pin: pin }) : ACC.sb.from(ACC_TABLE).select('id,name,lvl,depth,hero,saved_at'));
   if (ACC.user && ACC.user.pin !== pin) return;   // (signed out or switched meanwhile)
   if (error) { ACC.err = error.message || 'The server heroes could not be loaded.'; console.warn('[acc] load', error); }
   ACC.heroes = {}; for (const r of data || []) { const e = rowEntry(r); ACC.heroes[e.id] = e; }
@@ -112,8 +123,8 @@ async function accPut(e) {
   if (!ACC.sb || !ACC.user) return false;
   const saved_at = new Date(e.saved || Date.now()).toISOString();
   const { error } = ACC.user.pin
-    ? await ACC.sb.rpc('mdc1_pin_save', { p_pin: ACC.user.pin, p_id: e.id.slice(2), p_name: e.name, p_lvl: e.lvl, p_depth: e.depth, p_hero: e.hero, p_saved: saved_at })
-    : await ACC.sb.from(ACC_TABLE).upsert({ id: e.id.slice(2), name: e.name, lvl: e.lvl, depth: e.depth, hero: e.hero, saved_at });
+    ? await accWait(pinDb().rpc('mdc1_pin_save', { p_pin: ACC.user.pin, p_id: e.id.slice(2), p_name: e.name, p_lvl: e.lvl, p_depth: e.depth, p_hero: e.hero, p_saved: saved_at }))
+    : await accWait(ACC.sb.from(ACC_TABLE).upsert({ id: e.id.slice(2), name: e.name, lvl: e.lvl, depth: e.depth, hero: e.hero, saved_at }));
   accTouch();
   if (error) { console.warn('[acc] save', error); return false; }
   return true;
@@ -121,8 +132,8 @@ async function accPut(e) {
 async function accDel(id) {
   delete ACC.heroes[id];
   if (!ACC.sb || !ACC.user) return false;
-  const { error } = ACC.user.pin ? await ACC.sb.rpc('mdc1_pin_delete', { p_pin: ACC.user.pin, p_id: id.slice(2) })
-    : await ACC.sb.from(ACC_TABLE).delete().eq('id', id.slice(2));
+  const { error } = await accWait(ACC.user.pin ? pinDb().rpc('mdc1_pin_delete', { p_pin: ACC.user.pin, p_id: id.slice(2) })
+    : ACC.sb.from(ACC_TABLE).delete().eq('id', id.slice(2)));
   if (error) { console.warn('[acc] delete', error); return false; }
   return true;
 }

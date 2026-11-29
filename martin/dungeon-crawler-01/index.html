@@ -301,6 +301,8 @@
   #heroList .row button { font-size: 14px; padding: 6px 12px; }
   #heroCfg .looks button.on, #heroCfg .row button.on { border-color: var(--gold); color: #fff; }
   #heroCfg input[type=email], #heroCfg input[type=text] { flex: 1; min-width: 0; }
+  #heroCfg button.primary { border-color: var(--gold); color: #fff; }
+  #heroCfg .row.field { align-items: center; } #heroCfg .row.field .lbl { flex: none; font-family: Cinzel, serif; color: var(--gold); font-size: 15px; }
   #heroCfg .pubdev { display: flex; gap: 10px; text-align: left; align-items: flex-start; font-size: 14px; line-height: 1.35; cursor: pointer; }
   #heroCfg .pubdev input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--gold); flex: none; }
   #heroCfg .pubdev span { color: var(--ink-dim); } #heroCfg .pubdev b { color: var(--ink); font-weight: 400; }
@@ -483,12 +485,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js"></script>
-<script src="net.js"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=181"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=181"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=181"></script>
+<script src="net.js?v=181"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=181"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=181"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -507,7 +509,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 180;
+const VERSION = 181;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6381,34 +6383,42 @@ function openLogin(step = 'pin') {
     const w = document.createElement('p'); w.className = 'warn';
     w.textContent = 'A PIN is not a password. Anyone who picks the same PIN sees and can change the same heroes, and PINs can be guessed. This is mainly for testing: keep nothing precious behind a PIN, and expect this option to be retired in the future.';
     box.append(p, w);
+    const pl = document.createElement('label'); pl.className = 'lbl'; pl.textContent = 'PIN:';
     const pi = document.createElement('input'); pi.type = 'text'; pi.placeholder = 'JS4821'; pi.maxLength = 6; pi.autocomplete = 'off'; pi.spellcheck = false;
     pi.style.textTransform = 'uppercase'; pi.style.letterSpacing = '3px'; setTimeout(() => pi.focus(), 0);
     pi.addEventListener('input', () => { pi.value = pi.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); pi.classList.remove('bad'); });
-    const go = button('Use this PIN', async () => { if (!PIN_RE.test(pi.value)) { pi.classList.add('bad'); say('A PIN is two letters and four digits, like JS4821.'); return; }
-      go.disabled = true; go.textContent = 'Signing in…'; accSetPublic(loginPublic); const err = await accUsePin(pi.value); go.disabled = false; go.textContent = 'Use this PIN';
-      if (err) say(err); else close(); });
+    const go = button('Sign in', async () => { if (!PIN_RE.test(pi.value)) { pi.classList.add('bad'); say('A PIN is two letters and four digits, like JS4821.'); return; }
+      go.disabled = true; go.textContent = 'Signing in…'; let err;
+      try { accSetPublic(loginPublic); err = await accUsePin(pi.value); }
+      catch (x) { console.warn('[acc] pin', x); err = 'Signing in failed (' + (x && x.message || x) + '). Reload the page and try again.'; }
+      go.disabled = false; go.textContent = 'Sign in';
+      if (err) say(err); else close(); }, 'primary');
     pi.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    row(pi, go); box.appendChild(msg); box.appendChild(publicSwitch());
+    row(pl, pi).classList.add('field'); box.appendChild(msg); box.appendChild(publicSwitch());
     const n = document.createElement('p'); n.className = 'small'; n.style.margin = '0';
     n.textContent = 'Otherwise this device remembers the PIN until you sign out, or until you come back more than 2 weeks after last playing.';
     box.appendChild(n);
-    row(button('Cancel', close)).style.justifyContent = 'flex-end';
+    row(button('Cancel', close), go).style.justifyContent = 'flex-end';
     return;
   }
   if (step === 'email') {
     h3.textContent = 'Sign in';
     const p = document.createElement('p'); p.style.margin = '0'; p.textContent = 'Sign in to keep heroes on the server and play them from any device. We email you a sign-in link; no password.'; box.appendChild(p);
+    const el = document.createElement('label'); el.className = 'lbl'; el.textContent = 'Email:';
     const em = document.createElement('input'); em.type = 'email'; em.placeholder = 'Your email'; em.value = ACC.email; em.autocomplete = 'email'; setTimeout(() => em.focus(), 0);
     const go = button('Send link', async () => { const v = em.value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { em.classList.add('bad'); return; }
-      go.disabled = true; go.textContent = 'Sending…'; accSetPublic(loginPublic); const err = await accSendLink(v); go.disabled = false; go.textContent = 'Send link';
-      if (err) say(err); else openLogin('sent'); });
+      go.disabled = true; go.textContent = 'Sending…'; let err;
+      try { accSetPublic(loginPublic); err = await accSendLink(v); }
+      catch (x) { console.warn('[acc] link', x); err = 'Sending failed (' + (x && x.message || x) + '). Reload the page and try again.'; }
+      go.disabled = false; go.textContent = 'Send link';
+      if (err) say(err); else openLogin('sent'); }, 'primary');
     em.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
     em.addEventListener('input', () => em.classList.remove('bad'));
-    row(em, go); box.appendChild(msg); box.appendChild(publicSwitch());
+    row(el, em).classList.add('field'); box.appendChild(msg); box.appendChild(publicSwitch());
     const n = document.createElement('p'); n.className = 'small'; n.style.margin = '0';
     n.textContent = 'Otherwise you stay signed in on this device until you sign out, or until you come back more than 2 weeks after last playing.';
     box.appendChild(n);
-    row(button('Cancel', close)).style.justifyContent = 'flex-end';
+    row(button('Cancel', close), go).style.justifyContent = 'flex-end';
   } else {
     h3.textContent = 'Check your email';
     const p = document.createElement('p'); p.style.margin = '0';
@@ -6656,7 +6666,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=181'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

@@ -349,6 +349,12 @@ The script (Node.js + Playwright, like the simulation) opens `index.html` in hea
 writes them into `tools/catalog/template.html`, saving the result as `catalog.html`. Change the page's look in the
 template, never in `catalog.html`.
 
+The same script first **stamps the game's script tags** with the version (since v181): `index.html` loads
+`net.js?v=181`, `account.js?v=181` and so on (and the sandbox `sandbox.js?v=181`), so a browser never runs a new
+`index.html` with an older cached script (GitHub Pages lets browsers keep files about 10 minutes; at v179–v180 a new
+page with an old `account.js` left the PIN sign-in stuck on *Signing in…*). The artifact-sandbox `build.py` ignores
+the `?v=` when it inlines the scripts.
+
 ## Controls
 
 | Input | Action |
@@ -491,6 +497,12 @@ and the picker shows no saved heroes.
     device's heroes are shown. *Setup (Supabase dashboard, not code):* the game's address must be among the allowed
     **Redirect URLs** (Authentication → URL Configuration), else the link lands on the project's Site URL instead.
     Supabase's built-in mailer sends only a few emails an hour.
+  - **The sign-in box** (laid out anew in v181): the field is labelled (**PIN:** / **Email:**), and the action
+    (**Sign in** / **Send link**, edged in gold) sits at the bottom right beside **Cancel**; Enter in the field does
+    the same. Should signing in fail outright (say, a script out of step with the page) the button comes back and the
+    box says why, instead of staying on *Signing in…*. Every call to the server is given 12 s (`accWait`), then
+    counts as failed; a PIN's calls use a client of their own that keeps no session (`pinDb`), so they never wait for
+    the sign-in library's lock, which other tabs share; a PIN whose heroes cannot be loaded is not signed in.
   - **Signing in with a PIN** (since v164): the sign-in box's first tab, **PIN** (the second is **Email link**). A
     PIN is two capital letters and four digits (`PIN_RE`, e.g. initials + digits, *JS4821*; typed letters become
     capitals; the example in the empty field disappears when the field is clicked). There
