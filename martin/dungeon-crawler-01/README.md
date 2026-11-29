@@ -452,7 +452,7 @@ and the picker shows no saved heroes.
   stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). **Clicking the card** opens the hero's
   settings. Below it, in one row, **Switch hero**, **New hero** and **Enter the World** (the row sticks to the bottom
   edge when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other two). At the top right **Help** and **Full screen**, at the
-  top left **Sign in**. The current hero is the one last chosen on the side shown (see *One side at a time* below).
+  top right, after them, **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
@@ -488,11 +488,11 @@ and the picker shows no saved heroes.
   - On narrow screens the screen leaves room at the top for **Sign in**, **Help** and **Full screen**, and
     **Scenarios** goes under the buttons.
 - **Accounts and server heroes** (since v162, `account.js`):
-  - **Signing in:** **Sign in** at the top left asks for an email and sends a sign-in **link** (Supabase Auth,
+  - **Signing in:** **Sign in** at the top right asks for an email and sends a sign-in **link** (Supabase Auth,
     `signInWithOtp`, `accSendLink`; no password, an account is made on first use). Opening the link brings the player
     back to the game's page (`emailRedirectTo`: the page's address without its query), signed in; opened in another
     browser, it signs in there. (A typed code would need a custom email template, which needs a custom SMTP sender.)
-    Signed in, the top left shows the email and **Sign out**. The session is kept by supabase-js in the browser, so
+    Signed in, the top right shows **Sign out** with the email to its right. The session is kept by supabase-js in the browser, so
     the player stays signed in. Without a connection (or opened from a file) there is no Sign in button and only this
     device's heroes are shown. *Setup (Supabase dashboard, not code):* the game's address must be among the allowed
     **Redirect URLs** (Authentication → URL Configuration), else the link lands on the project's Site URL instead.
@@ -509,7 +509,7 @@ and the picker shows no saved heroes.
     is no account: a new PIN simply has no heroes on the server yet, and the same PIN brings them back on any device
     (`accUsePin`). The box warns that a PIN is not a password (anyone picking the same PIN sees and can change the same
     heroes; PINs can be guessed), that it is mainly for testing, and that the option may be retired. Signed in with a
-    PIN, the title screen shows its two letters at the top left (*JS*, since v169 without the word PIN), and a server hero's card says *Kept on the
+    PIN, the title screen shows its two letters at the top right, right of **Sign out** (*JS*, since v169 without the word PIN; v184 moved them from the top left), and a server hero's card says *Kept on the
     server (PIN JS)*. The browser keeps the PIN (`crypt-of-endless-night.pin`: the PIN and the time of the last play,
     updated on entering the world, on each save and once a minute while playing) until **Sign out**, or until the
     game is opened more than **2 weeks** after the last play (`ACC_IDLE`; 48 hours before v179): then it is forgotten
