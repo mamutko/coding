@@ -451,8 +451,8 @@ and the picker shows no saved heroes.
   colour, its name on hover; empty slots dimmed). On phones (520 px wide or less) the portrait (smaller) and the details
   stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). **Clicking the card** opens the hero's
   settings. Below it, in one row, **Switch hero**, **New hero** and **Enter the World** (the row sticks to the bottom
-  edge when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other two). At the top right **Help** and **Full screen**, at the
-  top right, after them, **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
+  edge when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other two). At the top right **Help**, **Full screen**
+  and **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
