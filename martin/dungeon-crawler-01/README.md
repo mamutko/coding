@@ -515,11 +515,13 @@ and the picker shows no saved heroes.
     sign-in was made on a public device and `crypt-of-endless-night.alive` (`sessionStorage`) marks the tab it belongs
     to: the tab the link was sent from, or the tab the link opens in (`ACC_ARRIVING`: its tokens in the address). A
     stored email session found on load in any other tab is ended (`signOut({ scope: 'local' })`). Sign out clears all
-    of it. A PIN link signs in as not public.
+    of it. A **PIN link** always signs in as on a public device (since v180): the sign-in lasts only in the tab the
+    link opened.
   - **PIN links** (since v166): `<the game's address>#pin=JS4821` signs in with that PIN when opened, and
     `…&hero=<id>` also makes that server hero the current one (its row id; a hero's name works too). The PIN rides
     after the `#`, so it is never sent to the web server, and it is taken out of the address bar once read
-    (`pinLinkArrived`, on load and when such an address is pasted into an open tab). Signed in with a PIN, a server hero's
+    (`pinLinkArrived`, on load and when such an address is pasted into an open tab). Such a sign-in counts as on a
+    public device (since v180, see *This is a public device*): it ends when the tab is closed. Signed in with a PIN, a server hero's
     settings have **Copy link to this hero**, and for testers (see Testers) the Switch hero overlay's server tab has
     **PIN link** (the PIN alone); each copies the link to the clipboard and shows it, warning that whoever has the link can play and change
     those heroes. A link whose hero is not among the PIN's heroes signs in and says so.

@@ -9,12 +9,13 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v179 — public devices; signed out after 2 weeks away (2026-11-29)
+## v179–v180 — public devices; signed out after 2 weeks away (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 179`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 180`)*
 
 - The sign-in box has a **This is a public device** switch (off by default). Switched on, the sign-in (PIN or email)
   is not kept: closing the tab signs you out.
+- Signing in by a **PIN link** always counts as a public device (v180): closing the tab signs you out.
 - Either way, a sign-in now ends silently when the game is opened more than **2 weeks** after the last play, for
   email sign-ins too (a PIN used to be forgotten after 48 hours).
 
