@@ -446,28 +446,35 @@ and the picker shows no saved heroes.
   stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). **Clicking the card** opens the hero's
   settings. Below it, in one row, **Switch hero**, **New hero** and **Enter the World** (the row sticks to the bottom
   edge when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other two). At the top right **Help** and **Full screen**, at the
-  top left **Sign in**. The current hero is the one last chosen on this device (`crypt-of-endless-night.pick`, either
-  kind), else the newest here, else the newest on the server. With no hero at all, the card is a name field (*Create
+  top left **Sign in**. The current hero is the one last chosen on the side shown (see *One side at a time* below).
+  With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
-    wheel or pinch, F5), heroes (this device and the server, copying, the card's settings) and the two ways to sign in
+    wheel or pinch, F5), heroes (this device when signed out, the server when signed in, copying, the card's settings) and the two ways to sign in
     (PIN and email link, with the PIN's warnings).
-  - **Testers** (`tester()`: signed in with a PIN starting **MI** that has a server hero named **Brunn**, any
-    capitals; since v171) also see **Scenarios** and **Catalog** at the bottom left (Scenarios also always in the
+  - **Testers** (`tester()`: since v178, a hero named **Brunn The 85th von Halfstadt** (`TESTER_NAME`; any capitals,
+    spaces collapsed) among this device's heroes or the signed-in server heroes; v171–v177 it was a PIN starting MI
+    with a server hero Brunn) also see **Scenarios** and **Catalog** at the bottom left (Scenarios also always in the
     sandbox, `?sandbox`; Catalog opens `catalog.html` in a new tab), **Import…** in the Switch hero overlay, **Export
-    hero** in the hero's settings and **PIN link** in the overlay's server tab; nobody else does.
-  - **Switch hero** opens an overlay (`#heroList`, `renderHeroList`) with two tabs, **On this device** and **On the
-    server**, each listing its heroes, most recently saved first (name, level, depth; the current one lit). A click
-    on a hero makes it the current one and closes the overlay. Beside each hero a **⧉** button (two joined squares,
-    a black-and-white sign for a copy; its tooltip says what it does) puts a **copy** on the other side (`copyHero`:
-    a new id, the same data; the original stays): to the server (signed in only), or to this device; it shows ✓
-    when done (✗ if it failed). Beside it **🗑** (the wastebasket, drawn in black and white) erases the hero after a
-    confirmation (`confirmErase`: "… will be erased for good from this device / from the server. This cannot be
-    undone." **Erase for good** / **Cancel**); the list stays open. The server tab asks to sign in when signed out. At its foot: **New hero**,
-    **Import…** (testers only; onto this device) and **Close**.
-  - **New hero** asks for a name (up to 20 characters, spaces collapsed; an empty one is refused with a red
-    border) and, signed in, where to keep it (*On this device* / *On the server*). Creating saves the new hero
-    (level 1, on the surface, the starting kit) and makes it the current one.
+    hero** in the hero's settings and, signed in with a PIN, **PIN link** in the overlay; nobody else does. (Hero
+    names may be up to 32 characters, `NAME_MAX`, so the name fits.)
+  - **One side at a time** (since v178, `side()`): signed in, the title screen and Switch hero show only the heroes
+    on the **server**; signed out, only the heroes on **this device**. The current hero is the one last chosen on that
+    side (`crypt-of-endless-night.pick` for this device, `….pick.server` for the server), else that side's newest;
+    while the server's heroes are loading the card says *Loading your heroes…*.
+  - **Switch hero** opens an overlay (`#heroList`, `renderHeroList`) listing that side's heroes, most recently saved
+    first (name, level, depth; the current one lit). A click on a hero makes it the current one and closes the
+    overlay. Beside each hero **🗑** (the wastebasket, drawn in black and white) erases it after a confirmation
+    (`confirmErase`: "… will be erased for good from this device / from the server. This cannot be undone." **Erase
+    for good** / **Cancel**); the list stays open. Signed in, a **⧉** beside each hero (two joined squares, a
+    black-and-white sign for a copy) puts a **copy on this device** (`copyHero`: a new id, the same data; the
+    original stays), played when signed out; it shows ✓ when done (✗ if it failed). At its foot: **New hero**,
+    signed in **Copy from this device** (the overlay then lists this device's heroes, each with **Copy**, which puts a
+    copy on the server and shows *Copied ✓*; **Back** returns to the server's list), **Import…** (testers only; onto
+    the side shown), **PIN link** (testers signed in with a PIN) and **Close**.
+  - **New hero** asks for a name (up to 32 characters, spaces collapsed; an empty one is refused with a red
+    border) and says where it is kept: on the server when signed in, on this device when signed out. Creating saves
+    the new hero (level 1, on the surface, the starting kit) and makes it the current one.
   - **The hero's settings** (a click on the card; there is no cogwheel since v165): rename it (**Rename** or
     Enter), export it (testers only), pick its
     **Look** (Knight, Stocky knight, Huntress, Woodsman, Scout, Mannequin, two per row; the lit one is current; a

@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v178 — one side of heroes at a time; a new tester name (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 178`)*
+
+- Signed in, the title screen and **Switch hero** show only the heroes on the server; signed out, only those on this
+  device. Signed in, ⧉ copies a server hero to this device, and **Copy from this device** at the foot of Switch hero
+  lists this device's heroes to copy to the server. New heroes (and imports) go to the side shown.
+- The testers' extra options (Scenarios, Catalog, Import, Export, PIN link) now need only a hero named
+  *Brunn The 85th von Halfstadt* (any capitals), on this device or on the server; no PIN needed. Hero names may now
+  be up to 32 characters.
+
 ## v176–v177 — twinblades (2026-11-28)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 177`)*
+Commit: 0dec77b
 
 - A new melee weapon type, the **twinblade**: a blade at each end of the grip, so every swing cuts a wide arc in
   front of the hero **and the same arc behind**. Three of them: Twinblade (depth 4), Dervish Blade (9), Moonsteel
