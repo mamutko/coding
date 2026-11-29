@@ -457,6 +457,8 @@ and the picker shows no saved heroes.
   right), at the top right **Sign in** / **Sign out** with the PIN's two letters (or the email) to its right. The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
+  - **Warnings in the boxes** (`#heroCfg .warn`, since v189) are plain text with a thin gold line at the left, not
+    red (it looked menacing); only the erase confirmation (`.warn.alarm`) is red.
   - **Saved on this device only** (since v186, `localWarn`): opened signed out, the title screen first shows a box
     warning that the heroes and their progress are saved in this browser only (not on any other device or browser;
     clearing the browser's data erases them) and that the heroes listed are this device's, with **Continue on this

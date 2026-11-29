@@ -9,12 +9,14 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v188 — title screen buttons rearranged (2026-11-29)
+## v188–v189 — title screen buttons rearranged; calmer warnings (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 188`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 189`)*
 
 - **Help** and **Full screen** moved to the top left; **Sign in** / **Sign out** stays at the top right with the
   PIN's letters to its right; **Enter the World** is on a line of its own on every screen, not only on phones.
+- The warnings in the sign-in and "Saved on this device only" boxes are no longer red: plain text with a thin gold
+  line at the left (v189). Only erasing a hero still warns in red.
 
 ## v186–v187 — a warning when playing signed out (2026-11-29)
 
