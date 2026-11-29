@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v186 — a warning when playing signed out (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 186`)*
+
+- Opening the game signed out shows a box: the heroes are saved on this device only (not available on any other
+  device, erased with the browser's data), and the heroes listed are this device's; **Continue on this device** or
+  **Sign in**. Once per tab.
+
 ## v185 — Hero details (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 185`)*
+Commit: 2e85f7b
 
 - The hero card on the title screen is no longer a button (no frame, no hover, clicking it does nothing); a new
   **Hero details** button, right of **New hero**, opens the hero's settings (rename, look).

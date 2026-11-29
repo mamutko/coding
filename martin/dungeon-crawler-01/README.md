@@ -457,6 +457,13 @@ and the picker shows no saved heroes.
   and **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
+  - **Saved on this device only** (since v186, `localWarn`): opened signed out, the title screen first shows a box
+    warning that the heroes and their progress are saved in this browser only (not on any other device or browser;
+    clearing the browser's data erases them) and that the heroes listed are this device's, with **Continue on this
+    device** and **Sign in** (the sign-in box). Once per tab (`crypt-of-endless-night.localwarned`, sessionStorage:
+    a reload doesn't show it again, a new tab does); never when signed in, when the server cannot be reached (no
+    signing in), on arrival from a PIN or email sign-in link, or in the sandbox. The catalog and simulation tools
+    skip it.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
     wheel or pinch, F5), heroes (this device when signed out, the server when signed in, copying, Hero details) and the two ways to sign in
     (PIN and email link, with the PIN's warnings).

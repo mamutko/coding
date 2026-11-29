@@ -30,6 +30,7 @@ function stampScripts() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const b = await chromium.launch(); const p = await b.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => sessionStorage.setItem('crypt-of-endless-night.localwarned', '1'));   // (no "saved on this device only" box, v186)
   await p.goto(`http://127.0.0.1:${server.address().port}/`);
   await p.waitForSelector('#heroName');   // a fresh browser has no saved heroes: the New Hero name field is open
   await p.fill('#heroName', 'Catalog'); await p.press('#heroName', 'Enter'); await p.click('#startBtn'); await p.waitForTimeout(200);

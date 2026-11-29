@@ -64,9 +64,10 @@ async function accInit() {
   // tab or an earlier browser session (no ALIVE_KEY here); a session arriving now from the link is kept
   try {
     const { data } = await accWait(sb.auth.getSession());
+    ACC.session = !!(data && data.session);   // (an email sign-in coming back: ACC.user follows in onAuthStateChange)
     if (data && data.session) {
       if (ACC_ARRIVING) { if (accPublic()) ss(ALIVE_KEY, '1'); ls(ACTIVE_KEY, String(Date.now())); }
-      else if (idle || (accPublic() && !ss(ALIVE_KEY))) { await accWait(sb.auth.signOut({ scope: 'local' })); ls(PUB_KEY, null); ls(ACTIVE_KEY, null); }
+      else if (idle || (accPublic() && !ss(ALIVE_KEY))) { await accWait(sb.auth.signOut({ scope: 'local' })); ls(PUB_KEY, null); ls(ACTIVE_KEY, null); ACC.session = false; }
       else if (!last) ls(ACTIVE_KEY, String(Date.now()));   // (signed in before v179: the 2 weeks start now)
     }
   } catch (e) { console.warn('[acc] session check', e); }
