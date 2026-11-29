@@ -545,7 +545,8 @@ and the picker shows no saved heroes.
     another PIN is refused.
   - **Server heroes** live in the table **`mdc1_heroes`** of the repo's shared Supabase project
     (`supabase/migrations/20261127200000_create_mdc1_heroes.sql`): `id` (uuid), `user_id` (the player, by default
-    `auth.uid()`), `name`, `lvl`, `depth`, `hero` (jsonb: the same hero data as a local save), `saved_at`.
+    `auth.uid()`), `name` (1–32 characters, like the game's `NAME_MAX`; 20 before v183, `…_mdc1_hero_names_32.sql`,
+    which raised it in `mdc1_pin_heroes` too), `lvl`, `depth`, `hero` (jsonb: the same hero data as a local save), `saved_at`.
     **Row-level security** lets each signed-in player read, add, change and delete only their own rows; signed-out
     visitors (`anon`) get nothing. In the game a server hero's id is `s:` + its row id (`isServerId`).
   - **Saving a server hero** works like a local one (`saveHero` → `putEntry` → `accPut`, an upsert), at the same

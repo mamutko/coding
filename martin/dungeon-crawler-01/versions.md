@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v183 — long hero names save on the server (2026-11-29)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 183`)*
+
+- Fixed: a server hero renamed to more than 20 characters (allowed since v178, up to 32) could not be saved: the
+  server's tables still allowed only 20. They now allow 32 (migration `…_mdc1_hero_names_32.sql`).
+
 ## v182 — a failed server save is told on the title screen (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 182`)*
+Commit: 2fbff69
 
 - Renaming a server hero (or changing its look) on the title screen when the save does not reach the server now
   shows a box saying so, instead of the change silently vanishing on the next reload.
