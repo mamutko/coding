@@ -454,7 +454,7 @@ and the picker shows no saved heroes.
   details** (the hero's settings; greyed out with no hero), and under them, on a line of its own (at every width
   since v188), **Enter the World** (the rows stick to the bottom edge when the screen scrolls; on phones the three
   shrink a little to share one line). At the top left **Help** and **Full screen** (since v188; they were at the top
-  right), at the top right **Sign in** / **Sign out** with the PIN's two letters (or the email) to its right. The current hero is the one last chosen on the side shown (see *One side at a time* below).
+  right), at the top right **Sign in** / **Sign out** with the PIN's two letters (or the email) to its left (v190). The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Warnings in the boxes** (`#heroCfg .warn`, since v189) are plain text with a thin gold line at the left, not
@@ -505,7 +505,7 @@ and the picker shows no saved heroes.
     `signInWithOtp`, `accSendLink`; no password, an account is made on first use). Opening the link brings the player
     back to the game's page (`emailRedirectTo`: the page's address without its query), signed in; opened in another
     browser, it signs in there. (A typed code would need a custom email template, which needs a custom SMTP sender.)
-    Signed in, the top right shows **Sign out** with the email to its right. The session is kept by supabase-js in the browser, so
+    Signed in, the top right shows **Sign out** with the email to its left. The session is kept by supabase-js in the browser, so
     the player stays signed in. Without a connection (or opened from a file) there is no Sign in button and only this
     device's heroes are shown. *Setup (Supabase dashboard, not code):* the game's address must be among the allowed
     **Redirect URLs** (Authentication → URL Configuration), else the link lands on the project's Site URL instead.
@@ -522,7 +522,7 @@ and the picker shows no saved heroes.
     is no account: a new PIN simply has no heroes on the server yet, and the same PIN brings them back on any device
     (`accUsePin`). The box warns that a PIN is not a password (anyone picking the same PIN sees and can change the same
     heroes; PINs can be guessed), that it is mainly for testing, and that the option may be retired. Signed in with a
-    PIN, the title screen shows its two letters at the top right, right of **Sign out** (*JS*, since v169 without the word PIN; v184 moved them from the top left), and a server hero's card says *Kept on the
+    PIN, the title screen shows its two letters at the top right, left of **Sign out** (*JS*, since v169 without the word PIN; v184 moved them from the top left), and a server hero's card says *Kept on the
     server (PIN JS)*. The browser keeps the PIN (`crypt-of-endless-night.pin`: the PIN and the time of the last play,
     updated on entering the world, on each save and once a minute while playing) until **Sign out**, or until the
     game is opened more than **2 weeks** after the last play (`ACC_IDLE`; 48 hours before v179): then it is forgotten
