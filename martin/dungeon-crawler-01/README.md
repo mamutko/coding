@@ -461,8 +461,10 @@ and the picker shows no saved heroes.
     warning that the heroes and their progress are saved in this browser only (not on any other device or browser;
     clearing the browser's data erases them) and that the heroes listed are this device's, with **Continue on this
     device** and **Sign in** (the sign-in box). Once per tab (`crypt-of-endless-night.localwarned`, sessionStorage:
-    a reload doesn't show it again, a new tab does); never when signed in, when the server cannot be reached (no
-    signing in), on arrival from a PIN or email sign-in link, or in the sandbox. The catalog and simulation tools
+    a reload doesn't show it again, a new tab does); never when signed in, on arrival from a PIN or email sign-in
+    link, or in the sandbox. When the server cannot be reached (no internet connection, or the sign-in library did
+    not load; since v187) it says instead that signing in is not available right now, to reload once online, and
+    offers **Continue on this device** and **Try again** (a reload). The catalog and simulation tools
     skip it.
   - **Help** explains the controls (left click, right click / Shift + click, I / Tab, 1–9 and 0, Q, M, N, the mouse
     wheel or pinch, F5), heroes (this device when signed out, the server when signed in, copying, Hero details) and the two ways to sign in

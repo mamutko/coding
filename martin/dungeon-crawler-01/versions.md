@@ -9,13 +9,14 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v186 — a warning when playing signed out (2026-11-29)
+## v186–v187 — a warning when playing signed out (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 186`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 187`)*
 
 - Opening the game signed out shows a box: the heroes are saved on this device only (not available on any other
   device, erased with the browser's data), and the heroes listed are this device's; **Continue on this device** or
-  **Sign in**. Once per tab.
+  **Sign in**. Once per tab. Offline (v187) it says that signing in is not available, with **Try again** (a reload)
+  instead of Sign in.
 
 ## v185 — Hero details (2026-11-29)
 

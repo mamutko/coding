@@ -486,12 +486,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js?v=186"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=186"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=186"></script>
-<script src="net.js?v=186"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=186"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=186"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=187"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=187"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=187"></script>
+<script src="net.js?v=187"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=187"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=187"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -510,7 +510,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 186;
+const VERSION = 187;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6504,20 +6504,23 @@ const TESTER_NAME = 'brunn the 85th von halfstadt';
 const tester = () => [...Object.values(readSave().heroes), ...Object.values(ACC.heroes || {})].some(e => cleanName(e.name || '').toLowerCase() === TESTER_NAME);
 $('catBtn').addEventListener('click', () => window.open('catalog.html', '_blank', 'noopener'));
 // Signed out when the page is opened: a warning that the heroes are kept on this device only, with Sign in or Continue
-// on this device (since v186). Once per tab (sessionStorage), not when signing in is impossible (no server), on
-// arrival from a sign-in link, in the sandbox, or once the game has started.
+// on this device (since v186). Once per tab (sessionStorage), not on arrival from a sign-in link, in the sandbox, or
+// once the game has started. When the server cannot be reached (offline) it says that signing in is not available
+// (since v187) and offers only Continue and Try again (a reload).
 const LOCAL_WARNED = 'crypt-of-endless-night.localwarned';
 function localWarn(fromLink) {
   let seen = false; try { seen = !!sessionStorage.getItem(LOCAL_WARNED); } catch (e) {}
-  if (seen || fromLink || ACC.user || ACC.session || !ACC.sb || ACC_ARRIVING || $('sbPick') || $('screen').classList.contains('hidden')) return;
+  if (seen || fromLink || ACC.user || ACC.session || ACC_ARRIVING || $('sbPick') || $('screen').classList.contains('hidden')) return;
+  const off = !ACC.sb;
   try { sessionStorage.setItem(LOCAL_WARNED, '1'); } catch (e) {}
   const { box, close, row, button } = cfgBox(); const h3 = document.createElement('h3'); h3.textContent = 'Saved on this device only'; box.appendChild(h3);
   const w = document.createElement('p'); w.className = 'warn'; w.style.margin = '0';
-  w.textContent = 'You are not signed in. Your heroes and their progress are saved in this browser only: they will not be available on any other device or browser, and clearing the browser\'s data erases them.';
+  w.textContent = (off ? 'Signing in is not available right now: the server cannot be reached (no internet connection?). ' : 'You are not signed in. ') + 'Your heroes and their progress are saved in this browser only: they will not be available on any other device or browser, and clearing the browser\'s data erases them.';
   const p = document.createElement('p'); p.style.margin = '0';
-  p.textContent = 'The heroes listed are the ones saved on this device. Sign in to keep heroes on the server and play them anywhere (a hero from this device can be copied there).';
+  p.textContent = 'The heroes listed are the ones saved on this device. ' + (off ? 'Once online, reload the page to sign in and keep heroes on the server.' : 'Sign in to keep heroes on the server and play them anywhere (a hero from this device can be copied there).');
   box.append(w, p);
-  row(button('Continue on this device', close), button('Sign in', () => { close(); loginPublic = false; openLogin(); }, 'primary')).classList.add('choices');
+  row(button('Continue on this device', close), off ? button('Try again', () => location.reload())
+    : button('Sign in', () => { close(); loginPublic = false; openLogin(); }, 'primary')).classList.add('choices');
 }
 // ---- Help: the controls and the ways to sign in
 $('helpBtn').addEventListener('click', () => {
@@ -6686,7 +6689,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=186'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=187'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
