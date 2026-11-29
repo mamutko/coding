@@ -250,7 +250,7 @@
   #heroRow { display: flex; width: min(600px, 100%); margin: 6px 0 4px; }
   #screen #switchBtn, #screen #newBtn, #screen #detailsBtn { font-size: 14px; padding: 8px 16px; }
   @media (max-width: 520px) { #screen #switchBtn, #screen #newBtn, #screen #detailsBtn { font-size: 13px; padding: 8px 9px; letter-spacing: 0.5px; } }   /* (the three on one row on a phone) */
-  @media (max-width: 520px) { #startRow { flex-wrap: wrap; justify-content: center; } #screen #startBtn { flex-basis: 100%; } }
+  #startRow { flex-wrap: wrap; justify-content: center; } #screen #startBtn { flex-basis: 100%; }   /* Enter the World on a line of its own (every width since v188) */
   #heroCard { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; margin: 0; padding: 12px 16px;
     border: none; background: radial-gradient(ellipse at center, rgba(16,10,8,0.7) 55%, rgba(16,10,8,0)); text-align: left; min-height: 120px; }   /* (not a button since v185: no frame, no hover) */
   #heroCard canvas { width: 120px; height: 120px; flex: none; }
@@ -346,7 +346,8 @@
   @media (max-height: 560px) { #screen h1 { font-size: 40px; } #screen p { margin: 6px 0; font-size: 15px; }
     #screen .controls { font-size: 13px; line-height: 1.4; margin: 4px 0 10px; } }
   #startBtn:disabled { opacity: 0.45; cursor: default; border-color: var(--gold-dim); color: var(--ink); }
-  #topBtns { position: absolute; right: 12px; top: 12px; display: flex; gap: 8px; }
+  #topBtns { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; }   /* Help and Full screen: top left (v188) */
+  #screen > #acct { position: absolute; right: 12px; top: 12px; }   /* Sign in / out: top right, the initials to its right */
   #screen #fsBtn, #screen #helpBtn { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 12px; }
   #screen #fsBtn.hidden { display: none; }
   #screen #scenBtn[hidden] { display: none; }
@@ -475,8 +476,8 @@
   <div id="heroCfg" class="hidden"><div class="box"></div></div>
   <input type="file" id="importFile" accept=".json,application/json,text/plain" hidden>
   <div id="topBtns"><button id="helpBtn" title="Controls and signing in">Help</button>
-  <button id="fsBtn" class="hidden" title="Full screen (F5)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6v2H5v4zm12-6h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/></svg><span>Full screen</span></button>
-  <div id="acct"><button id="acctBtn" hidden>Sign in</button><span id="acctText"></span></div></div>   <!-- signing in: rightmost, the initials (or email) to the right of the button (v183) -->
+  <button id="fsBtn" class="hidden" title="Full screen (F5)"><svg viewBox="0 0 24 24"><path d="M3 9V3h6v2H5v4zm12-6h6v6h-2V5h-4zM3 15h2v4h4v2H3zm16 0h2v6h-6v-2h4z"/></svg><span>Full screen</span></button></div>
+  <div id="acct"><button id="acctBtn" hidden>Sign in</button><span id="acctText"></span></div>   <!-- signing in: top right, the initials (or email) to the right of the button -->
   <div id="testBtns"><button id="scenBtn" title="Test scenarios (the sandbox)" hidden>Scenarios</button><button id="catBtn" title="The monster and item catalog (opens in a new tab)" hidden>Catalog</button></div>
   <div id="version" title="Double-click or long-press: debug overlay"></div>
 </div>
@@ -486,12 +487,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js?v=187"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=187"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=187"></script>
-<script src="net.js?v=187"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=187"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=187"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=188"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=188"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=188"></script>
+<script src="net.js?v=188"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=188"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=188"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -510,7 +511,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 187;
+const VERSION = 188;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -6689,7 +6690,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=187'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=188'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

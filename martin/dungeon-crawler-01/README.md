@@ -451,10 +451,10 @@ and the picker shows no saved heroes.
   colour, its name on hover; empty slots dimmed). On phones (520 px wide or less) the portrait (smaller) and the details
   stay side by side and the gear goes under them in one row of eight (a little smaller on the narrowest phones). Since v185 the card is
   not a button: no frame, no hover, a click does nothing. Below it, in one row, **Switch hero**, **New hero**, **Hero
-  details** (the hero's settings; greyed out with no hero) and **Enter the World** (the row sticks to the bottom edge
-  when the screen scrolls; on narrow screens Enter the World goes on a line of its own under the other three, which
-  shrink a little to share one line). At the top right **Help**, **Full screen**
-  and **Sign in** (since v184; it was at the top left). The current hero is the one last chosen on the side shown (see *One side at a time* below).
+  details** (the hero's settings; greyed out with no hero), and under them, on a line of its own (at every width
+  since v188), **Enter the World** (the rows stick to the bottom edge when the screen scrolls; on phones the three
+  shrink a little to share one line). At the top left **Help** and **Full screen** (since v188; they were at the top
+  right), at the top right **Sign in** / **Sign out** with the PIN's two letters (or the email) to its right. The current hero is the one last chosen on the side shown (see *One side at a time* below).
   With no hero at all, the card is a name field (*Create
   your hero*, `#heroName`) with **Create**.
   - **Saved on this device only** (since v186, `localWarn`): opened signed out, the title screen first shows a box
