@@ -1635,7 +1635,7 @@ item uses and the hands taking and giving things:
 | Equipping or unequipping other gear (armor, rings, amulet) | none (it still waits its turn) |
 | Potion use (`USE_T`) | 0.6 s; the potion works half way through, at 0.3 s (`potionEffect`) |
 | Reading a scroll (`POTIONS[k].time`) | 1.6 s (the scroll of frost) |
-| Taking something or giving it away (`HAND_T`) | 0.4 s (see *Taking and giving* below) |
+| Taking something or giving it away (`HAND_T`) | 0.6 s (see *Taking and giving* below) |
 
 - **The action queue.** Quick-key presses (weapon swaps and potions), `Q`, the life orb, and every equip,
   unequip and use in the equipment overlay (its buttons and double-clicks) add an action to `h.queue`
@@ -1652,13 +1652,13 @@ item uses and the hands taking and giving things:
   stack), then takes the gold; a keeper's wish gives the wanted item, then takes the reward; healing at a keeper gives
   the gold. What changes hands does so **at once**, when the click (or the line) happens: the pack, the gold, the
   floor, the keeper's stock and, in the Rift, the shared loot (so nothing can be lost or taken twice while the action
-  waits its turn); the action is the hero stashing or handing it over. When its turn comes it takes `HAND_T` (0.4 s)
+  waits its turn); the action is the hero stashing or handing it over. When its turn comes it takes `HAND_T` (0.6 s)
   of the timeline, like any action (walking goes on meanwhile; attacks wait), and plays the pick-up sound (`pick`: a
   faint rustle; gold the coin clinks, `gold`) for taking and giving alike. Meanwhile the attack button shows what is
   handled instead of the weapon: the item (`item`), or for gold the gold pile from the props atlas (`goldIconCss`, through the CSS variable `--props`),
   with the amount under it (`#atkAmt`: "+57" taken, "−1022" given; a stack's count as "×3"). **Giving** shrinks the
-  icon (and the amount) from full size to nothing over the action's last `HAND_POP` (0.2 s); **taking** grows it from
-  nothing to full size over its first 0.2 s (a smoothstep), so a trade reads as the one thing leaving the hands and
+  icon (and the amount) from full size to nothing over the action's last `HAND_POP` (0.4 s); **taking** grows it from
+  nothing to full size over its first 0.4 s (a smoothstep), so a trade reads as the one thing leaving the hands and
   the other coming in. Then the weapon comes back.
 - **Pointless uses are skipped.** When a queued action comes up and would do nothing, it is skipped and takes no
   time, and the next one runs at once: a health potion at full life ("You are already at full health."), an
