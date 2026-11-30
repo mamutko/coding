@@ -106,3 +106,16 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
 
 23. **Item value in the pack** (suggested 2026-11-30) — show an item's value when hovering over or clicking it
     in the inventory (today the price is shown only in a keeper's market).
+
+24. **Hero skills** (suggested 2026-11-30; builds on weapon mastery, #19) — besides weapon mastery, the hero can
+    learn other skills, each with its own levels, learned by doing and by training with NPCs (as in #19):
+    - **Combat skills** — special combo attacks (e.g. a sequence of blows that ends in a stronger one), and
+      **targeting moving targets** (aiming ahead of a running monster with a bow, crossbow or fire bomb).
+    - **Other skills**, unrelated to fighting:
+      - *Reading* — needed (or better) for reading scrolls: faster reading, fewer misreads, stronger spells.
+      - *Swimming* — crossing water such as the underground lake instead of drowning in it.
+      - *Forging* — working at the forge (#18) oneself.
+      - *Repairing* — fixing worn items (#16) oneself, without a keeper.
+      - *Building* — e.g. barricades, camps or traps, or helping build the village (#20).
+    - **Open questions:** which skills come first; whether some need a teacher to start at all; how skills are
+      shown (a skills page next to the equipment screen?).
