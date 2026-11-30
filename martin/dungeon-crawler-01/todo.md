@@ -94,3 +94,20 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
     - **Open questions:** how much a level matters (a novice with a good weapon vs a master with a poor one);
       whether a novice suffers a penalty or just lacks the bonuses; how mastery fits with hero levels and the
       balance simulation (`tools/simulation`).
+
+20. **A village on the surface** (suggested 2026-11-30) — build a village on the surface (today it is grassland
+    with the crypt, Garrick, the Rift portal and the satchel; see README, The surface). A home for the cast's
+    unused villagers (hunter, huntress, girl, boy, duke, princess, smithess, sorcerer) and for things other ideas
+    need: the smith (#18) and weapon trainers (#19).
+
+21. **Equipment on the hero's sprite** (suggested 2026-11-30) — the hero's sprite shows what is equipped (the
+    weapon, and armor such as helm, body armor, gloves), and the weapon is animated in combat (the sword swings,
+    the bow draws) instead of the swing being shown only as an effect.
+
+22. **Receiving items in a conversation** (suggested 2026-11-30) — when an NPC gives the hero an item (e.g.
+    Garrick's scroll of surface escape), show the item's icon with the line. Perhaps make receiving / picking up
+    an action that goes into the action queue (README, The action queue), takes some time, and is shown in the
+    equipped orb (the queue isn't shown on screen today).
+
+23. **Item value in the pack** (suggested 2026-11-30) — show an item's value when hovering over or clicking it
+    in the inventory (today the price is shown only in a keeper's market).
