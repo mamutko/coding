@@ -681,7 +681,7 @@ function netTook(m) {   // the owner says who got it
   const x = NET.loot.get(m.i); if (!x) return;
   if (m.to === null) { x.asked = 0; if (!lootHere(x)) NET.loot.delete(m.i); log('Someone was quicker.', '#a99c86'); return; }
   if (m.to !== NET.me) { lootGone(x); return; }
-  if (x.type === 'gold') { lootGone(x); G.hero.gold += x.amount; sfx('gold'); floatText(G.hero.x, G.hero.y, '+' + x.amount + ' gold', '#e3c060', 0.9, 14); refreshUI(); return; }
+  if (x.type === 'gold') { lootGone(x); G.hero.gold += x.amount; queueHand(false, { gold: x.amount }); floatText(G.hero.x, G.hero.y, '+' + x.amount + ' gold', '#e3c060', 0.9, 14); refreshUI(); return; }
   x.item.id = nextId++;   // ours now: an id of our own
   NET.loot.delete(m.i); NET.taken.add(m.i); act0({ kind: 'item', r: x, equip: x.equip });
   if (G.items.includes(x)) { delete x.owner; x.asked = 0; netDropped(x); }   // no room after all: it lies at our feet, ours

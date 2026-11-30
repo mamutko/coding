@@ -19,6 +19,7 @@
 <style>
   :root {
     --items: url("assets/items.webp");   /* the item icon atlas, for the slots' CSS (iconCss); one place, so the artifact build can inline it */
+    --props: url("assets/props.webp");   /* the props atlas, for the attack orb's gold pile (goldIconCss); likewise */
     --gold: #c9a45c;
     --gold-dim: #7a6236;
     --blood: #9e1b1b;
@@ -62,6 +63,10 @@
     pointer-events: auto; touch-action: none; }
   #atk.held { border-color: var(--gold); box-shadow: 0 0 0 2px #1b130b, 0 0 22px rgba(230,180,80,0.75), inset 0 0 18px #000; }
   #atkIco { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background-repeat: no-repeat; }
+  /* the amount taken or given (gold, a stack's count) under the icon while the hero handles it */
+  #atkAmt { position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; font-weight: bold; font-size: 17px; color: #f0d27a;
+    text-shadow: 0 0 4px #000, 0 1px 2px #000; pointer-events: none; }
+  body.narrow #atkAmt { font-size: 13px; bottom: 12%; }
   #atkFx, #atkRim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
   /* the dialogue panel: light, so the game stays in view (it keeps running) */
@@ -419,7 +424,7 @@
   <div id="orb" title="Click to drink a health potion"><div id="orbFill"></div><div id="orbGlass"></div><div id="orbText"></div></div>
   <div id="orbLabel">LIFE</div>
   <div id="burnBadge" class="hidden" title="You are burning"><canvas id="burnIco" width="32" height="40"></canvas><span id="burnText"></span></div>
-  <div id="atk" title="Hold, then tap to attack"><canvas id="atkFx"></canvas><div id="atkIco"></div><canvas id="atkRim"></canvas></div>
+  <div id="atk" title="Hold, then tap to attack"><canvas id="atkFx"></canvas><div id="atkIco"></div><div id="atkAmt"></div><canvas id="atkRim"></canvas></div>
   <div id="atkLabel">ATTACK</div>
   <div id="dlg" class="hidden"><canvas id="dlgPortrait" width="112" height="112"></canvas>
     <div class="dlgBody"><div id="dlgHist"></div><div id="dlgName"></div><div id="dlgLine"></div><div id="dlgChoices"></div></div></div>
@@ -488,12 +493,12 @@
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div></div>
 
-<script src="story/story.js?v=194"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=194"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=194"></script>
-<script src="net.js?v=194"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=194"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=194"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=195"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=195"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=195"></script>
+<script src="net.js?v=195"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=195"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=195"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // =====================================================================================
@@ -512,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 194;
+const VERSION = 195;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -1133,6 +1138,7 @@ const POTIONS = {
 const IRON = { mult: 3, add: 60, dur: 20 };     // iron skin: armor × mult + add for dur seconds
 const HEAL = 0.44;                              // health potion: restores this share of max life
 const USE_T = 0.6, SWAP_T = 0.5;                // action time of an item use (its effect at half of it) and of a weapon swap (s)
+const HAND_T = 0.4, HAND_POP = 0.2;             // taking something into the pack or giving / dropping it (s); the attack orb's icon grows in / shrinks away over HAND_POP
 const DYING_T = 2;                               // the hero dies after this long at 0 life or below (a heal in time saves it)
 const useIcon = pot => POTIONS[pot].icon || 'potion';
 const makePotion = (pot, count = 1, depth) => depth ? { id: nextId++, base: useIcon(pot), slot: 'use', pot, count, rarity: 'common', name: POTIONS[pot].name + ' — Depth ' + depth, depth }
@@ -2003,7 +2009,7 @@ function buildSurface(at = G.hero.surfAt) {   // at 'portal': the hero arrives b
   const hero = G.hero;
   hero.x = hx - G.surf.ox; hero.y = hy - G.surf.oy; hero.dir = at === 'portal' ? 0 : 4;   // a few steps from the doorway (or the portal), facing it
   hero.path = []; hero.intent = null; hero.attackTarget = null; hero.swing = null;
-  hero.queue = []; hero.pendingAt = null; hero.using = null; hero.burnLeft = 0; hero.burning = hero.inFire = false;
+  hero.queue = []; hero.pendingAt = null; hero.using = null; hero.hand = null; hero.burnLeft = 0; hero.burning = hero.inFire = false;
   G.fade = 1; G.camSnap = true;
   updateMinimap(true);
 }
@@ -2543,7 +2549,7 @@ function buildLevel(d) {
   hero.x = start.cx + 0.5; hero.y = start.cy + 0.5; hero.path = [];
   if (riftPortal) { hero.x = riftPortal.x + 1.6; hero.y = riftPortal.y + 1.6; hero.dir = 0; }   // just come through the portal
   hero.intent = null; hero.attackTarget = null; hero.swing = null;
-  hero.queue = []; hero.pendingAt = null; hero.using = null; hero.burnLeft = 0; hero.burning = hero.inFire = false;
+  hero.queue = []; hero.pendingAt = null; hero.using = null; hero.hand = null; hero.burnLeft = 0; hero.burning = hero.inFire = false;
   G.fade = 1;
   updateMinimap(true);
 }
@@ -3144,22 +3150,22 @@ function mkRemove(i, n = 0) {   // take a pack item (or n of a stack) away, clea
 function marketAction(a) {
   const h = G.hero, m = MK.o.market, sel = MK.sel; if (!sel) return;
   if (a === 'buy') { const it = m.stock[sel.i], pr = it && buyPrice(it), st = it && it.endless ? stackOf(it.pot) : null, slot = h.inv.indexOf(null); if (!it || h.gold < pr || slot < 0 && !st) return;
-    h.gold -= pr;
+    h.gold -= pr; queueHand(true, { gold: pr }); queueHand(false, { item: it });   // the gold goes over the counter, then the goods come back
     if (it.endless) { if (st) st.count++; else h.inv[slot] = makePotion(it.pot); log('Bought a ' + it.name + ' for ' + pr + ' gold.', itemHex(it)); }   // the keeper has more
     else { h.inv[slot] = it; m.stock[sel.i] = null; MK.sel = { ref: 'p' + slot, i: slot }; log('Bought ' + it.name + ' for ' + pr + ' gold.', rarityColor(it.rarity)); } }
   else if (a === 'sell' || a === 'sellall') { const it = h.inv[sel.i]; if (!it) return; const n = a === 'sellall' ? it.count : 1, pr = sellPrice(it, true) * (stackCount(it) ? n : 1);
-    mkRemove(sel.i, stackCount(it) ? n : 0); h.gold += pr; if (!h.inv[sel.i]) MK.sel = null; log('Sold ' + it.name + (stackCount(it) && n > 1 ? ' ×' + n : '') + ' for ' + pr + ' gold.', '#e3c060'); }
+    queueHand(true, { item: it, n: stackCount(it) ? n : 0 }); queueHand(false, { gold: pr }); mkRemove(sel.i, stackCount(it) ? n : 0); h.gold += pr; if (!h.inv[sel.i]) MK.sel = null; log('Sold ' + it.name + (stackCount(it) && n > 1 ? ' ×' + n : '') + ' for ' + pr + ' gold.', '#e3c060'); }
   else if (a === 'trade') { const w = m.wishes[sel.i], gi = wishGive(w); if (!w || w.done || gi < 0) return;
-    const given = h.inv[gi]; mkRemove(gi, w.kind === 'gear' ? 0 : w.n);
+    const given = h.inv[gi]; queueHand(true, { item: given, n: w.kind === 'gear' ? 0 : w.n }); queueHand(false, { item: w.reward }); mkRemove(gi, w.kind === 'gear' ? 0 : w.n);
     const slot = h.inv.indexOf(null); if (slot >= 0) h.inv[slot] = w.reward; else dropItem(w.reward, h.x, h.y);
     w.done = true; MK.sel = null; log('Traded ' + (w.kind === 'gear' ? given.name : w.label) + ' for ' + w.reward.name + '.', rarityColor(w.reward.rarity)); }
-  sfx('gold'); refreshUI(); renderMarket();
+  refreshUI(); renderMarket();   // (the sounds come with the hands' actions)
 }
 $('market').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (b) { if (b.id === 'mkClose') closeMarket();
     else if (b.id === 'mkHeal') { const h = G.hero, miss = Math.ceil(h.st.maxHp - h.hp), hc = Math.ceil(miss * KEEPER.heal(G.depth));
-      if (miss > 0 && h.gold >= hc) { h.gold -= hc; h.hp = h.st.maxHp; sfx('potion'); log(KEEPERS[MK.o.look].name + ' tends your wounds (' + hc + ' gold).', '#7fd17f'); renderMarket(); } }
+      if (miss > 0 && h.gold >= hc) { h.gold -= hc; queueHand(true, { gold: hc }); h.hp = h.st.maxHp; sfx('potion'); log(KEEPERS[MK.o.look].name + ' tends your wounds (' + hc + ' gold).', '#7fd17f'); renderMarket(); } }
     else if (b.dataset.wish != null) { MK.sel = { ref: 'w' + b.dataset.wish, i: +b.dataset.wish }; marketAction('trade'); }
     else if (b.dataset.act) marketAction(b.dataset.act);
     return; }
@@ -3242,18 +3248,19 @@ function storyCount(k) {
 }
 function storyGive(k, n = 1) {
   const h = G.hero, put = it => { const i = h.inv.indexOf(null); if (i >= 0) h.inv[i] = it; else dropItem(it, h.x, h.y); };
+  if (POTIONS[k]) queueHand(false, { item: { base: useIcon(k), slot: 'use', pot: k }, n }); else if (k === 'firebomb') queueHand(false, { item: { base: 'firebomb' }, n });   // the hands take it (shown in the attack orb)
   if (POTIONS[k]) { const s = stackOf(k); if (s) s.count += n; else put(makePotion(k, n)); log('Received ' + (n > 1 ? n + ' ' + POTIONS[k].plural : 'a ' + POTIONS[k].name) + '.', POTIONS[k].color); }
   else if (k === 'firebomb') { const s = bombStack(); if (s) s.count += n; else put(makeBombs(n)); log('Received ' + (n > 1 ? n + ' ' + BOMB.plural : 'a ' + BOMB.name) + '.', BOMB.color); }
-  else if (BASES[k]) for (let i = 0; i < n; i++) { const it = genItem(G.depth, 0, k, 'common'); put(it); log('Received ' + it.name + '.', rarityColor(it.rarity)); }
-  sfx('pick'); refreshUI();
+  else if (BASES[k]) for (let i = 0; i < n; i++) { const it = genItem(G.depth, 0, k, 'common'); put(it); queueHand(false, { item: it }); log('Received ' + it.name + '.', rarityColor(it.rarity)); }
+  refreshUI();
 }
 function storyTake(k, n = 1) {
   const h = G.hero; let left = n;
   if (POTIONS[k] || k === 'firebomb') {
     for (const it of [h.equip.weapon, ...h.inv]) { if (!left || !it || !(POTIONS[k] ? it.slot === 'use' && it.pot === k : isBomb(it))) continue;
-      const t = Math.min(left, it.count); it.count -= t; left -= t;
+      const t = Math.min(left, it.count); queueHand(true, { item: it, n: t }); it.count -= t; left -= t;
       if (!it.count) { if (it === h.equip.weapon) h.equip.weapon = null; else mkRemove(h.inv.indexOf(it)); } }
-  } else for (let i = 0; i < h.inv.length && left; i++) if (h.inv[i] && h.inv[i].base === k) { mkRemove(i); left--; }
+  } else for (let i = 0; i < h.inv.length && left; i++) if (h.inv[i] && h.inv[i].base === k) { queueHand(true, { item: h.inv[i] }); mkRemove(i); left--; }
   recalc(); refreshUI(); return n - left;
 }
 // The names a story's conditions, effects and {…} text can use (README, Dialogue: Scope)
@@ -3262,7 +3269,7 @@ function storyScope(c) {
   return {
     P: S.P, get N() { return npcBag(c.char); }, hero: h, npc: c.npc, G,
     get name() { return h.name; }, get npcName() { return c.name; }, get depth() { return G.depth; }, get lvl() { return h.lvl; },
-    get gold() { return h.gold; }, set gold(v) { h.gold = Math.max(0, Math.round(v)); refreshUI(); if (marketOpen()) renderMarket(); },
+    get gold() { return h.gold; }, set gold(v) { v = Math.max(0, Math.round(v)); queueHand(v < h.gold, { gold: Math.abs(v - h.gold) }); h.gold = v; refreshUI(); if (marketOpen()) renderMarket(); },
     get life() { return h.hp / h.st.maxHp; },
     has: (k, n = 1) => storyCount(k) >= n, count: storyCount, give: storyGive, take: storyTake,
     met: id => S.met[id || c.char] || 0, seen: id => S.seen[id] || 0,
@@ -3565,22 +3572,22 @@ function act0(ref, other = false) {
     const bst = isBomb(it) ? bombStack() : null;
     if (bst) {     // fire bombs join the hero's stack (the equipped one first)
       bst.count += it.count; G.items.splice(G.items.indexOf(fi), 1);
-      log('Picked up ' + (it.count > 1 ? it.count + ' ' + BOMB.plural : 'a ' + BOMB.name) + '.', BOMB.color); sfx('pick'); gainXp(1 + d); refreshUI(); return;
+      log('Picked up ' + (it.count > 1 ? it.count + ' ' + BOMB.plural : 'a ' + BOMB.name) + '.', BOMB.color); queueHand(false, { item: it, n: it.count }); gainXp(1 + d); refreshUI(); return;
     }
     if (stack) {   // potions join the stack of their type
       stack.count += it.count; G.items.splice(G.items.indexOf(fi), 1);
-      log('Picked up ' + (it.count > 1 ? it.count + ' ' + POTIONS[it.pot].plural : 'a ' + it.name) + '.', itemHex(it)); sfx('pick'); gainXp(1 + d); refreshUI(); return;
+      log('Picked up ' + (it.count > 1 ? it.count + ' ' + POTIONS[it.pot].plural : 'a ' + it.name) + '.', itemHex(it)); queueHand(false, { item: it, n: it.count }); gainXp(1 + d); refreshUI(); return;
     }
     const slot = h.inv.indexOf(null);
     if (slot < 0 && ref.equip && it.slot !== 'use') {   // double click with a full pack: fine if nothing has to come off
       const es = it.slot === 'ring' ? (!h.equip.ring1 ? 'ring1' : !h.equip.ring2 ? 'ring2' : null) : h.equip[it.slot] ? null : it.slot;
       if (es) { h.equip[es] = it; G.items.splice(G.items.indexOf(fi), 1); if (es === 'weapon') h.atkCd = Math.max(h.atkCd, SWAP_T);
-        recalc(); log('Equipped ' + it.name + '.', rarityColor(it.rarity)); sfx('pick'); gainXp(2 * d); refreshUI(); return; }
+        recalc(); log('Equipped ' + it.name + '.', rarityColor(it.rarity)); queueHand(false, { item: it }); gainXp(2 * d); refreshUI(); return; }
     }
     if (slot < 0) { log('Your pack is full.', '#e06a5a'); return; }
-    if (it.slot === 'use') { h.inv[slot] = it; G.items.splice(G.items.indexOf(fi), 1); log('Picked up ' + it.name + (it.count > 1 ? ' ×' + it.count : '') + '.', itemHex(it)); sfx('pick'); gainXp(1 + d); refreshUI(); return; }
+    if (it.slot === 'use') { h.inv[slot] = it; G.items.splice(G.items.indexOf(fi), 1); log('Picked up ' + it.name + (it.count > 1 ? ' ×' + it.count : '') + '.', itemHex(it)); queueHand(false, { item: it, n: it.count }); gainXp(1 + d); refreshUI(); return; }
     h.inv[slot] = fi.item; G.items.splice(G.items.indexOf(fi), 1);
-    log('Picked up ' + fi.item.name + '.', rarityColor(fi.item.rarity)); sfx('pick'); gainXp(2 * d); refreshUI();
+    log('Picked up ' + fi.item.name + '.', rarityColor(fi.item.rarity)); queueHand(false, { item: it }); gainXp(2 * d); refreshUI();
     if (ref.equip) h.queue.push({ kind: 'equip', id: it.id });   // double click: put it on (what comes off takes its pack slot)
     return;
   }
@@ -3638,7 +3645,7 @@ function act0(ref, other = false) {
       if (rnd() < 0.1) lootItem(genItem(d), o.x + 0.5, o.y + 0.5);
       break;
     case 'gold':
-      if (o.used) return; o.used = true; h.gold += o.amount; G.objects.splice(G.objects.indexOf(o), 1); sfx('gold');
+      if (o.used) return; o.used = true; h.gold += o.amount; G.objects.splice(G.objects.indexOf(o), 1); queueHand(false, { gold: o.amount });
       floatText(h.x, h.y, '+' + o.amount + ' gold', '#e3c060', 0.9, 14); break;
     case 'stairs': descend(); break;
     case 'keeper': if (!dlgTalk(o)) openMarket(o); break;   // a keeper with something to say talks first
@@ -3701,6 +3708,13 @@ function queueUse(pot, depth) {
   if (!stackOf(pot, depth)) { log('No ' + POTIONS[pot].plural + ' left.', '#e06a5a'); return; }
   h.queue.push({ kind: 'use', pot, depth });
 }
+// Taking something into the pack (out: false) or giving it away / dropping it (out: true): what changes hands does so at
+// once (the pack, the gold, the floor, the market), and the hero's hands follow as a queued action of HAND_T s that
+// shows it in the attack orb (it, n: a stack's count; or gold: an amount) with the pick-up sound (coins for gold).
+function queueHand(out, o) {
+  const h = G.hero; if (!h || G.dead || !(o.item || o.gold > 0)) return;
+  h.queue.push({ kind: 'hand', out, item: o.item || null, n: o.n || 0, gold: o.gold || 0 });
+}
 function useWhy(pot) {   // why using this potion now would be pointless, or ''
   const h = G.hero;
   if (pot === 'health' && h.hp >= h.st.maxHp) return 'You are already at full health.';
@@ -3713,6 +3727,10 @@ function useWhy(pot) {   // why using this potion now would be pointless, or ''
 // Runs one queued action; true if it took time (then the next action waits until the hero is free again).
 function runAction(a) {
   const h = G.hero;
+  if (a.kind === 'hand') {   // taking / giving: HAND_T s, the item (or gold) in the attack orb meanwhile
+    h.atkCd = Math.max(h.atkCd, HAND_T); h.hand = { out: a.out, item: a.item, n: a.n, gold: a.gold, t: 0, dur: HAND_T };
+    sfx(a.gold ? 'gold' : 'pick'); refreshUI(); return true;
+  }
   if (a.kind === 'equip') {   // weapons take SWAP_T, other gear no time
     const f = findOwned(a.id); if (!f || f.where !== 'inv') return false;
     equipFromInv(f.i); log('Equipped ' + f.item.name + '.', rarityColor(f.item.rarity)); return f.item.slot === 'weapon';
@@ -3773,7 +3791,7 @@ function queueItem(ref) {
 }
 function dropFromInv(i) {
   const h = G.hero, it = h.inv[i]; if (!it) return;
-  h.inv[i] = null; dropItem(it, h.x, h.y);
+  h.inv[i] = null; dropItem(it, h.x, h.y); queueHand(true, { item: it, n: it.count });
   h.hotkeys = h.hotkeys.map(k => k && ((k.type === 'item' && k.id === it.id) || (k.type === 'use' && it.slot === 'use' && k.pot === it.pot)) ? null : k);
   refreshUI();
 }
@@ -3816,6 +3834,12 @@ function bindHotkey(idx, ref) {
 function iconCss(name, size) {
   const [x, y] = META.items[iconKey(name)], k = size / 96;
   return `background-image:var(--items);background-size:${ATLAS_W * k}px ${ATLAS_H * k}px;background-position:-${x * k}px -${y * k}px;`;
+}
+// the gold pile (props atlas) in a box of the given size, for the attack orb while gold changes hands
+function goldIconCss(size) {
+  const im = IMG.props; if (!im) return '';
+  const [x, y, w, hh] = META.props.gold, k = size * 0.62 / w;
+  return `background-image:var(--props);background-size:${im.naturalWidth * k}px ${im.naturalHeight * k}px;background-position:-${x * k}px -${y * k}px;width:${w * k}px;height:${hh * k}px;`;
 }
 const itemIconCss = (it, size) => iconCss(it.base, size) + (potionFilter(it) ? `filter:${potionFilter(it)};` : '');
 const DOLL = { head: [97, 0], amulet: [180, 30], weapon: [14, 90], ring1: [180, 96], hands: [14, 160], ring2: [180, 162], chest: [97, 204], feet: [97, 268] };
@@ -4105,8 +4129,10 @@ function refreshUI() {
   $('eqTitle').textContent = G.hero.name || 'Equipment';
   // attack button: the equipped weapon, as big as the button's inside, so only the round edge crops it
   const ai = $('atkIco'), as = $('atk').clientWidth || 80;
-  const shown = h.using ? { base: useIcon(h.using.pot), slot: 'use', pot: h.using.pot } : h.equip.weapon;   // a potion or scroll in use shows instead
-  ai.style.cssText = shown ? itemIconCss(shown, as) + `width:${as}px;height:${as}px;` : '';
+  const hd = !h.using && h.hand, shown = h.using ? { base: useIcon(h.using.pot), slot: 'use', pot: h.using.pot } : hd ? hd.item : h.equip.weapon;   // a potion or scroll in use, or what the hands take or give, shows instead
+  if (hd && hd.gold) ai.style.cssText = goldIconCss(as);
+  else ai.style.cssText = shown ? itemIconCss(shown, as) + `width:${as}px;height:${as}px;` : '';
+  $('atkAmt').textContent = !hd ? '' : hd.gold ? (hd.out ? '−' : '+') + hd.gold : hd.n > 1 ? '×' + hd.n : '';
   $('stats').innerHTML = rows.map(r => `<div class="row${r[2] ? ' temp' : ''}"><span class="lbl">${r[0]}</span><span class="val">${r[1]}</span></div>`).join('');
   if (G.uiHover && !tipPinned()) showRefTip(G.uiHover);
 }
@@ -4123,10 +4149,10 @@ let hudCache = {};
 // cooldown, a bow's draw and cooldown, a throw, a weapon swap, a potion, a scroll's reading), a glowing arc runs
 // clockwise round the orb's rim (above the icon) in the action's colour, flashing as it completes; behind the icon
 // a background animation says what the action is.
-const ORB_FX = { melee: '232,238,248', bow: '240,190,90', throw: '255,150,60', swap: '205,195,175', potion: null, scroll: '165,218,252' };
+const ORB_FX = { hand: '227,192,96', melee: '232,238,248', bow: '240,190,90', throw: '255,150,60', swap: '205,195,175', potion: null, scroll: '165,218,252' };
 function noteBusy(h) {   // a new action: h.atkCd went up this frame
   if (h.atkCd > (h.prevCd || 0) + 1e-4) {
-    const kind = h.using ? (h.using.cast ? 'scroll' : 'potion') : h.draw ? 'bow' : h.swing ? 'melee' : isBomb(h.equip.weapon) ? 'throw' : 'swap';
+    const kind = h.using ? (h.using.cast ? 'scroll' : 'potion') : h.hand ? 'hand' : h.draw ? 'bow' : h.swing ? 'melee' : isBomb(h.equip.weapon) ? 'throw' : 'swap';
     h.busy = { kind, dur: h.atkCd, t0: G.time, ang: h.swing ? h.swing.ang : 0, draw: h.draw ? h.draw.dur : 0, pot: h.using ? h.using.pot : null, seed: Math.random() * 7 };
   }
   h.prevCd = h.atkCd;
@@ -4194,6 +4220,10 @@ function drawAtkFx() {
 }
 function updateHud() {
   drawAtkFx();
+  {   // taking: the orb's icon grows in over the first HAND_POP s; giving / dropping: it shrinks away over the last HAND_POP s
+    const hd = G.hero.hand, k = !hd || G.hero.using ? 1 : hd.out ? c01((hd.dur - hd.t) / HAND_POP) : c01(hd.t / HAND_POP), sc = k * k * (3 - 2 * k);
+    if (hd || hudCache.handK !== 1) { hudCache.handK = k; $('atkIco').style.transform = `translate(-50%, -50%) scale(${sc})`; $('atkAmt').style.transform = `scale(${sc})`; }
+  }
   const h = G.hero, set = (k, v, f) => { if (hudCache[k] !== v) { hudCache[k] = v; f(v); } };
   set('hp', Math.ceil(h.hp) + '/' + h.st.maxHp, v => { $('orbText').textContent = v.replace('/', ' / '); $('orbFill').style.height = Math.max(0, h.hp / h.st.maxHp * 100) + '%'; });
   // dying: a throbbing crimson vignette over the screen and a pulsing, red-lettered life orb (see dyingPulse)
@@ -4462,6 +4492,7 @@ function update(dt) {
       while (u.said < ph.length && u.t >= u.said * u.dur / ph.length) floatText(h.x, h.y, ph[u.said++], POTIONS[u.pot].color, u.dur / ph.length + 0.5, 15);
       h.path = []; h.intent = null; }
     if (u.t >= u.dur) { h.using = null; refreshUI(); if (u.cast && castScroll(h, u)) return; } }   // the weapon comes back (a scroll: its spell goes off)
+  if (h.hand && (h.hand.t += dt) >= h.hand.dur) { h.hand = null; refreshUI(); }   // the hands are free: the weapon comes back to the orb
   if (h.ironT > 0 && (h.ironT -= dt) <= 0) { h.ironT = 0; recalc(); refreshUI(); log('Your iron skin fades.', '#a99c86'); }
   h.lunge = Math.max(0, h.lunge - dt * 5);
   h.hp = Math.min(h.st.maxHp, h.hp + h.st.regen * dt);
@@ -6691,7 +6722,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=194'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=195'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

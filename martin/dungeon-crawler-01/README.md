@@ -109,7 +109,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
   `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 33
-  images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 13.6 MB page of the 16 MB allowed; the claude.ai app on a phone failed
+  images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 15 MB page of the 16 MB allowed; the claude.ai app on a phone failed
   to load them as separate files, every one and every retry), copies the other assets (sounds and music, minus
   `meta.json`, inlined as `META`, `dragon.json`, inlined as `DRAGON_ART`, and the unused icon sizes) and writes `files.json` for publishing; the
   artifact is then republished to the same URL. Nothing is copied by hand, so a rebuild always matches the
@@ -1625,8 +1625,8 @@ attack (see [Actions](#actions)).
 
 ### Actions
 
-The hero has one action timeline (`h.atkCd`, the time until the hero is free) shared by attacks, weapon swaps
-and item uses:
+The hero has one action timeline (`h.atkCd`, the time until the hero is free) shared by attacks, weapon swaps,
+item uses and the hands taking and giving things:
 
 | Action | Action time |
 |---|---|
@@ -1635,13 +1635,31 @@ and item uses:
 | Equipping or unequipping other gear (armor, rings, amulet) | none (it still waits its turn) |
 | Potion use (`USE_T`) | 0.6 s; the potion works half way through, at 0.3 s (`potionEffect`) |
 | Reading a scroll (`POTIONS[k].time`) | 1.6 s (the scroll of frost) |
+| Taking something or giving it away (`HAND_T`) | 0.4 s (see *Taking and giving* below) |
 
 - **The action queue.** Quick-key presses (weapon swaps and potions), `Q`, the life orb, and every equip,
   unequip and use in the equipment overlay (its buttons and double-clicks) add an action to `h.queue`
-  (`{ kind: 'equip' | 'unequip', id }` or `{ kind: 'use', pot }`). Whenever the hero is free (no action time left and no
+  (`{ kind: 'equip' | 'unequip', id }` or `{ kind: 'use', pot }`; taking and giving add `{ kind: 'hand', … }`, below). Whenever the hero is free (no action time left and no
   swing in progress), queued actions run in order (`runQueue()`), and always before any attack; an action that takes
   no time lets the next one run at once: while the queue holds anything, no attack starts. The queue has no length cap, isn't cleared by other
-  input, and isn't shown on screen; it is cleared on a new level.
+  input, and isn't shown on screen (the attack button shows only the action running); it is cleared on a new level.
+- **Taking and giving** (`queueHand`, `{ kind: 'hand', out, item, n, gold }`). Whenever something comes into the
+  hero's hands or leaves them, a hand action is queued: **taking** (`out: false`) for picking up an item or gold from
+  the floor (in the Rift too, when another player's loot is granted), something a character gives in a conversation
+  (`give`, gold added with `gold`) and what comes back in a market; **giving** (`out: true`) for dropping a pack
+  item, what a conversation takes (`take`, gold paid with `gold`) and what goes over a keeper's counter. A **trade is
+  two actions in a row**: buying gives the gold, then takes the item; selling gives the item (or that many from a
+  stack), then takes the gold; a keeper's wish gives the wanted item, then takes the reward; healing at a keeper gives
+  the gold. What changes hands does so **at once**, when the click (or the line) happens: the pack, the gold, the
+  floor, the keeper's stock and, in the Rift, the shared loot (so nothing can be lost or taken twice while the action
+  waits its turn); the action is the hero stashing or handing it over. When its turn comes it takes `HAND_T` (0.4 s)
+  of the timeline, like any action (walking goes on meanwhile; attacks wait), and plays the pick-up sound (`pick`: a
+  faint rustle; gold the coin clinks, `gold`) for taking and giving alike. Meanwhile the attack button shows what is
+  handled instead of the weapon: the item (`item`), or for gold the gold pile from the props atlas (`goldIconCss`, through the CSS variable `--props`),
+  with the amount under it (`#atkAmt`: "+57" taken, "−1022" given; a stack's count as "×3"). **Giving** shrinks the
+  icon (and the amount) from full size to nothing over the action's last `HAND_POP` (0.2 s); **taking** grows it from
+  nothing to full size over its first 0.2 s (a smoothstep), so a trade reads as the one thing leaving the hands and
+  the other coming in. Then the weapon comes back.
 - **Pointless uses are skipped.** When a queued action comes up and would do nothing, it is skipped and takes no
   time, and the next one runs at once: a health potion at full life ("You are already at full health."), an
   iron skin potion while iron skin is active ("Iron skin is already active."), a potion of a type no longer in
@@ -2437,9 +2455,9 @@ The expressions are JavaScript, run with these names in reach (`storyScope`):
 | `P` | The **hero's property bag**: any values the story sets (`P.heardOfDragon = true`) and reads. |
 | `N` | This character's bag, kept with the hero (`N.discount`, `N.warned`): what it remembers about the hero. |
 | `name`, `npcName`, `depth`, `lvl`, `life` | The hero's name, the character's name, the depth, the hero's level, its life as a fraction (0–1). |
-| `gold` | The hero's gold; it can be set (`gold -= 100`, never below 0). |
+| `gold` | The hero's gold; it can be set (`gold -= 100`, never below 0). Setting it queues the hands giving (or taking) the difference, shown in the attack button (see [Actions](#actions)). |
 | `has(item, n = 1)`, `count(item)` | Whether the hero carries an item, how many. `item`: a potion or scroll (`health`, `ironskin`, `frost`), `firebomb`, or a gear base (`shortsword`, `ironhelm`, …; equipped ones count). |
-| `give(item, n = 1)`, `take(item, n = 1)` | Give items (into the pack, onto the floor if it is full; logged) or take them (`take` returns how many it took). |
+| `give(item, n = 1)`, `take(item, n = 1)` | Give items (into the pack, onto the floor if it is full; logged) or take them (`take` returns how many it took). Each queues the hands taking (or giving) it, with the pick-up sound, shown in the attack button (see [Actions](#actions)). |
 | `met(id)`, `seen(convId)` | How many conversations the hero has had with a character (default: this one), how often a conversation played. A conversation counts once it ends or is put aside. |
 | `heal()`, `xp(n)`, `log(text, color)`, `sound(name)` | Full life, experience, a log line, a sound effect. |
 | `market()` | End the conversation and open this keeper's market. |
@@ -2685,13 +2703,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   - **Above the icon, the rim arc:** a glowing arc running clockwise round the button's rim from the top, as long
     as the time gone, with a bright head; when the action ends the full ring flashes and fades over 0.3 s. Its
     colour says what it is: steel white (melee), bowstring amber (bow), ember orange (throw), pale stone (swap),
-    the potion's own colour, frost blue (scroll).
+    the potion's own colour, frost blue (scroll), gold (taking or giving, `hand`).
   - **Behind the icon, an animation of the action:** a melee swing, a crescent slash sweeping 150° across the
     button in 0.3 s (centred on the swing's direction on screen, fading in from its tail, gone 0.15 s later) over a
     steely glow; a bow, a ring tightening inward while the bow is drawn, then snapping outward on release; a potion,
     its colour welling up from the bottom with bubbles, then draining; a scroll, frost motes spiralling in and a
-    faint rune circle brightening as the words go on, flashing as the spell goes off; a throw or a swap, a soft
-    pulse. The canvases use the screen's pixel ratio (up to 2), not the game's adjustable render resolution.
+    faint rune circle brightening as the words go on, flashing as the spell goes off; a throw, a swap or taking /
+    giving, a soft pulse. The canvases use the screen's pixel ratio (up to 2), not the game's adjustable render resolution.
 - **Top left:** level name (e.g. *The Forsaken Crypt*, *The Ossuary*, … eight names that cycle with a Roman
   numeral after depth 8), the depth number, and gold.
 - **Top centre:** name, level and health bar of the hovered or targeted monster (gold name for champions,
@@ -2699,7 +2717,7 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **Top right:** minimap.
 - **Bottom left:** the **attack globe** (always shown), and above it a message log (6 lines, each fading after
   6 s). The globe is a dark steel disc with a gold rim and an "ATTACK" label, showing the equipped weapon (or
-  the potion being used). The icon is as big as the globe's inside (`#atk` `clientWidth`), so only the round
+  the potion being used, or what the hands are taking or giving, with its amount: see [Actions](#actions)). The icon is as big as the globe's inside (`#atk` `clientWidth`), so only the round
   edge crops it, not the icon's square. On touch screens holding it is the attack modifier (see Controls); a
   mouse press on it does nothing.
 - **Touch mode** (`body.touch`): every `pointerdown` records its pointer type; a **touch** press turns touch
@@ -2822,7 +2840,7 @@ clips. Audio starts on the first click (browser autoplay rules); `N` toggles it 
   use a generic death sound.
 - **World.** A door: the latch, a long hinge creak and the door settling. A chest: the hasp, a shorter, higher
   creak and the lid falling back; a sealed guardian's chest rattles. Picking things up is a faint rustle; gold
-  a few faint coin clinks. Potions are gulps, stairs footsteps going down, plus tones for level-ups.
+  a few faint coin clinks (the same for dropping, giving and receiving things, played as the hands' action runs: see [Actions](#actions)). Potions are gulps, stairs footsteps going down, plus tones for level-ups.
 - **Lakes.** Two sounds, each in several versions still being chosen (`SOUND_LOOK`: `drip` 1–4, `splash` 1–3,
   default 1; the sandbox's lake scenario switches them for the page's session). Like other positioned sounds they
   fade with distance and are silent beyond 14 tiles; the reverb is the cave's echo.

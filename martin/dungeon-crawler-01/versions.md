@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v195 — taking and giving take time (2026-11-30)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 195`)*
+
+- Picking up an item or gold, dropping an item, and receiving or giving things in a conversation are actions in the
+  hero's queue: each takes 0.4 s (the hero keeps walking; attacks wait) and plays the pick-up sound (coins for gold).
+- While it runs, the attack orb shows what is taken or given instead of the weapon, gold as a pile of coins with the
+  amount ("+57", "−1022"), and a stack with its count ("×3").
+- Giving shrinks the icon away over its last 0.2 s and taking grows it in over its first 0.2 s, so trading at a
+  keeper (buying, selling, a wish) plays as two actions: the one thing leaving the hands, then the other coming in.
+
 ## v194 — Garrick's conversation voiced again, acted (2026-11-30)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 194`)*
+Commit: 94bbdc6
 
 - All 32 clips of the conversation with Garrick the Hunter (his lines, and the hero's in the male and female voice)
   are made again with acting: each speaker's brief asks for a performance, and every line has its own direction
