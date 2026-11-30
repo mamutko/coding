@@ -17,6 +17,8 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
 10. **Multiplayer** — the Rift is built (phases 1–6 of `multiplayer.md`; see README, The Rift). Left:
     - **Keeping the realm alive** — a player's monsters slowly come back (one every ~20 s, up to their starting
       number) in rooms no hero has been near for 60 s (`multiplayer.md`, §3).
+    - **Player-to-player chat** — heroes in the same Rift can send each other short text messages (sent over
+      the `ev` data channel, shown in the log with the sender's name and briefly above their hero).
     - **TURN relay** (on hold) — without it ~10–20 % of player pairs (mostly on mobile networks) can't connect.
 
 11. **Stairs up** — going back up the stairs to earlier (shallower) levels, i.e. lower depth numbers. Open
