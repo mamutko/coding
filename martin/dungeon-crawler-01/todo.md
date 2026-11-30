@@ -106,8 +106,9 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
 
 22. **Receiving items in a conversation** (suggested 2026-11-30) — when an NPC gives the hero an item (e.g.
     Garrick's scroll of surface escape), show the item's icon with the line. Perhaps make receiving / picking up
-    an action that goes into the action queue (README, The action queue), takes some time, and is shown in the
-    equipped orb (the queue isn't shown on screen today).
+    an action that goes into the action queue (README, The action queue) and takes some time; while it runs, the
+    attack globe (bottom left, which shows the equipped weapon or the potion / scroll being used) shows the item
+    being received, as it does for drinking a potion or reading a scroll.
 
 23. **Item value in the pack** (suggested 2026-11-30) — show an item's value when hovering over or clicking it
     in the inventory (today the price is shown only in a keeper's market).
