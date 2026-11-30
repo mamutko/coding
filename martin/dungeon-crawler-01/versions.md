@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v193 — heroes stop on a walk frame again (2026-11-30)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 193`)*
+
+- The heroes' standing frames (v175) are removed: they often didn't match the walk frames (capes looked longer, for
+  one). A still hero is drawn with its walk frame with the feet closest again, as monsters and NPCs are. The game
+  still draws a sheet's standing frame when it has one (`stand` in META), so one can come back for a single look.
+
 ## v192 — twinblades in the catalog (2026-11-29)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 192`)*
+Commit: cb6e523
 
 - The catalog (`catalog.html`) lists the twinblades (it had a fixed list of weapon kinds); a weapon kind added later
   now gets its own table without changing the catalog's template.

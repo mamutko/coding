@@ -279,3 +279,8 @@ of `martin/dungeon-crawler-01/tools/ranger_test` for the raw images and comparis
   sheet's idle frames (upscaled 2x) as the only character image: it matched.
 - **Placing it:** as tall as the tallest walk frame of the row (a standing body has straight legs), soles on the
   idle frame's lowest pixel, head and shoulders over the walk frames' (add_stand.py).
+- **Taken out of the game again (2026-11-30, v193):** Martin: the standing frames were "often not matching the other
+  frames, especially capes - they seem to get longer on still frames". Painted in one separate image, the stand
+  drifts from the walk in details the walk's own frames agree on (cape length, proportions). The game code
+  (`stillFrame`, `stand` in META) stays; a stand would need checking against the walk frames side by side (or
+  painting from the walk's own frames, as for the knight) before it goes in.

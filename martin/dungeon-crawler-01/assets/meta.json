@@ -6,8 +6,7 @@
    "frames": 8,
    "idle": 3,
    "footY": 128,
-   "fpt": 5,
-   "stand": 8
+   "fpt": 5
   },
   "skeleton": {
    "fw": 176,
@@ -148,8 +147,7 @@
    "frames": 12,
    "idle": 10,
    "footY": 128,
-   "fpt": 8.54,
-   "stand": 12
+   "fpt": 8.54
   },
   "mannequin": {
    "fw": 144,
@@ -165,8 +163,7 @@
    "frames": 12,
    "idle": 10,
    "footY": 128,
-   "fpt": 8.02,
-   "stand": 12
+   "fpt": 8.02
   },
   "hero4": {
    "fw": 144,
@@ -174,8 +171,7 @@
    "frames": 12,
    "idle": 10,
    "footY": 128,
-   "fpt": 8.02,
-   "stand": 12
+   "fpt": 8.02
   },
   "hero5": {
    "fw": 144,
@@ -183,8 +179,7 @@
    "frames": 12,
    "idle": 10,
    "footY": 128,
-   "fpt": 8.02,
-   "stand": 12
+   "fpt": 8.02
   },
   "hero6": {
    "fw": 144,
@@ -192,8 +187,7 @@
    "frames": 12,
    "idle": 4,
    "footY": 128,
-   "fpt": 6.89,
-   "stand": 12
+   "fpt": 6.89
   }
  },
  "items": {
