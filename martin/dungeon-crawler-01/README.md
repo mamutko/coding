@@ -2373,8 +2373,8 @@ to walking away and coming back (a conversation's own, else its character's). Th
 
 | Item | Meaning |
 |---|---|
-| `{ say: who, text }` | A line. `who` is a character's id or `'hero'`. |
-| `{ choose: [ { text, if, do, to }, … ] }` | A set of choices. `do` runs when it is picked, `to` jumps; without a `to` the conversation goes on after the choices. A line right before a set of choices shows with them. |
+| `{ say: who, text }` | A line. `who` is a character's id or `'hero'`. An optional `act` is the line's acting direction for its voice clip (see [Voice-over](#voice-over)); the game doesn't use it. |
+| `{ choose: [ { text, if, do, to, act }, … ] }` | A set of choices (`act`: the hero's acting direction for the choice's clip). `do` runs when it is picked, `to` jumps; without a `to` the conversation goes on after the choices. A line right before a set of choices shows with them. |
 | `{ do: code }` | An effect: JavaScript run when the conversation reaches it. |
 | `{ go: target }` | A jump: a node of this conversation, another conversation's id (it continues there), or `'end'`. |
 
@@ -2514,11 +2514,16 @@ also why voiced characters never use the hero's name.
   the conversation aside stop it with a 0.12 s fade. The clips of a character and the hero load when a
   conversation with it starts (`voicePreload`; decoded once, `VOICE_BUF`); one still loading 0.8 s after its line
   appears is skipped.
-- **The voices** (`STORIES.story.voices`): Garrick is `ash`, "a weathered hunter in his fifties: low, gravelly,
-  unhurried, a rural northern English accent; dry humour with warmth underneath; speak quietly, as if outdoors at
-  dusk"; the hero is `echo` (male) or `shimmer` (female), "a young adventurer: steady, earnest, a little wary;
-  natural and quiet, not theatrical". Garrick's 32 clips (20 his, 6 hero lines × 2 voices) cost about
-  $0.042 (2026-11-24, the scroll lines 2026-11-25); a few, and all the scroll lines, were checked by transcribing them.
+- **The voices** (`STORIES.story.voices`): Garrick is `ash`, the hero `echo` (male) or `shimmer` (female), each with
+  a brief that asks for a performance, not a narration ("You are voice-acting Garrick, a weathered hunter in his
+  fifties … rural northern English accent … you are talking to a young traveller standing right in front of you … Act
+  it like a scene in a film: real feeling, natural pauses and breaths, emphasis, changes of pace and volume"; the hero:
+  "a young male / female adventurer … talking to an old hunter at the mouth of a haunted crypt … curiosity and nerves
+  held in check, a hint of bravado"). **Every line has its own direction**, `act` on the line or choice (e.g. "Hushed,
+  close to a whisper, real fear remembered; let 'Something big' hang"), which `voice.js` adds to the speaker's brief
+  as "In this line: …". The first takes (2026-11-24, one plain style per speaker) sounded flat, like narration; the
+  acted ones replaced them in v194 after a side-by-side listen. Garrick's 32 clips (18 his, 7 hero lines × 2 voices)
+  cost about $0.035 (2026-11-30); all were checked by transcribing them.
 
 ### The panel
 

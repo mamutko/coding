@@ -4,7 +4,8 @@
 // hands them to the voice-over skill's make_voices.py (.claude/skills/voice-over), which names each clip after a hash
 // of its voice and text (a changed line or voice gets a new clip and the old one is removed), makes the missing ones,
 // cuts their silence, retries ones that come back nearly silent, and writes the index. Lines with {…} in them
-// change with the game and aren't voiced.
+// change with the game and aren't voiced. A line's or choice's `act` (its acting direction) is added to the
+// speaker's style as "In this line: <act>".
 //
 //   node tools/story/voice.js                              lists what is missing and what it would cost (nothing is made)
 //   node tools/story/voice.js --go --tts <path>            makes the missing clips, removes unused ones, writes the index
@@ -27,14 +28,17 @@ const plain = t => typeof t === 'string' && !/(^|[^\\]){/.test(t);
 
 for (const key in STORIES) {
   const st = STORIES[key], vs = st.voices || {}, clips = [];
-  const add = (who, text) => {   // one clip per voice the speaker has
+  const add = (who, text, act) => {   // one clip per voice the speaker has; a line's direction (act) goes after the speaker's brief
     if (!plain(text)) return;
     const vars = who === 'hero' ? Object.entries(vs.hero || {}).map(([g, v]) => ['hero:' + g, v]) : vs[who] ? [[who, vs[who]]] : [];
-    for (const [speaker, voice] of vars) clips.push({ speaker, voice, text: text.replace(/\\{/g, '{') });
+    for (const [speaker, v] of vars) {
+      const voice = act ? Object.assign({}, v, { style: v.style + ' In this line: ' + act }) : v;
+      clips.push({ speaker, voice, text: text.replace(/\\{/g, '{') });
+    }
   };
   const nodes = ns => { for (const n in ns || {}) for (const it of ns[n]) {
-    if (it.say != null) add(it.say, it.text);
-    if (it.choose) for (const o of it.choose) add('hero', o.text);
+    if (it.say != null) add(it.say, it.text, it.act);
+    if (it.choose) for (const o of it.choose) add('hero', o.text, o.act);
   } };
   for (const id in st.chars || {}) nodes(st.chars[id].nodes);
   for (const v of st.convs || []) nodes(v.nodes);

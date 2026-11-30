@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v194 — Garrick's conversation voiced again, acted (2026-11-30)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 194`)*
+
+- All 32 clips of the conversation with Garrick the Hunter (his lines, and the hero's in the male and female voice)
+  are made again with acting: each speaker's brief asks for a performance, and every line has its own direction
+  (`act` in `story/story.js`, added to the brief by `tools/story/voice.js`). Same voices as before.
+
 ## v193 — heroes stop on a walk frame again (2026-11-30)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 193`)*
+Commit: c505827
 
 - The heroes' standing frames (v175) are removed: they often didn't match the walk frames (capes looked longer, for
   one). A still hero is drawn with its walk frame with the feet closest again, as monsters and NPCs are. The game

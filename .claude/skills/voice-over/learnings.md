@@ -37,3 +37,22 @@ about it.
 - **Running the scripts from a tool:** `make_voices.py` runs the speech and transcription scripts from their own
   folder (where their keys live), so it passes them, and the clips, as absolute paths. A first `--verify` run passed
   a relative clip path from that folder and got an empty transcript for every clip.
+
+## 2026-11-30 — Garrick voiced again, acted (martin/dungeon-crawler-01), 32 clips
+
+- **A character brief alone gives narration.** With one style per speaker ("a weathered hunter … speak quietly")
+  every line came out in the same even, read-aloud tone; the user found the exchange bland. What worked: a brief
+  that asks for a **performance** ("You are voice-acting … talking to someone standing right in front of you … act
+  it like a scene in a film: real feeling, pauses, breaths, emphasis, changes of pace"), plus **a direction per
+  line** appended as "In this line: …" (what the speaker feels and does: "Hushed, close to a whisper, real fear
+  remembered; let 'Something big' hang"; "a nervous half-laugh"). The user approved all 32 new takes over the old
+  ones. → the worked example keeps the direction as `act` on each line and adds it to the style when listing clips
+  (it is part of the style, so it is in the clip's hash). Acted takes ran about as long as the flat ones.
+- **Let the user compare before replacing.** Make the new takes into a separate folder (`--out` elsewhere, the
+  game's clips untouched) and publish a page with the old and new take of every line side by side, in scene order,
+  with a "play the scene" button. In the artifact viewer, `<audio>` with a published file, and even `fetch` of it,
+  failed ("Could not load"); embedding the clips in the page as base64 and playing them with Web Audio
+  (`decodeAudioData`) worked (64 clips, 2.5 MB page). On approval, copy the clips into the game's folder: their names
+  already match, so the tool makes nothing and only removes the old ones and rewrites the index.
+- **Transcription rate limit:** Gemini transcription allows 10 requests a minute; `--verify` on 32 clips got 15
+  empty transcripts (429 errors, not silent clips). Check those again a few seconds apart.

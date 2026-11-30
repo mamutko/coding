@@ -37,7 +37,9 @@ shimmer verse`), a **style** (the `instructions` of `gpt-4o-mini-tts`: who is sp
 loud), and optionally a speed (0.25-4). Write the style as a short character brief, e.g. "A weathered hunter in his
 fifties: low, gravelly, unhurried, a rural northern English accent; dry humour with warmth underneath. Speak
 quietly, as if outdoors at dusk." Keep the voices with the script (the worked example puts them in the dialogue
-file's `voices`). Make one or two sample lines first and let the user listen before voicing everything: you can't
+file's `voices`). **Write the style as an acting brief, and give every line its own direction** (appended
+as "In this line: …": what the speaker feels and does): one style per speaker on its own comes out as flat
+narration (learnings.md, 2026-11-30). The worked example keeps the direction as `act` on each line. Make one or two sample lines first and let the user listen before voicing everything: you can't
 hear the clips, only check their words.
 
 ## 3. Make the clips

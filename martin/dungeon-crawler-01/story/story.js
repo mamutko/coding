@@ -6,17 +6,18 @@ STORIES.story = {
   chars: {
     // Garrick, the hunter at the crypt (the surface, a few steps from the crypt's door)
     garrick: { name: 'Garrick the Hunter', wander: true, nodes: {
-      '@leave': [ { say: 'garrick', text: 'Mind the dark, then.' } ],
-      '@back': [ { say: 'garrick', text: 'Where were we, traveller?' } ],
+      '@leave': [ { say: 'garrick', text: 'Mind the dark, then.', act: "Calling after them as they walk away, gruff and a little worried." } ],
+      '@back': [ { say: 'garrick', text: 'Where were we, traveller?', act: "Friendly, picking the conversation back up, a little amused." } ],
     } },
   },
 
-  // the voices the lines are spoken in (tools/story/voice.js; README, Dialogue: Voice-over)
+  // the voices the lines are spoken in (tools/story/voice.js; README, Dialogue: Voice-over): each speaker's brief,
+  // to which a line's own direction (its `act`) is added as "In this line: …"
   voices: {
-    garrick: { voice: 'ash', style: 'A weathered hunter in his fifties: low, gravelly, unhurried, a rural northern English accent; dry humour with warmth underneath. Speak quietly, as if outdoors at dusk.' },
+    garrick: { voice: 'ash', style: "You are voice-acting Garrick, a weathered hunter in his fifties, in a dark fantasy game. Low, gravelly voice, rural northern English accent; dry humour with warmth underneath. This is a performance, not a narration: you are talking to a young traveller standing right in front of you at the mouth of a haunted crypt, at dusk. Act it like a scene in a film: real feeling, natural pauses and breaths, emphasis, changes of pace and volume." },
     hero: {
-      m: { voice: 'echo', style: 'A young adventurer, male: steady, earnest, a little wary. Natural and quiet, not theatrical.' },
-      f: { voice: 'shimmer', style: 'A young adventurer, female: steady, earnest, a little wary. Natural and quiet, not theatrical.' },
+      m: { voice: 'echo', style: "You are voice-acting a young male adventurer in a dark fantasy game, talking to an old hunter at the mouth of a haunted crypt, at dusk. This is a performance, not a narration: speak to him like a scene in a film, conversational and alive, curiosity and nerves held in check, a hint of bravado." },
+      f: { voice: 'shimmer', style: "You are voice-acting a young female adventurer in a dark fantasy game, talking to an old hunter at the mouth of a haunted crypt, at dusk. This is a performance, not a narration: speak to him like a scene in a film, conversational and alive, curiosity and nerves held in check, a hint of bravado." },
     },
   },
 
@@ -24,18 +25,18 @@ STORIES.story = {
     // the first meeting: he calls out and walks over
     { id: 'garrick-first', who: 'garrick', hail: 5, walkUp: true, nodes: {
       start: [
-        { say: 'garrick', text: "Hold there, traveller. You've the look of someone about to do something foolish." },
-        { say: 'garrick', text: "That's the Crypt of Endless Night. Folk go down those stairs. Few come back up." },
-        { say: 'garrick', text: "If you're set on it, take this. Read it aloud down there, and it'll carry you back up into the light." },
+        { say: 'garrick', text: "Hold there, traveller. You've the look of someone about to do something foolish.", act: "Calling out firmly from a few paces away to stop them, then wry and amused as you size them up." },
+        { say: 'garrick', text: "That's the Crypt of Endless Night. Folk go down those stairs. Few come back up.", act: "Grave and low, nodding at the stairs. Slow down, and leave a heavy pause before 'Few come back up'." },
+        { say: 'garrick', text: "If you're set on it, take this. Read it aloud down there, and it'll carry you back up into the light.", act: "A reluctant sigh first, as if you know you can't talk them out of it; then earnest and urgent as you press the scroll into their hand." },
         { do: "give('escape', 1); N.scroll = true" },
-        { say: 'garrick', text: "Mind, it takes a few breaths to read. Don't leave it till you're bleeding out." },
+        { say: 'garrick', text: "Mind, it takes a few breaths to read. Don't leave it till you're bleeding out.", act: "A stern, fatherly warning, jabbing a finger; a short dark chuckle on 'bleeding out'." },
         { go: 'garrick-ask' },
       ],
     } },
     // later: on a click
     { id: 'garrick-again', who: 'garrick', when: "met('garrick')", repeat: true, nodes: {
       start: [
-        { say: 'garrick', text: 'Back again, traveller? Still in one piece, I see. Good.' },
+        { say: 'garrick', text: 'Back again, traveller? Still in one piece, I see. Good.', act: "Pleasantly surprised to see them alive, gruff warmth; a relieved, quiet 'Good.'" },
         { go: 'garrick-ask' },
       ],
     } },
@@ -43,47 +44,47 @@ STORIES.story = {
     { id: 'garrick-ask', who: 'garrick', when: 'false', repeat: true, nodes: {
       start: [
         { choose: [
-          { text: "What's down there?", to: 'below' },
-          { text: 'Have you been inside?', to: 'inside' },
-          { text: 'Any advice?', to: 'advice' },
-          { text: 'Can you help me?', if: '!N.potion', to: 'help' },
-          { text: 'Could you spare another potion?', if: 'N.potion', to: 'more' },
-          { text: 'Do you have another of those scrolls?', if: "N.scroll && !has('escape') && !has('return')", to: 'scroll' },
-          { text: 'Goodbye.', to: 'bye' },
+          { text: "What's down there?", to: 'below', act: "Curious, peering past him at the stairs, a little nervous." },
+          { text: 'Have you been inside?', to: 'inside', act: "Intrigued, leaning in, almost daring him to answer." },
+          { text: 'Any advice?', to: 'advice', act: "Earnest, with a nervous half-laugh to hide the fear." },
+          { text: 'Can you help me?', if: '!N.potion', to: 'help', act: "Hopeful and a bit sheepish, asking a favour." },
+          { text: 'Could you spare another potion?', if: 'N.potion', to: 'more', act: "Sheepish, pushing your luck, with a little wince." },
+          { text: 'Do you have another of those scrolls?', if: "N.scroll && !has('escape') && !has('return')", to: 'scroll', act: "A little embarrassed, but relieved and glad to be alive." },
+          { text: 'Goodbye.', to: 'bye', act: "Warm and grateful, then resolute: you are going in." },
         ] },
       ],
       below: [
-        { say: 'garrick', text: "Only stories. The dead don't rest easy down there. Things that walk, things that crawl." },
-        { say: 'garrick', text: "Worse, the deeper you go. And a dark that eats the light. That's all I know, and I'd rather not know more." },
+        { say: 'garrick', text: "Only stories. The dead don't rest easy down there. Things that walk, things that crawl.", act: "Uneasy, glancing at the stairs; dropping almost to a whisper on 'things that crawl'." },
+        { say: 'garrick', text: "Worse, the deeper you go. And a dark that eats the light. That's all I know, and I'd rather not know more.", act: "Darker and slower, a shiver in the voice; the last sentence a muttered, uneasy aside." },
         { go: 'start' },
       ],
       inside: [
-        { say: 'garrick', text: 'Once. As far as the first stair. That was far enough.' },
-        { say: 'garrick', text: 'I heard something breathing down there. Something big.' },
+        { say: 'garrick', text: 'Once. As far as the first stair. That was far enough.', act: "Clipped and haunted, a memory you don't like; short pauses between the sentences." },
+        { say: 'garrick', text: 'I heard something breathing down there. Something big.', act: "Hushed, close to a whisper, real fear remembered; let 'Something big' hang." },
         { go: 'start' },
       ],
       advice: [
-        { say: 'garrick', text: "Keep a wall at your back. Don't take them all on at once." },
-        { say: 'garrick', text: "And not everything in the dark wants you dead. Some of it would rather trade." },
+        { say: 'garrick', text: "Keep a wall at your back. Don't take them all on at once.", act: "Brisk and practical, a veteran's hard-won instruction." },
+        { say: 'garrick', text: "And not everything in the dark wants you dead. Some of it would rather trade.", act: "Sly and knowing, with a small smile in the voice, sharing a secret." },
         { go: 'start' },
       ],
       help: [
-        { say: 'garrick', text: "Here. Brewed it myself, from the moss on the north stones. It'll close a wound or two." },
+        { say: 'garrick', text: "Here. Brewed it myself, from the moss on the north stones. It'll close a wound or two.", act: "Gruff and a little proud, holding out the potion; kind under the gruffness." },
         { do: "give('health', 1); N.potion = true" },
         { go: 'start' },
       ],
       scroll: [
-        { say: 'garrick', text: "Used it already? Good. It means you came back. Here's another." },
+        { say: 'garrick', text: "Used it already? Good. It means you came back. Here's another.", act: "Surprised, then genuinely pleased and approving; handing it over warmly." },
         { do: "give('escape', 1)" },
-        { say: 'garrick', text: "The keepers below sell them too, I hear, for those who can pay." },
+        { say: 'garrick', text: "The keepers below sell them too, I hear, for those who can pay.", act: "Wry and a bit sardonic, offhand, a dry laugh at the keepers' prices." },
         { go: 'start' },
       ],
       more: [
-        { say: 'garrick', text: "That was the only one I could spare, traveller. The rest are for my own hide." },
+        { say: 'garrick', text: "That was the only one I could spare, traveller. The rest are for my own hide.", act: "Apologetic but firm, with a gruff laugh on 'my own hide'." },
         { go: 'start' },
       ],
       bye: [
-        { say: 'garrick', text: "Luck go with you, then. I'd like to see you come back out." },
+        { say: 'garrick', text: "Luck go with you, then. I'd like to see you come back out.", act: "Quiet and heartfelt, a touch of worry; you mean every word." },
       ],
     } },
   ],

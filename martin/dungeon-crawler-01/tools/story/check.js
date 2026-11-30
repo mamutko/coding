@@ -9,8 +9,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..'), DIR = path.join(ROOT, 'story');
 const CHAR_KEYS = ['name', 'sprite', 'hail', 'walkUp', 'wander', 'leave', 'nodes'];
 const CONV_KEYS = ['id', 'who', 'when', 'priority', 'hail', 'walkUp', 'repeat', 'nodes'];
-const ITEM_KEYS = { say: ['say', 'text', 'if'], do: ['do', 'if'], go: ['go', 'if'], choose: ['choose', 'if'] };
-const OPT_KEYS = ['text', 'if', 'do', 'to'];
+const ITEM_KEYS = { say: ['say', 'text', 'if', 'act'], do: ['do', 'if'], go: ['go', 'if'], choose: ['choose', 'if'] };
+const OPT_KEYS = ['text', 'if', 'do', 'to', 'act'];
 // Ids the game gives its own entities (README, Dialogue: who is who): usable without an entry in chars
 const GAME_IDS = ['aldric', 'borin', 'mirela', 'tobias', 'boss', 'champion', 'skeleton', 'ghoul', 'spider', 'wraith', 'demon'];
 
