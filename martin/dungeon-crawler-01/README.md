@@ -46,7 +46,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `assets/props.webp` | Props: row 1 has the chest, open chest, door, stairs, brazier, bones, urn and gold, and the boss-room furnishings (throne, altar, candelabrum, skull pile, banner, pillar, sarcophagus), from `process_art.py`; row 2 has the searched bones (`bonesused`) and the door leaves (`doorA`, `doorB`), from `add_props.py`; rows 3 on have the four Keepers of the Crypt (`keeper1`–`keeper4`) and their stall's furnishings (`mtable`, `mrack`, `mchest`, `mshelf`, `mcrates`, `mbarrel`, `mlantern`, `mrug`), from `add_market.py`; the last row has the satchel (`satchel`, `satchelopen`), from `add_satchel.py`. |
 | `assets/floor.jpg`, `assets/wall.jpg` | 512 px seamless floor and wall textures. |
 | `assets/grass_a.jpg`, `assets/grass_b.jpg` | 512 px seamless grass textures of the surface (lush dark green; patchy olive meadow). See [The surface](#the-surface-depth-0). |
-| `assets/surface.webp` | The surface's sprites: four bushes, four ground details (flowers, rocks, mushrooms, a grass tuft) and the crypt. Coordinates in `META.surface`. It still holds the four retired small trees (`tree1`–`tree4`: oak, fir, dead tree, birch), no longer used. |
+| `assets/surface.webp` | The surface's sprites: four bushes, four ground details (flowers, rocks, mushrooms, a grass tuft), the crypt and the village house. Coordinates in `META.surface`. It still holds the four retired small trees (`tree1`–`tree4`: oak, fir, dead tree, birch), no longer used. |
 | `assets/bigtrees.webp` | The surface's trees: five kinds (oak, Scots pine, silver birch, autumn maple, dead tree) in three variants each, each tree as three cropped layers (roots with its cast shadow, trunk, crown), one tree per row. Coordinates in `META.bigtrees`. See [The surface](#the-surface-depth-0), Trees. |
 | `net.js` | The Rift's network: Supabase Realtime presence and the WebRTC handshake, the mesh of data channels, other players' heroes; loaded by `index.html` before its main script. See [The Rift](#the-rift), Playing together. |
 | `account.js` | Signing in with an email code and the heroes kept on the server (Supabase Auth and the `mdc1_heroes` table); loaded by `index.html` before its main script. See [Saving](#saving): Accounts and server heroes. |
@@ -54,7 +54,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `assets/portal.webp` | The Rift portal's three layers: the arch, its platform and the dial. Coordinates in `META.portal`. |
 | `tools/add_portal.py`, `tools/raw/portal.png`, `tools/raw/dial.png` | Cuts the portal picture into the arch and its platform, squashes the dial to the iso ground, finds the vortex, and writes `assets/portal.webp` and `META.portal`. The other candidates are in `assets/unused/portal/`. |
 | `tools/add_bigtree.py`, `tools/raw/bigtree_*.png` | Cuts each big tree into its three layers, sinks its roots into the ground, adds its cast shadow, and writes `assets/bigtrees.webp` and `META.bigtrees` (into `assets/meta.json` and the inline `META`). `bigtree_*_alt.png` are the other candidates, not used. |
-| `tools/add_surface.py`, `tools/raw/grass_a.png`, `grass_b.png`, `trees.png`, `bushes.png`, `crypt.png` | Builds the two grass textures and `assets/surface.webp` from the raw AI images, and writes `META.surface` into `assets/meta.json` and the inline `META`. |
+| `tools/add_surface.py`, `tools/raw/grass_a.png`, `grass_b.png`, `trees.png`, `bushes.png`, `crypt.png`, `house.png` | Builds the two grass textures and `assets/surface.webp` from the raw AI images, and writes `META.surface` into `assets/meta.json` and the inline `META`. |
 | `assets/unused/` | AI images and sounds made but not used by the game, kept for later: `keepers-creepy.png` (the first, rejected Keepers of the Crypt); `scrolls/frostscroll-A2`–`A6`, `B1`–`B6` (the eleven scroll of frost designs not picked, keyed, 192 px); `incantations/` (the incantation in six Google voices: Algenib, the male one in use, Charon, Enceladus, Fenrir, Gacrux, Orus; and `incantations/female/`, the female candidates: Kore, Leda, Aoede, Despina, Erinome, Pulcherrima, Sulafat, Vindemiatrix); `portal/` (the portal and dial candidates not picked, `portal-alt.webp`, `dial-alt.webp`). The five unused fire bomb designs are in `assets/items.webp` (`firebomb2`–`firebomb6`) and `tools/raw/firebombs.png`. Not loaded, and left out of the sandbox artifact. |
 | `assets/dirt.jpg` | 512 px seamless dirt texture for wall tops and wall faces toward solid ground (from `add_props.py`). |
 | `assets/meta.json` | Frame sizes and atlas coordinates written by the processing script (copied into `META` in `index.html`). |
@@ -870,7 +870,7 @@ freezing.
 ## The surface (depth 0)
 
 A new hero starts on **the surface**, a few steps from the crypt's entrance, on a moonlit night. It is an endless
-grassland with woods, glades, bushes and the crypt building; clicking the crypt's dark doorway takes the hero down to
+grassland with woods, glades, bushes, the crypt building and the first house of a village; clicking the crypt's dark doorway takes the hero down to
 depth 1 (`descend`). It has its own music (see [Music](#music)). One person lives there, **Garrick the Hunter**, on
 the lawn by the crypt's door (a story NPC: see [Dialogue](#dialogue)); no monsters, loot or keepers. About 50 tiles
 north of the crypt stands the **portal to the Rift** with its dial (see [The Rift](#the-rift)). 40 tiles west of the
@@ -907,6 +907,13 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **The crypt** in super tile (0, 0): a 5 × 5-tile building (`SURF.crypt`, `cryptN`) that blocks its footprint.
     Its doorway tile (`cryptdoor`) is in the middle of its south-west wall, outside it, on the entrance steps.
     Nothing grows within 4 tiles of it, nor on the lawn 11 tiles deep in front of its door.
+  - **Houses** (`SURF.houses`, `type: 'house'`): the start of a village. Each is a square building `n` tiles a side
+    at a world tile (its north corner), in whichever super tile holds it; it blocks its footprint, and nothing grows
+    within 3 tiles of it nor in a yard 4 tiles deep in front of its door (`nearHouse`). Its door is in the middle of
+    its south-west wall, like the crypt's (it doesn't open). One so far: a whitewashed, timber-framed cottage with
+    a thatched roof, a stone chimney and a woodpile (`tools/raw/house.png`, painted with the crypt as the style and
+    camera reference), 5 × 5 tiles at (8, 20), on the west side of the crypt's lawn, its door facing the same way
+    as the crypt's. Its footprint is square so that one depth sorts it (see Drawing).
 - **Drawing:**
   - **Ground** (`drawSurfaceGround`): grass A everywhere, and grass B over it through a smooth mask. The mask is a
     small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across), stretched over the tiles
@@ -924,6 +931,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **The crypt** (`drawCrypt`): its picture (98 px per tile of its width, `CRYPT_FIT`) is placed with its front
     corner on the footprint's south corner. It is sorted by its west–east diagonal, `x + y + cryptN` (see
     [Rendering](#rendering), Depth sorting), so the hero is drawn in front of it anywhere along its front walls.
+  - **A house** (`drawHouse`): the same, with `HOUSE_FIT` (the picture's front corner at 52.2 % of its width, at its
+    bottom; 110 px of picture width per tile, as the thatch overhangs the walls), a soft shadow under it, and sorted
+    by `x + y + n`. It is kept in the drawing list 4 tiles beyond the view (its roof reaches far up the screen).
 - **Trees** (the big trees; the four small trees of earlier versions are retired). Five kinds, each AI-painted with
   a wide, sparse crown and a partly exposed root system, in three variants each (different individuals): **oak**
   (broad; low-forked; tall and upright), **Scots pine** (tall, red trunk; leaning and wind-swept; twin-trunked),
@@ -956,8 +966,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     trunk 6, crown 16 below and 6 above), since they reach far across the screen.
   - The minimap shows a tree as a dark dot. The sheet loads at start-up with the other images.
 - **Light:** a moonlit night: the darkness is a thin blue-black (62 % instead of 93 %), the hero's light reaches 9
-  tiles (7.2 below), and a faint light glows at the crypt's door.
-- **The minimap** shows the grass, trees and bushes as dots, and the crypt.
+  tiles (7.2 below), and a faint light glows at the crypt's door. Candlelight glows at a house's windows (a faint
+  pool of light in front of each of its two front walls).
+- **The minimap** shows the grass, trees and bushes as dots, the crypt (grey) and the houses (thatch brown).
 - **The doorway** shows *Crypt Entrance — Depth 1* on hover.
 
 ## The Rift

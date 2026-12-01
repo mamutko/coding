@@ -96,7 +96,9 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
       balance simulation (`tools/simulation`).
 
 20. **A village on the surface** (suggested 2026-11-30) — build a village on the surface (today it is grassland
-    with the crypt, Garrick, the Rift portal and the satchel; see README, The surface). A home for the cast's
+    with the crypt, Garrick, the Rift portal, the satchel and the village's first house, a cottage west of the
+    crypt's lawn, v199; see README, The surface: Houses). More houses (other looks, sizes), doors that open, people
+    living in them. A home for the cast's
     unused villagers (hunter, huntress, girl, boy, duke, princess, smithess, sorcerer) and for things other ideas
     need: the smith (#18) and weapon trainers (#19).
 

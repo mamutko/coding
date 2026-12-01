@@ -8,6 +8,8 @@ Raw images (tools/raw), see README "The surface":
   trees.png     OpenAI gpt-image-2 (medium), 4 x 1 cells on magenta: oak, fir, dead tree, birch.
   bushes.png    OpenAI gpt-image-2 (medium), 4 x 2 cells on magenta: four bushes; flowers, rocks, mushrooms, a grass tuft.
   crypt.png     OpenAI gpt-image-2 (medium), one isometric stone crypt on magenta, its entrance on the down-left wall.
+  house.png     OpenAI gpt-image-2.6-flare edit (medium; crypt.png as the style and camera reference), one isometric
+                village cottage on a square footprint on magenta, its door on the down-left wall.
 
 Writes:
   assets/grass_a.jpg, assets/grass_b.jpg   512 x 512, made seamless (blended with a half-offset copy of themselves)
@@ -37,6 +39,7 @@ SHEETS = [
     ("bushes.png", 4, 2, [(0, "bush1", 96), (1, "bush2", 92), (2, "bush3", 70), (3, "bush4", 100),
                           (4, "flowers", 56), (5, "rocks", 50), (6, "mushrooms", 54), (7, "tuft", 70)]),
     ("crypt.png", 1, 1, [(0, "crypt", 600)]),
+    ("house.png", 1, 1, [(0, "house", 480)]),
 ]
 
 
@@ -71,7 +74,7 @@ def main():
             r, c = divmod(idx, cols)
             y0, y1, x0, x1 = round(r * H / rows), round((r + 1) * H / rows), round(c * W / cols), round((c + 1) * W / cols)
             if opt: x0, x1 = opt[0]
-            cell = keep_main(key_cell(rgb[y0:y1, x0:x1], 6), 0.05 if key == "rocks" else 0.3, key != "crypt")
+            cell = keep_main(key_cell(rgb[y0:y1, x0:x1], 6), 0.05 if key == "rocks" else 0.3, key not in ("crypt", "house"))
             b = bbox(cell); cell = cell[b[1]:b[3], b[0]:b[2]]
             im = Image.fromarray(cell, "RGBA"); k = px / im.height
             im = im.resize((max(1, round(im.width * k)), px), Image.LANCZOS)

@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v199 — the village's first house (2026-12-01)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 199`)*
+
+- A house stands on the surface, the start of a village: a whitewashed, timber-framed cottage with a thatched roof,
+  a stone chimney and a woodpile, on the west side of the crypt's lawn, its door facing the same way as the crypt's.
+- It is 5 × 5 tiles, square like the crypt, so the hero walks in front of and behind it correctly; candlelight
+  glows at its windows, and it shows on the minimap.
+
 ## v198 — double click a potion on the floor to drink it (2026-12-01)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 198`)*
+Commit: 147b120
 
 - A double click on a potion or scroll on the floor picks it up and then drinks or reads it (two actions in the
   queue), as a double click on a weapon picks it up and equips it. Fire bombs are picked up and their stack equipped.
