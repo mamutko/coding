@@ -9,12 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v200 — the crypt and the house cast shadows (2026-12-01)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 200`)*
+
+- The crypt and the house cast soft shadows to the lower right on the moonlit grass, like the trees, the crypt's
+  spire included.
+- The house moved about 20 tiles west (on screen), away from the crypt's lawn.
+
 ## v199 — the village's first house (2026-12-01)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 199`)*
+Commit: 3e1113f
 
 - A house stands on the surface, the start of a village: a whitewashed, timber-framed cottage with a thatched roof,
-  a stone chimney and a woodpile, on the west side of the crypt's lawn, its door facing the same way as the crypt's.
+  a stone chimney and a woodpile, west of the crypt's lawn, its door facing the same way as the crypt's.
 - It is 5 × 5 tiles, square like the crypt, so the hero walks in front of and behind it correctly; candlelight
   glows at its windows, and it shows on the minimap.
 

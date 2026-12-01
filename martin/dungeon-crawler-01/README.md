@@ -912,8 +912,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     within 3 tiles of it nor in a yard 4 tiles deep in front of its door (`nearHouse`). Its door is in the middle of
     its south-west wall, like the crypt's (it doesn't open). One so far: a whitewashed, timber-framed cottage with
     a thatched roof, a stone chimney and a woodpile (`tools/raw/house.png`, painted with the crypt as the style and
-    camera reference), 5 × 5 tiles at (8, 20), on the west side of the crypt's lawn, its door facing the same way
-    as the crypt's. Its footprint is square so that one depth sorts it (see Drawing).
+    camera reference), 5 × 5 tiles at (−6, 34), about 20 tiles due west (on screen) of the crypt's lawn, its door
+    facing the same way as the crypt's. Its footprint is square so that one depth sorts it (see Drawing).
 - **Drawing:**
   - **Ground** (`drawSurfaceGround`): grass A everywhere, and grass B over it through a smooth mask. The mask is a
     small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across), stretched over the tiles
@@ -934,6 +934,16 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **A house** (`drawHouse`): the same, with `HOUSE_FIT` (the picture's front corner at 52.2 % of its width, at its
     bottom; 110 px of picture width per tile, as the thatch overhangs the walls), a soft shadow under it, and sorted
     by `x + y + n`. It is kept in the drawing list 4 tiles beyond the view (its roof reaches far up the screen).
+  - **Buildings' cast shadows** (`drawBuildingShadow`, `buildingCast`): the crypt and each house cast a shadow to
+    the lower right like the trees' (light from the upper left: a point h px above the ground lands 0.55 h to the
+    right and 0.26 h below its ground point, `BUILD_CAST`). The trees' shadows are painted into their roots layer;
+    a building's is made from its shape, a box with a pyramid roof (`BUILD_SHADOW`, in game px: the crypt's walls
+    180 high, its roof's apex 322 and its spire's tip 422; the house's walls 190, its thatch overhanging the walls by
+    8 % of the footprint, its apex 400): the convex hull of the footprint, the wall tops and the apex, each
+    projected onto the ground, plus the spire as a thin sliver. It is filled on a canvas at an eighth of its size and
+    scaled back up (soft, like the trees'), fades from full strength under the building to about half at the apex's
+    shadow, is cached per building type, and is drawn at 75 % on the ground before anything upright (kept 12 tiles
+    beyond the view), so the building covers the part under it and the hero walks over the rest.
 - **Trees** (the big trees; the four small trees of earlier versions are retired). Five kinds, each AI-painted with
   a wide, sparse crown and a partly exposed root system, in three variants each (different individuals): **oak**
   (broad; low-forked; tall and upright), **Scots pine** (tall, red trunk; leaning and wind-swept; twin-trunked),
