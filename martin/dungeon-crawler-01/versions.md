@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v198 — double click a potion on the floor to drink it (2026-12-01)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 198`)*
+
+- A double click on a potion or scroll on the floor picks it up and then drinks or reads it (two actions in the
+  queue), as a double click on a weapon picks it up and equips it. Fire bombs are picked up and their stack equipped.
+
 ## v197 — weapon swaps fade over (2026-12-01)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 197`)*
+Commit: 344c7e1
 
 - Changing weapons fades over in the attack orb: during the swap's 0.5 s the old weapon fades out to transparent
   while the new one fades in (to bare hands, the old one just fades out; from bare hands, the new one fades in).
