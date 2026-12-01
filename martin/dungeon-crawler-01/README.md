@@ -1672,6 +1672,12 @@ item uses and the hands taking and giving things:
 - **A potion in use shows as equipped:** for its 0.6 s its quick key lights up instead of the weapon's, the
   attack button shows the potion, and the potion's icon rises above the hero's head and fades. Then the weapon
   comes back.
+- **A weapon swap fades over in the attack button** (`noteSwap`, `h.swapFx`): for the swap's `SWAP_T` (0.5 s) the
+  weapon put away (in `#atkOld`, under the icon) fades out to transparent while the one taken up fades in from
+  transparent (a smoothstep on the two icons' opacity, `updateHud`). It runs whenever the weapon slot changes with
+  a swap: equipping a weapon (a quick key, the equipment screen, a double click on one on the floor), or
+  unequipping it (fading out to bare hands; from bare hands the new weapon just fades in). Other gear takes no
+  time and changes at once.
 - **Walking is independent of the queue.** The hero keeps walking while items are swapped and used (only a melee
   swing stops the hero, as before).
 - **Click attacks are not queued:** at most one click attack waits. A right-click on a monster while the hero is

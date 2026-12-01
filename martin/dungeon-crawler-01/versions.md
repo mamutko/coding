@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v197 — weapon swaps fade over (2026-12-01)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 197`)*
+
+- Changing weapons fades over in the attack orb: during the swap's 0.5 s the old weapon fades out to transparent
+  while the new one fades in (to bare hands, the old one just fades out; from bare hands, the new one fades in).
+
 ## v195–v196 — taking and giving take time (2026-11-30)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 196`)*
+Commit: 3615160
 
 - Picking up an item or gold, dropping an item, and receiving or giving things in a conversation are actions in the
   hero's queue: each takes 0.6 s (the hero keeps walking; attacks wait) and plays the pick-up sound (coins for gold).
