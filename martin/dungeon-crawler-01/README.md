@@ -54,6 +54,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `assets/portal.webp` | The Rift portal's three layers: the arch, its platform and the dial. Coordinates in `META.portal`. |
 | `tools/add_portal.py`, `tools/raw/portal.png`, `tools/raw/dial.png` | Cuts the portal picture into the arch and its platform, squashes the dial to the iso ground, finds the vortex, and writes `assets/portal.webp` and `META.portal`. The other candidates are in `assets/unused/portal/`. |
 | `tools/add_bigtree.py`, `tools/raw/bigtree_*.png` | Cuts each big tree into its three layers, sinks its roots into the ground, adds its cast shadow, and writes `assets/bigtrees.webp` and `META.bigtrees` (into `assets/meta.json` and the inline `META`). `bigtree_*_alt.png` are the other candidates, not used. |
+| `assets/tavernprops.webp`, `tools/tavern_props.py`, `tools/raw/tavern-props.png` | The tavern's furniture (see The surface, Houses): a bench, a table with tankards, the bar counter and the hearth, cut and scaled from an AI sheet (OpenAI image edit with the market props as the style reference, transparent background) to 2 atlas px a game px. |
 | `assets/tavern.webp`, `tools/tavern.py`, `tools/raw/tavern.png` | The tavern (see The surface, Houses): the AI picture (OpenAI image edit, transparent background) warped by `tavern.py` to the game's exact camera at 1.25 × its scale (1179 × 1063). |
 | `assets/fence.webp`, `tools/fences.py`, `tools/raw/fence-sheet.png` | The plot fence's art (see The surface, The plot fence): a post, a span of three rails, a garden gate's leaf and a livestock gate's (a five-bar field gate), unsheared elevations in one row (scaled to half), cut by `fences.py` from an AI sheet (OpenAI image edit with the house's picture as the style reference, transparent background). |
 | `assets/housefloor.jpg`, `assets/housewall.jpg`, `tools/house_textures.py`, `tools/raw/house-floor.png`, `tools/raw/house-wall-inside.png` | A house's inside (see The surface, A house): the plank floor (256 × 256, tiles both ways) and one plaster panel between two timber posts for the back walls' inner faces (128 × 288, cut at the posts' middles so it tiles sideways), made by `house_textures.py` from two AI pictures (Google image edit with the house's picture as the style reference). |
@@ -111,7 +112,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline 'assets/*.webp' 'assets/*.jpg'`.
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
-  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 37
+  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 38
   images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 15 MB page of the 16 MB allowed; the claude.ai app on a phone failed
   to load them as separate files, every one and every retry), copies the other assets (sounds and music, minus
   `meta.json`, inlined as `META`, `dragon.json`, inlined as `DRAGON_ART`, and the unused icon sizes) and writes `files.json` for publishing; the
@@ -964,11 +965,23 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     `blocked`: the cottage's three in front of its woodpile, outside the south-east wall, tiles 1–3). Inside:
     **furniture** (the keepers' market props, the look's `furniture`, in house tiles from its north corner; the
     cottage: shelves (1, 0), a lantern (3, 0), a barrel (4, 0), a weapon rack (0, 1), a chest (0, 3), a table (3, 2),
-    and a rug (2, 2), flat and not blocking; the tavern: shelves, barrels, crates and a lantern along the back walls,
-    four tables, a lantern and a chest by the south-east wall, and a rug), each blocking its tile; the lantern's
+    and a rug (2, 2), flat and not blocking; the tavern: its own furniture (below) with market barrels, a shelf, crates
+    and a lantern), each blocking its tile (a long piece, all its tiles); the lantern's
     light as in the keepers' rooms. While the hero is inside the footprint the **roof fades out** over
     `HOUSE.roofT` = 0.35 s (and back in when out), showing the room. The front walls stay up, so they hide the
     floor and whoever is just behind them (cutting them away while inside is a possible next step).
+  - **The tavern's furniture** (`FURN`, in `assets/tavernprops.webp`, made by `tools/tavern_props.py` from an AI
+    sheet, an OpenAI image edit with the market props as the style reference): long pieces lying along x from their
+    tile, L tiles long and D deep: a **bench** (2 × 0.45), a trestle **table** with tankards of ale, bread and a
+    candle (2 × 0.8), the **bar counter** with tankards, a keg on a stand and a jug (3 × 0.85), and the stone
+    **hearth** with a log fire and a cauldron (2 × 0.8, against the row's back edge, flickering sparks rising from
+    its fire). Each sits in the middle of its row of tiles (the hearth against the back wall), blocks its L tiles,
+    sorts by its real footprint (`furnBox`, in `dlBox`), and is drawn spanning its footprint's diamond, its bottom on
+    the footprint's south corner (`drawFurn`), with a soft shadow under each tile. The tavern's layout: the bar
+    counter at x 1–3, y 2 with barrels and a shelf behind it, the hearth on the back wall at x 4–5 (under the
+    painted chimney, x ≈ 5.5), and three tables with a bench on each side. The tavern's front walls (204 px) hide
+    the floor beyond about x 6.8 and y 4.8 (the floor's 50 px taken off), so the bar and the hearth stand in the
+    back corner, where they show.
   - **The plot fence** (`plot` in `SURF.houses`, in house tiles from its north corner): a rural rail fence round a
     square plot, lines x = −3 and 8, y = −2 and 9 (11 × 11 tiles, world x −9 to 2, y 32 to 43): a yard 4 tiles deep
     in front of the door, 3 tiles at the sides, 2 behind. Its tile edges are **edge walls** of the fence kind
@@ -1095,7 +1108,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   tiles (7.2 below), and a faint light glows at the crypt's door. Candlelight glows at a house's windows (a faint
   pool of light outside each of its look's `windows`: the cottage's one on each front wall, the tavern's two on its
   front and three on its side). While a house's roof is off: the hearth's flickering light by the chimney (the
-  look's `hearth`: the cottage's house tile (3.6, 0.35), the tavern's (7.6, 0.35)), a softer light in the middle of the room, and
+  look's `hearth`: the cottage's house tile (3.6, 0.35), the tavern's (5, 0.6), at its hearth), a softer light in the middle of the room, and
   warm firelight added over the room (an orange glow, `lighter`, 16 % at most), all fading with the roof.
 - **The minimap** shows the grass, trees and bushes as dots, the crypt (grey) and the houses (thatch brown) with their plots' fences (a darker brown outline).
 - **The doorway** shows *Crypt Entrance — Depth 1* on hover.

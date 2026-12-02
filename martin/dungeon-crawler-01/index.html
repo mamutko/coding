@@ -517,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 205;
+const VERSION = 206;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -572,7 +572,7 @@ addEventListener('resize', () => { resize(); fitUI(); }); resize();
 const IMG = {};
 const SRC = { hero: 'assets/hero.webp', skeleton: 'assets/skeleton.webp', ghoul: 'assets/ghoul.webp', spider: 'assets/spider.webp',
   wraith: 'assets/wraith.webp', demon: 'assets/demon.webp', items: 'assets/items.webp', props: 'assets/props.webp',
-  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg', fence: 'assets/fence.webp', tavern: 'assets/tavern.webp',
+  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg', fence: 'assets/fence.webp', tavern: 'assets/tavern.webp', tavernprops: 'assets/tavernprops.webp',
   surface: 'assets/surface.webp', grassA: 'assets/grass_a.jpg', grassB: 'assets/grass_b.jpg', bigtrees: 'assets/bigtrees.webp', portal: 'assets/portal.webp',
   keeper1: 'assets/keeper1.webp', keeper2: 'assets/keeper2.webp', keeper3: 'assets/keeper3.webp', keeper4: 'assets/keeper4.webp' };
 // The cast: walking characters not (yet) in the game, only in the sandbox's character viewer. Their sheets load on
@@ -2219,10 +2219,14 @@ const HOUSE_LOOKS = {
   tavern: { src: () => [IMG.tavern, 0, 0, IMG.tavern.width, IMG.tavern.height], cx: 650.2, cy: 1023.7, k: 0.8,
     wallH: 255, east: 1131, door: { t0: 4, t1: 6, a: 4.13, b: 5.83, h0: [54.6, 71.6], h1: [209.6, 223.6] }, steps: [0.15, 0.68],
     blocked: [],
-    furniture: [['mshelf', 1, 0], ['mshelf', 2, 0], ['mbarrel', 4, 0], ['mbarrel', 5, 0], ['mlantern', 6, 0], ['mcrates', 9, 0],
-      ['mbarrel', 0, 2], ['mbarrel', 0, 3], ['mcrates', 0, 5], ['mlantern', 9, 4], ['mchest', 9, 7],
-      ['mtable', 2, 3], ['mtable', 7, 3], ['mtable', 2, 6], ['mtable', 7, 6], ['mrug', 4, 3]],
-    hearth: [7.6, 0.35], windows: [[2.1, 8.3], [7.7, 8.3], [10.3, 2], [10.3, 4.3], [10.3, 6.5]],
+    // the bar (its counter, a shelf and barrels behind it), the hearth on the back wall under the painted chimney (x
+    // 5.5), three tables with a bench on each side; the door's swing (x 4-5, y 6-7) kept clear. The front walls (204
+    // px) hide the floor beyond x 6.8 and y 4.8 (the floor's 50 px taken off), so the bar, the hearth and a table
+    // stand in the back corner, the rest beyond
+    furniture: [['tcounter', 1, 2], ['mbarrel', 0, 0], ['mshelf', 2, 0], ['mbarrel', 3, 0], ['thearth', 4, 0], ['mlantern', 0, 3],
+      ['tbench', 4, 2], ['ttable', 4, 3], ['tbench', 4, 4], ['tbench', 7, 2], ['ttable', 7, 3], ['tbench', 7, 4],
+      ['tbench', 1, 4], ['ttable', 1, 5], ['tbench', 1, 6], ['mcrates', 0, 7], ['mbarrel', 9, 7], ['mbarrel', 9, 0]],
+    hearth: [5, 0.6], windows: [[2.1, 8.3], [7.7, 8.3], [10.3, 2], [10.3, 4.3], [10.3, 6.5]],
     shadow: { wall: 215, grow: 0.06, apex: 520 } },
 };
 const HOUSE = { cap: 0.09, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0, panel: [24, 22] };   // panel: assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
@@ -2374,9 +2378,9 @@ function houseEdges(map, o, objects) {
   const ok = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
   for (const [bx, by] of L.blocked) if (ok(X + bx, Y + by)) map.block[(Y + by) * map.w + X + bx] = 1;
   for (const [type, fx, fy] of L.furniture) {
-    const x = X + fx, y = Y + fy; if (!ok(x, y)) continue;
+    const x = X + fx, y = Y + fy, n = FURN[type] ? FURN[type].L : 1; if (!ok(x, y)) continue;
     objects.push({ type, x, y, used: false, block: type !== 'mrug', decor: true, house: o });
-    if (type !== 'mrug') map.block[y * map.w + x] = 1;
+    if (type !== 'mrug') for (let i = 0; i < n; i++) if (ok(x + i, y)) map.block[y * map.w + x + i] = 1;   // (a long piece: L tiles along x)
   }
 }
 // The plot fence (README, The surface: Houses, The plot fence): a rail fence on the lines of the house's plot
@@ -2474,6 +2478,7 @@ function dlBox(d) {
   if (d.t === 6) return { x0: d.q.x - 0.2, x1: d.q.x + 0.2, y0: d.q.y - 0.2, y1: d.q.y + 0.2 };
   if (d.t === 1 && !d.o.surf && d.o.type !== 'portal') { const o = d.o;
     if (o.type === 'keeper' || o.type === 'npc') return { x0: o.fx - 0.3, x1: o.fx + 0.3, y0: o.fy - 0.3, y1: o.fy + 0.3, pad: 0.3 };
+    if (FURN[o.type]) return Object.assign(furnBox(o), { pad: 0.2 });
     return { x0: o.x, x1: o.x + 1, y0: o.y, y1: o.y + 1, pad: 0.2 }; }
   return null;
 }
@@ -6432,8 +6437,31 @@ function drawRuneCircle(r) {
   ctx.drawImage(c, sx - c.width / 2 / S, sy - c.height / 2 / S, c.width / S, c.height / S);
   ctx.restore();
 }
+// The tavern's furniture (README, The surface: Houses): long pieces in assets/tavernprops.webp (tools/tavern_props.py),
+// [x, y, w, h] in the atlas (2 atlas px a game px), each lying along x from its tile: L tiles long, D deep, in the
+// middle of its row of tiles or (back) against the row's north-east side. Its box (furnBox) sorts it and its tiles
+// block; its picture spans its footprint's diamond (its bottom on the footprint's south corner).
+const FURN = { tbench: { a: [0, 0, 235, 190], L: 2, D: 0.45 }, ttable: { a: [237, 0, 269, 195], L: 2, D: 0.8 },
+  tcounter: { a: [508, 0, 370, 247], L: 3, D: 0.85 }, thearth: { a: [880, 0, 269, 214], L: 2, D: 0.8, back: true } };
+function furnBox(o) {
+  const F = FURN[o.type], y0 = F.back ? o.y : o.y + 0.5 - F.D / 2;
+  return { x0: o.x, x1: o.x + F.L, y0, y1: y0 + F.D };
+}
+function drawFurn(o) {
+  const F = FURN[o.type], b = furnBox(o), [px, py, pw, ph] = F.a, w = pw / 2, hh = ph / 2;
+  const [lx] = iso(b.x0, b.y1), [, by] = iso(b.x1, b.y1);
+  for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15, 0.4, 0.5); }
+  ctx.drawImage(IMG.tavernprops, px, py, pw, ph, lx, by - hh + 2, w, hh);
+  if (o.type === 'thearth') {   // the fire: flickering sparks rising from the logs
+    const [fx, fy] = iso(b.x0 + F.L / 2, b.y0 + F.D * 0.55);
+    for (let i = 0; i < 5; i++) { const t = (G.time * 0.8 + i * 0.21) % 1;
+      ctx.fillStyle = `rgba(255,${150 + i * 18},60,${(1 - t) * 0.9})`;
+      ctx.fillRect(fx - 10 + i * 5 + Math.sin(t * 9 + i * 2) * 4, fy - 22 - t * 36, 2, 2); }
+  }
+}
 function drawProp(o) {
   if (o.type === 'portal') return drawPortal(o, 'arch');
+  if (FURN[o.type]) return drawFurn(o);
   if (o.surf) return drawSurf(o);
   if (o.type === 'keeper' || o.type === 'npc') return drawKeeper(o);
   let key = o.type === 'chest' && o.used ? 'chestopen' : o.type === 'satchel' && o.used ? 'satchelopen' : o.type === 'bones' && o.used ? 'bonesused' : o.type === 'keeper' ? 'keeper' + o.look : o.type;

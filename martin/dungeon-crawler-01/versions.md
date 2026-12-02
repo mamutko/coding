@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v206 — the tavern's furniture (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 206`)*
+
+- New furniture for the tavern: benches, tables with tankards of ale, a bar counter with a keg, and a stone hearth
+  with a fire and a cauldron, under the chimney, its sparks rising.
+- Furniture can be longer than one tile: it blocks, sorts and is drawn by its real footprint.
+- The tavern's room is laid out with the bar and hearth in the back corner, where the tall front walls don't hide them.
+
 ## v205 — the tavern (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 205`)*
+Commit: 4c9bd08
 
 - A village tavern, 10 × 8 tiles, 30 tiles south (on screen) of the cottage: timber-framed, thatched, with dormers,
   a big chimney and a tankard sign over its wide door. It can be walked into like the cottage: the door opens, the
