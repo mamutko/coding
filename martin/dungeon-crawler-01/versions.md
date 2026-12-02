@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v203 — the house's fenced plot (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 203`)*
+
+- A rural rail fence round the cottage's plot (11 × 11 tiles), in the house's style: posts and three rails. It stops
+  walking but not sight or arrows.
+- A garden gate in front, in line with the door, and a double-width livestock gate (a five-bar field gate) on the
+  east side. Both swing open into the plot as anyone comes near, and shut behind them.
+- The minimap outlines the plot. The *Into the house* scenario starts outside the garden gate.
+
 ## v202 — into the house (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 202`)*
+Commit: 3a22464
 
 - The village's cottage can be walked into. Its walls are edge walls, so you walk right up to them inside and out.
 - Its door swings open as anyone comes near and shuts behind them, with the door's creak; shut, it stops sight and arrows.

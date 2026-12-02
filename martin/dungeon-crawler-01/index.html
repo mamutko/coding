@@ -517,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 202;
+const VERSION = 203;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -572,7 +572,7 @@ addEventListener('resize', () => { resize(); fitUI(); }); resize();
 const IMG = {};
 const SRC = { hero: 'assets/hero.webp', skeleton: 'assets/skeleton.webp', ghoul: 'assets/ghoul.webp', spider: 'assets/spider.webp',
   wraith: 'assets/wraith.webp', demon: 'assets/demon.webp', items: 'assets/items.webp', props: 'assets/props.webp',
-  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg',
+  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg', fence: 'assets/fence.webp',
   surface: 'assets/surface.webp', grassA: 'assets/grass_a.jpg', grassB: 'assets/grass_b.jpg', bigtrees: 'assets/bigtrees.webp', portal: 'assets/portal.webp',
   keeper1: 'assets/keeper1.webp', keeper2: 'assets/keeper2.webp', keeper3: 'assets/keeper3.webp', keeper4: 'assets/keeper4.webp' };
 // The cast: walking characters not (yet) in the game, only in the sandbox's character viewer. Their sheets load on
@@ -1904,8 +1904,11 @@ const SURF = { chunk: 32, n: 3, seed: 7919, crypt: [13, 12], cryptN: 5,
   satchel: [-57, -1],   // a satchel on the ground 40 tiles west of the Rift's portal (28 tiles each way: due west on screen)
   // the village's houses (README, The surface: Houses): north corner world tile, n tiles a side (square: one depth
   // sorts it), door in the middle of the south-west wall (+y). The first one stands 20 tiles due west (on screen) of
-  // the crypt's lawn.
-  houses: [{ at: [-6, 34], n: 5 }],
+  // the crypt's lawn. plot: its fence (README, The surface: Houses, The plot fence), house tiles from its north
+  // corner: the lines x0, x1, y0, y1 (square, see houseGroups); gates: hinge [x, y], the line's direction d ('x' or
+  // 'y'), width w (tiles), kind (FENCE_ART: 'gate' a garden gate, 'field' a livestock gate)
+  houses: [{ at: [-6, 34], n: 5, plot: { x0: -3, y0: -2, x1: 8, y1: 9,
+    gates: [{ at: [2, 9], d: 'x', w: 1, kind: 'gate' }, { at: [8, 5], d: 'y', w: 2, kind: 'field' }] } }],
   bigTreeAt: null };   // big trees at fixed world tiles, [x, y, look] (the sandbox's Big trees scenario; none in the game)
 // The trees' kinds (see README, The surface, Trees) and how often each grows overall. Kinds grow in groves: each
 // kind has its own smooth noise over the world (cells TREE_GROVE tiles across), and a tree's kind is drawn with each
@@ -1934,8 +1937,9 @@ function vnoise(x, y, cell, salt) {   // smooth value noise 0-1 over world tiles
 // entrance is in the middle of its south-west wall (+y), the doorway tile just outside it.
 const cryptDoor = () => [SURF.crypt[0] + (SURF.cryptN >> 1), SURF.crypt[1] + SURF.cryptN];
 // a clearing around the crypt: m tiles on every side, and a wider lawn (m + 7) in front of its door, where the hero starts
-// a clearing around each house: 3 tiles on every side and a yard 4 tiles deep in front of its door
-const nearHouse = (wx, wy) => SURF.houses.some(({ at: [hx, hy], n }) => wx >= hx - 3 && wx < hx + n + 3 && wy >= hy - 3 && wy < hy + n + 7);
+// a clearing around each house: 3 tiles beyond its plot's fence on every side (houseGroups sorts everything within
+// 1.5 tiles of it by boxes: a tree there would be drawn at the wrong depth)
+const nearHouse = (wx, wy) => SURF.houses.some(({ at: [hx, hy], n, plot: p = { x0: 0, y0: 0, x1: n, y1: n } }) => wx >= hx + p.x0 - 3 && wx < hx + p.x1 + 3 && wy >= hy + p.y0 - 3 && wy < hy + p.y1 + 3);
 const nearCrypt = (wx, wy, m) => wx >= SURF.crypt[0] - m && wx < SURF.crypt[0] + SURF.cryptN + m && wy >= SURF.crypt[1] - m && wy < SURF.crypt[1] + SURF.cryptN + m + 7;
 // One super tile's things, in world tiles: trees where the forest noise is high (dense woods and open glades),
 // bushes, and flat ground details (flowers, rocks, mushrooms, tufts of tall grass). One thing per tile.
@@ -1971,8 +1975,8 @@ function chunkThings(cx, cy) {
     out.push({ type: 'satchel', wx: SURF.satchel[0], wy: SURF.satchel[1], block: true });
   if (Math.floor(RIFT.at[0] / C) === cx && Math.floor(RIFT.at[1] / C) === cy)   // the Rift's portal and its dial (realm.js)
     out.push({ type: 'portal', wx: RIFT.at[0], wy: RIFT.at[1], block: false }, { type: 'dial', wx: RIFT.dial[0], wy: RIFT.dial[1], block: false });
-  for (const { at: [hx, hy], n } of SURF.houses) if (Math.floor(hx / C) === cx && Math.floor(hy / C) === cy)   // the village's houses
-    out.push({ type: 'house', wx: hx, wy: hy, n, block: true });
+  for (const { at: [hx, hy], n, plot } of SURF.houses) if (Math.floor(hx / C) === cx && Math.floor(hy / C) === cy)   // the village's houses
+    out.push({ type: 'house', wx: hx, wy: hy, n, plot, block: true });
   if (cx === 0 && cy === 0) {
     out.push({ type: 'crypt', wx: SURF.crypt[0], wy: SURF.crypt[1], block: true });
     const [dx, dy] = cryptDoor(); out.push({ type: 'cryptdoor', wx: dx, wy: dy, block: false });
@@ -2305,6 +2309,14 @@ function updateHouses(dt) {
     if (open && da === 0 || !open && da === 1) sfx('door', { x: dx, y: dy });
     o.doorA = open ? Math.min(1, da + dt / HOUSE.doorT) : Math.max(0, da - dt / HOUSE.doorT);
     setEdges(G.map, o.x + D.tile, o.y + o.n, o.x + D.tile + 1, o.y + o.n, o.doorA < 0.4 ? EDGE_SIGHT : 0);
+    for (const g of o.gates || []) {   // the plot's gates: the same, within FENCE.gateR tiles (+ half the gate's width)
+      const [mx, my] = gateMid(o, g), r = FENCE.gateR + g.w / 2, by = (x, y) => Math.hypot(x - mx, y - my) < r;
+      const want = G.heroes.some(e => e && by(e.x, e.y)) || by(h.x, h.y) || G.monsters.some(m => !m.dead && by(m.x, m.y))
+        || G.objects.some(n => n.type === 'npc' && by(n.fx, n.fy));
+      const ga = g.a || 0;
+      if (want && ga === 0 || !want && ga === 1) sfx('door', { x: mx, y: my });
+      g.a = want ? Math.min(1, ga + dt / FENCE.gateT) : Math.max(0, ga - dt / FENCE.gateT);
+    }
   }
 }
 // A house's edge walls (buildSurfaceWindow): walls all round its footprint, the doorway's edge shut (sight only, see
@@ -2315,6 +2327,7 @@ function houseEdges(map, o, objects) {
   setEdges(map, X, Y, X + N, Y, EDGE_WALL); setEdges(map, X, Y, X, Y + N, EDGE_WALL); setEdges(map, X + N, Y, X + N, Y + N, EDGE_WALL);
   setEdges(map, X, Y + N, X + D.tile, Y + N, EDGE_WALL); setEdges(map, X + D.tile + 1, Y + N, X + N, Y + N, EDGE_WALL);
   setEdges(map, X + D.tile, Y + N, X + D.tile + 1, Y + N, EDGE_SIGHT);
+  plotEdges(map, o);
   const ok = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
   for (let y = HOUSE_ART.woodpile[0]; y <= HOUSE_ART.woodpile[1]; y++) if (ok(X + N, Y + y)) map.block[(Y + y) * map.w + X + N] = 1;
   for (const [type, fx, fy] of HOUSE_ART.furniture) {
@@ -2322,6 +2335,91 @@ function houseEdges(map, o, objects) {
     objects.push({ type, x, y, used: false, block: type !== 'mrug', decor: true, house: o });
     if (type !== 'mrug') map.block[y * map.w + x] = 1;
   }
+}
+// The plot fence (README, The surface: Houses, The plot fence): a rail fence on the lines of the house's plot
+// (SURF.houses[].plot), an edge wall that stops walking but not sight or arrows (EDGE_FENCE), a post on every tile
+// corner along it; its gates' gaps have no edge wall: a gate opens (FENCE.gateT s) while anyone is within
+// FENCE.gateR tiles (+ half its width) of its middle, swinging 90 degrees into the plot on its hinge, like the door.
+// FENCE_ART: the pictures in assets/fence.webp (tools/fences.py, unsheared elevations): [x, y, w, h] in the atlas;
+// k: screen px per atlas px; rails: the rails' top and bottom (atlas px above the ground); railW: atlas px of rails
+// per tile (a window into the span, at a different place on each tile).
+const FENCE_ART = { post: [0, 0, 30, 198], rails: [32, 0, 244, 126], gate: [278, 0, 156, 160], field: [436, 0, 244, 171],
+  k: 0.33, railTop: 145, railW: 150 };
+const FENCE = { gateT: 0.5, gateR: 1.1, swing: 90, shade: 0.5 };
+function plotBox(o) {   // the plot's fence lines in map tiles (the house's footprint if it has no plot)
+  const p = o.plot || { x0: 0, y0: 0, x1: o.n, y1: o.n };
+  return { x0: o.x + p.x0, y0: o.y + p.y0, x1: o.x + p.x1, y1: o.y + p.y1 };
+}
+// a gate's hinge (map tiles), the unit along the fence from it (d0) and the unit into the plot (d1)
+function gateAxes(o, g) {
+  const P = plotBox(o), hx = o.x + g.at[0], hy = o.y + g.at[1];
+  const d0 = g.d === 'x' ? [1, 0] : [0, 1], d1 = g.d === 'x' ? [0, hy <= P.y0 ? 1 : -1] : [hx <= P.x0 ? 1 : -1, 0];
+  return { hx, hy, d0, d1 };
+}
+const gateMid = (o, g) => { const { hx, hy, d0 } = gateAxes(o, g); return [hx + d0[0] * g.w / 2, hy + d0[1] * g.w / 2]; };
+// the gate leaf's ends on the map: the hinge end and the free end (a little short of the gap: the posts)
+function gateLeaf(o, g) {
+  const { hx, hy, d0, d1 } = gateAxes(o, g), th = (g.a || 0) * FENCE.swing * Math.PI / 180, L = g.w - 0.1;
+  const ax = hx + d0[0] * 0.05, ay = hy + d0[1] * 0.05, c = Math.cos(th), s = Math.sin(th);
+  return [[ax, ay], [ax + L * (d0[0] * c + d1[0] * s), ay + L * (d0[1] * c + d1[1] * s)]];
+}
+// the unit tile edges of the plot's lines that are not gates, as [x0, y0, x1, y1]
+function fenceSpans(o) {
+  const P = plotBox(o), out = [], gap = new Set();
+  for (const g of o.gates || []) { const { hx, hy, d0 } = gateAxes(o, g); for (let i = 0; i < g.w; i++) gap.add((hx + d0[0] * i) + ',' + (hy + d0[1] * i) + g.d); }
+  for (let x = P.x0; x < P.x1; x++) for (const y of [P.y0, P.y1]) if (!gap.has(x + ',' + y + 'x')) out.push([x, y, x + 1, y]);
+  for (let y = P.y0; y < P.y1; y++) for (const x of [P.x0, P.x1]) if (!gap.has(x + ',' + y + 'y')) out.push([x, y, x, y + 1]);
+  return out;
+}
+function plotEdges(map, o) {   // (houseEdges) the fence's edge walls; the gates get their state (shut) for this visit
+  if (!o.plot) return;
+  o.gates = o.plot.gates.map(g => Object.assign({}, g, { a: 0 }));
+  for (const [x0, y0, x1, y1] of fenceSpans(o)) setEdges(map, x0, y0, x1, y1, EDGE_FENCE);
+}
+// the fence's pieces for boxSort: rails (t 13, no width, like the house's walls), posts (t 14, at the tile corners
+// along the lines; a gate's posts stouter), gate leaves (t 15)
+function plotPieces(o) {
+  if (!o.plot) return [];
+  const out = [], posts = new Map(), P = plotBox(o);
+  const post = (x, y, big) => { const k = x + ',' + y; if (!posts.has(k) || big) posts.set(k, { t: 14, o, x, y, big, box: { x0: x - 0.06, x1: x + 0.06, y0: y - 0.06, y1: y + 0.06 } }); };
+  for (const [x0, y0, x1, y1] of fenceSpans(o)) {
+    out.push({ t: 13, o, a: [x0, y0], b: [x1, y1], box: { x0, x1, y0, y1 } });
+    post(x0, y0, false); post(x1, y1, false);
+  }
+  for (const g of o.gates || []) {
+    const { hx, hy, d0 } = gateAxes(o, g); post(hx, hy, true); post(hx + d0[0] * g.w, hy + d0[1] * g.w, true);
+    const [a, b] = gateLeaf(o, g);
+    out.push({ t: 15, o, g, box: { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) } });
+  }
+  return out.concat([...posts.values()]);
+}
+// the atlas darkened to brightness b (rounded to 0.05), made once: a canvas filter on every draw is slow
+const FENCE_SHADED = new Map();
+function fenceImg(b) {
+  b = Math.round(b * 20) / 20; if (b >= 1) return IMG.fence;
+  let c = FENCE_SHADED.get(b); if (c) return c;
+  c = document.createElement('canvas'); c.width = IMG.fence.width; c.height = IMG.fence.height;
+  const g = c.getContext('2d'); g.filter = `brightness(${b})`; g.drawImage(IMG.fence, 0, 0); FENCE_SHADED.set(b, c); return c;
+}
+function drawFencePiece(d) {
+  const F = FENCE_ART, k = F.k, img = IMG.fence;
+  if (d.t === 14) {   // a post, upright, its foot on the corner
+    const [px, py, pw, ph] = F.post, s = d.big ? 1.15 : 1, [sx, sy] = iso(d.x, d.y), w = pw * k * s, h = ph * k * s;
+    ctx.drawImage(img, px, py, pw, ph, sx - w / 2, sy - h + 2, w, h); return;
+  }
+  if (d.t === 13) {   // a span of rails, the picture sheared onto the tile edge
+    const [rx, ry, rw, rh] = F.rails, [ax, ay] = iso(...d.a), [bx, by] = iso(...d.b), uw = F.railW;
+    const u0 = Math.floor(srand(d.a[0] + d.o.x, d.a[1] + d.o.y, 31)() * (rw - uw));   // (where in the span: fixed per edge)
+    ctx.save(); ctx.transform((bx - ax) / uw, (by - ay) / uw, 0, k, ax, ay - F.railTop * k);
+    const b = 1 - (d.a[1] === d.b[1] ? SHADE_Y : SHADE_X) * FENCE.shade;   // faces toward +y (down-left) darker, as the walls
+    ctx.drawImage(fenceImg(b), rx + u0, ry, uw, rh, 0, 0, uw, rh); ctx.restore();
+    return;
+  }
+  const g = d.g, [[hx, hy], [ex, ey]] = gateLeaf(d.o, g), [gx, gy, gw, gh] = F[g.kind];   // a gate leaf, on its hinge
+  const [sx, sy] = iso(hx, hy), [tx, ty] = iso(ex, ey);
+  ctx.save(); ctx.transform((tx - sx) / gw, (ty - sy) / gw, 0, k, sx, sy - gh * k + 1);
+  const sh = Math.sin((g.a || 0) * Math.PI / 2) * 0.3 + (g.d === 'x' ? SHADE_Y : SHADE_X) * FENCE.shade * (1 - (g.a || 0));
+  ctx.drawImage(fenceImg(1 - sh), gx, gy, gw, gh, 0, 0, gw, gh); ctx.restore();
 }
 // Drawing order near a house: everything within 1.5 tiles of its footprint (characters, items, props, arrows) and the
 // house's pieces are sorted by their boxes on the map instead of by x + y (one depth can't place things on both sides
@@ -2362,11 +2460,13 @@ function boxSort(list) {
 }
 function houseGroups(dl, x0, x1, y0, y1) {
   for (const o of G.objects) {
-    if (o.type !== 'house' || o.x + o.n < x0 - 4 || o.x > x1 + 4 || o.y + o.n < y0 - 4 || o.y > y1 + 4) continue;
-    const X0 = o.x - 1.5, X1 = o.x + o.n + 1.5, Y0 = o.y - 1.5, Y1 = o.y + o.n + 1.5, grp = housePieces(o);
+    if (o.type !== 'house') continue;
+    const P = plotBox(o), X0 = P.x0 - 1.5, X1 = P.x1 + 1.5, Y0 = P.y0 - 1.5, Y1 = P.y1 + 1.5;
+    if (X1 < x0 - 3 || X0 > x1 + 3 || Y1 < y0 - 3 || Y0 > y1 + 3) continue;
+    const grp = housePieces(o).concat(plotPieces(o));
     for (let i = dl.length - 1; i >= 0; i--) { const b = dlBox(dl[i]);
       if (b && b.x1 > X0 && b.x0 < X1 && b.y1 > Y0 && b.y0 < Y1) { dl[i].box = b; grp.push(dl[i]); dl.splice(i, 1); } }
-    dl.push({ k: o.x + o.y + o.n, t: 10, list: boxSort(grp) });
+    dl.push({ k: X0 + Y1, t: 10, list: boxSort(grp) });   // (= X1 + Y0: the region is square)
   }
 }
 // =====================================================================================
@@ -5787,6 +5887,7 @@ function drawDl(d) {
   else if (d.t === 9) drawEdgeWall(d);
   else if (d.t === 10) for (const e of d.list) drawDl(e);   // a house and what is near it (houseGroups)
   else if (d.t === 11 || d.t === 12) drawHousePiece(d);
+  else if (d.t >= 13 && d.t <= 15) drawFencePiece(d);
   else drawProj(d.p);
 }
 function render() {
@@ -6544,7 +6645,8 @@ function updateMinimap() {
     mctx.fillStyle = '#1f2a1b'; mctx.fillRect(0, 0, m.w, m.h);
     for (const o of G.objects) { if (o.type === 'bigtree' || o.type === 'bush') { mctx.fillStyle = o.type === 'bush' ? '#2c3a24' : '#0d160b'; mctx.fillRect(o.x, o.y, 1, 1); }
       else if (o.type === 'crypt') { mctx.fillStyle = '#8a8378'; mctx.fillRect(o.x, o.y, SURF.cryptN, SURF.cryptN); }
-      else if (o.type === 'house') { mctx.fillStyle = '#9a7a4e'; mctx.fillRect(o.x, o.y, o.n, o.n); } }
+      else if (o.type === 'house') { mctx.fillStyle = '#9a7a4e'; mctx.fillRect(o.x, o.y, o.n, o.n);
+        const P = plotBox(o); mctx.strokeStyle = '#6e5636'; mctx.lineWidth = 0.35; mctx.strokeRect(P.x0, P.y0, P.x1 - P.x0, P.y1 - P.y0); } }
     for (const o of G.objects) if (o.type === 'portal') { mctx.fillStyle = '#9a7ae6'; mctx.fillRect(o.x - 2, o.y - 2, 4, 4); }
   } else
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {

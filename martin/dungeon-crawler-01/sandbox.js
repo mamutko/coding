@@ -46,7 +46,7 @@
     <p id="sbStatus" class="status">Loading the game…</p>
     <h2>Surface</h2>
     <button class="sc" id="sbTrees"><b>Big trees</b>The surface with one of each of the five big trees (oak, Scots pine, silver birch, autumn maple, dead tree) standing around you on the lawn before the crypt; the forest beyond is the game's own. Each is three layers: roots and a soft moonlight shadow on the ground, the trunk sorted with you, the crown always on top and never fading. Walk around and under them: you show through the sparse crowns. <b>Layers</b> in the bar tints the three layers (roots red, trunk blue, crown green).</button>
-    <button class="sc" id="sbHouse"><b>Into the house</b>A new level-1 hero on the surface, in the yard before the village's cottage door. Walk in: the door swings open as you come near (and shuts behind you), and while you are inside the roof fades away to show the room: plank floor, plastered back walls, furniture, the hearth's glow. The front walls stay up. The bar shows whether you are inside, the roof's fade and the door's swing.</button>
+    <button class="sc" id="sbHouse"><b>Into the house</b>A new level-1 hero on the surface, outside the garden gate of the village's cottage's fenced plot (a livestock gate on its east side). The gates swing open as you come near. Walk in: the door swings open as you come near (and shuts behind you), and while you are inside the roof fades away to show the room: plank floor, plastered back walls, furniture, the hearth's glow. The front walls stay up. The bar shows whether you are inside, the roof's fade and the door's swing.</button>
     <button class="sc" id="sbSurface"><b>The surface</b>A new level-1 hero at depth 0, a few steps from the crypt's entrance. Garrick the Hunter calls out and walks over (voiced: turn the sound on). Walk the endless woods around it (the land is made as you go), then click the dark doorway to go down to depth 1.</button>
     <h2>Fire bombs</h2>
     <button class="sc" id="sbFirePack"><b>Fire bombs: pack fight</b>Depth 3, 15 fire bombs equipped, four skeletons and three ghouls rushing in. Right-click to throw at a monster or a spot (up to 7 tiles). Key 1 is your longsword, 2 the bombs. Mind the flames: they burn you too.</button>
@@ -187,7 +187,7 @@
   $('sbHouse').onclick = () => {
     newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox'; refreshUI();
     const { at: [hx, hy], n } = SURF.houses[0];
-    h.x = hx + HOUSE_ART.door.tile + 0.5 - G.surf.ox; h.y = hy + n + 2.5 - G.surf.oy; h.dir = 4; h.path = [];
+    h.x = hx + HOUSE_ART.door.tile + 0.5 - G.surf.ox; h.y = hy + SURF.houses[0].plot.y1 + 1.5 - G.surf.oy; h.dir = 4; h.path = [];
     shiftSurface(); G.camSnap = true;
     start('house'); log('Test: the house. Walk in through its door.', '#c9a45c');
   };
@@ -515,7 +515,7 @@
     if (mode === 'house') {
       const h = G.hero, o = G.objects.find(o => o.type === 'house');
       $('sbInfo').innerHTML = o ? `<span class="mood">The house</span> · ${inHouse(o, h.x, h.y) ? '<span class="choir">inside</span>' : 'outside'} · roof ${Math.round((o.roofA ?? 1) * 100)} %`
-        + ` · door ${Math.round((o.doorA || 0) * 100)} % open` + (PERF.fps ? ` · ${PERF.fps} fps` : '') : 'no house in the window';
+        + ` · door ${Math.round((o.doorA || 0) * 100)} % open` + (o.gates || []).map(g => ` · ${g.kind === 'field' ? 'livestock gate' : 'garden gate'} ${Math.round(g.a * 100)} %`).join('') + (PERF.fps ? ` · ${PERF.fps} fps` : '') : 'no house in the window';
       return;
     }
     if (mode === 'edges') {
