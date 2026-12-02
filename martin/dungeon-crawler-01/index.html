@@ -517,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 201;
+const VERSION = 202;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -572,7 +572,7 @@ addEventListener('resize', () => { resize(); fitUI(); }); resize();
 const IMG = {};
 const SRC = { hero: 'assets/hero.webp', skeleton: 'assets/skeleton.webp', ghoul: 'assets/ghoul.webp', spider: 'assets/spider.webp',
   wraith: 'assets/wraith.webp', demon: 'assets/demon.webp', items: 'assets/items.webp', props: 'assets/props.webp',
-  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg',
+  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg',
   surface: 'assets/surface.webp', grassA: 'assets/grass_a.jpg', grassB: 'assets/grass_b.jpg', bigtrees: 'assets/bigtrees.webp', portal: 'assets/portal.webp',
   keeper1: 'assets/keeper1.webp', keeper2: 'assets/keeper2.webp', keeper3: 'assets/keeper3.webp', keeper4: 'assets/keeper4.webp' };
 // The cast: walking characters not (yet) in the game, only in the sandbox's character viewer. Their sheets load on
@@ -1996,7 +1996,8 @@ function buildSurfaceWindow() {
     else { o.surf = true; if (o.type !== 'cryptdoor' && o.type !== 'portal') o.decor = true; }
     if (o.type === 'portal') { o.fx = o.x + 0.7; o.fy = o.y + 0.7;   // (where a click walks the hero: just in front of the gate)
       for (const [px, py, role] of portalTiles(o.x, o.y)) if (role === 'pillar' && px >= 0 && py >= 0 && px < w && py < h) map.block[py * w + px] = 1; }
-    if (o.type === 'crypt' || o.type === 'house') { const N = o.n || SURF.cryptN;   // a building blocks its whole footprint
+    if (o.type === 'house') houseEdges(map, o, objects);   // a house: walls on its edges, its furniture
+    else if (o.type === 'crypt') { const N = SURF.cryptN;   // the crypt blocks its whole footprint
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const bx = o.x + x, by = o.y + y; if (bx >= 0 && by >= 0 && bx < w && by < h) map.block[by * w + bx] = 1; } }
     else if (o.block) map.block[o.y * w + o.x] = 1;
     objects.push(o);
@@ -2113,7 +2114,6 @@ function drawSurf(o) {   // trees (their trunk part), bushes, ground details, th
   if (o.type === 'bush') { const sh = SURF_SHADOW.bush, k = o.scale; softShadow(sx, sy - 2, sh[0] * k, sh[1] * k, sh[2]); surfSprite('bush' + o.look, sx, sy + 6 * k, k, o.flip); }   // (plus its cast shadow: drawSurfShadow)
   else if (o.type === 'decal') surfSprite(o.look, sx, sy + 6, o.scale * 0.85, o.flip);
   else if (o.type === 'crypt') drawCrypt(o);
-  else if (o.type === 'house') drawHouse(o);
   else if (o.type === 'bigtree') drawBigTree(o, 'trunk');
 }
 // A big tree (META.bigtrees, assets/bigtrees.webp, made by tools/add_bigtree.py) is three layers, each placed by its
@@ -2182,15 +2182,192 @@ function drawBuildingShadow(o) {
   ctx.save(); ctx.globalAlpha = BUILD_CAST.alpha; ctx.imageSmoothingEnabled = true;
   ctx.drawImage(c.img, sx + c.x0, sy + c.y0, c.W, c.H); ctx.restore();
 }
-// A house (SURF.houses): its picture (META.surface.house) spans its n-tile footprint like the crypt's, its front
-// corner on the footprint's south corner. HOUSE_FIT: the picture's front corner (share of its width and height) and
-// its width per tile (the picture is wider than the walls: the thatch overhangs them).
+// A house (SURF.houses) can be walked into (README, The surface: Houses). Its picture (META.surface.house) spans its
+// n-tile footprint like the crypt's, its front corner on the footprint's south corner; HOUSE_FIT: the picture's front
+// corner (share of its width and height) and its width per tile (the picture is wider than the walls: the thatch
+// overhangs them). The picture is cut (houseArt, once) into:
+//  - the walls: everything below a line wallH picture px above the front walls' base (the lowest eave stays above
+//    it), minus the doorway (the painted door's quad), drawn in strips one tile wide, each sorted with its tile edge;
+//  - the roof: everything above that line, drawn after everything else, fading out while the hero is inside;
+//  - the door leaf: the painted door, unsheared into a rectangle, drawn on its hinge, swinging open into the house.
+// HOUSE_ART measures the picture: wallH (px), and the door along the south-west wall from the west corner (a, b in
+// tiles, the doorway on tile `tile`) between heights h0 and h1 (px) above the wall's base; east: the painted east
+// corner's x (px), 10 px short of the footprint's (the painting isn't quite symmetric), where the walls are clipped.
 const HOUSE_FIT = { ax: 0.522, ay: 0.998, perTile: 110 };
-function drawHouse(o) {
-  const N = o.n, [px, py, pw, ph] = META.surface.house, k = HOUSE_FIT.perTile * N / pw;
-  const [sx, sy] = iso(o.x + N, o.y + N);
-  softShadow(sx, sy - N * 24, N * 60, N * 30, 0.5, 0.5);
-  ctx.drawImage(IMG.surface, px, py, pw, ph, sx - pw * k * HOUSE_FIT.ax, sy - ph * k * HOUSE_FIT.ay, pw * k, ph * k);
+const HOUSE_ART = { wallH: 148, east: 447, door: { tile: 2, a: 2.04, b: 3.12, h0: 27.5, h1: 130.5 }, woodpile: [1, 3],
+  furniture: [['mshelf', 1, 0], ['mlantern', 3, 0], ['mbarrel', 4, 0], ['mrack', 0, 1], ['mchest', 0, 3], ['mtable', 3, 2], ['mrug', 2, 2]],
+  hearth: [3.6, 0.35] };   // the warm glow by the chimney (house tiles)
+const HOUSE = { cap: 0.09, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0 };
+let HOUSE_IMG = null;
+function houseArt() {
+  if (HOUSE_IMG) return HOUSE_IMG;
+  const [px, py, pw, ph] = META.surface.house, A = HOUSE_ART, D = A.door, cx = HOUSE_FIT.ax * pw, cy = HOUSE_FIT.ay * ph;
+  const tw = HW * pw / (HOUSE_FIT.perTile * 5);   // picture px per tile along a wall (the picture is of a 5-tile house)
+  const base = x => cy - Math.abs(x - cx) * HH / HW, cut = x => base(x) - A.wallH;
+  const westX = cx - 5 * tw;
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const walls = mk(pw, ph), roof = mk(pw, ph), g = walls.getContext('2d'), r = roof.getContext('2d');
+  g.save(); g.beginPath(); g.moveTo(0, cut(0)); g.lineTo(cx, cut(cx)); g.lineTo(pw, cut(pw)); g.lineTo(pw, ph); g.lineTo(0, ph); g.clip();
+  g.drawImage(IMG.surface, px, py, pw, ph, 0, 0, pw, ph); g.restore();
+  r.save(); r.beginPath(); r.moveTo(0, 0); r.lineTo(pw, 0); r.lineTo(pw, cut(pw) + 1); r.lineTo(cx, cut(cx) + 1); r.lineTo(0, cut(0) + 1); r.clip();
+  r.drawImage(IMG.surface, px, py, pw, ph, 0, 0, pw, ph); r.restore();
+  const xa = westX + D.a * tw, xb = westX + D.b * tw, lw = Math.round(xb - xa), lh = Math.round(D.h1 - D.h0), leaf = mk(lw, lh), l = leaf.getContext('2d');
+  for (let u = 0; u < lw; u++) l.drawImage(IMG.surface, px + xa + u, py + base(xa + u) - D.h1, 1, lh, u, 0, 1, lh);   // unshear, a column at a time
+  g.globalCompositeOperation = 'destination-out'; g.beginPath();   // the doorway
+  g.moveTo(xa, base(xa) - D.h1); g.lineTo(xb, base(xb) - D.h1); g.lineTo(xb, base(xb) - D.h0); g.lineTo(xa, base(xa) - D.h0); g.fill();
+  const floor = ctx.createPattern(IMG.housefloor, 'repeat');
+  return HOUSE_IMG = { walls, roof, leaf, tw, floor };
+}
+// where the picture goes on screen for house o: its top-left (ox, oy) and screen px per picture px (k)
+function houseFrame(o) {
+  const N = o.n, [, , pw, ph] = META.surface.house, k = HOUSE_FIT.perTile * N / pw, [sx, sy] = iso(o.x + N, o.y + N);
+  return { k, ox: sx - pw * k * HOUSE_FIT.ax, oy: sy - ph * k * HOUSE_FIT.ay, pw, ph, H: HOUSE_ART.wallH * k };
+}
+// The pieces of a house, each with its box on the map (for boxSort): the front walls' strips (south-west: along
+// y = o.y + n; south-east: along x = o.x + n), the back walls' inner faces (north-east: y = o.y; north-west:
+// x = o.x), the door leaf. All walls have no width (their edge walls: houseEdges).
+function housePieces(o) {
+  const N = o.n, X = o.x, Y = o.y, out = [];
+  for (let i = 0; i < N; i++) {
+    out.push({ t: 11, o, side: 'sw', i, box: { x0: X + i, x1: X + i + 1, y0: Y + N, y1: Y + N } });
+    out.push({ t: 11, o, side: 'se', i, box: { x0: X + N, x1: X + N, y0: Y + i, y1: Y + i + 1 } });
+    out.push({ t: 11, o, side: 'ne', i, box: { x0: X + i, x1: X + i + 1, y0: Y, y1: Y } });
+    out.push({ t: 11, o, side: 'nw', i, box: { x0: X, x1: X, y0: Y + i, y1: Y + i + 1 } });
+  }
+  const [a, b] = doorLeaf(o); out.push({ t: 12, o, box: { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) } });
+  return out;
+}
+// the door leaf's ends on the map: the hinge (west end) and the free end, swung by o.doorA (0 shut, 1 open) up to
+// 95 degrees into the house
+function doorLeaf(o) {
+  const D = HOUSE_ART.door, L = D.b - D.a, th = (o.doorA || 0) * 95 * Math.PI / 180, hx = o.x + D.a, hy = o.y + o.n;
+  return [[hx, hy], [hx + L * Math.cos(th), hy - L * Math.sin(th)]];
+}
+function drawHousePiece(d) {
+  const o = d.o, A = houseArt(), f = houseFrame(o), N = o.n;
+  if (d.t === 12) {   // the door leaf
+    const [[hx, hy], [ex, ey]] = doorLeaf(o), [sx, sy] = iso(hx, hy), [tx, ty] = iso(ex, ey), lw = A.leaf.width, D = HOUSE_ART.door;
+    ctx.save(); ctx.transform((tx - sx) / lw, (ty - sy) / lw, 0, f.k, sx, sy - D.h1 * f.k);
+    const sh = Math.sin((o.doorA || 0) * Math.PI / 2) * 0.35; if (sh > 0.01) ctx.filter = `brightness(${1 - sh})`;
+    ctx.drawImage(A.leaf, 0, 0); ctx.restore(); return;
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, f.ox + HOUSE_ART.east * f.k + 1e5, 2e5); ctx.clip();   // (see HOUSE_ART.east)
+  houseWallPiece(d, o, A, f, N); ctx.restore();
+}
+function houseWallPiece(d, o, A, f, N) {
+  const i = d.i, H = f.H;
+  if (d.side === 'sw' || d.side === 'se') {   // a strip of the painted front walls: the screen columns over this tile edge
+    const a = d.side === 'sw' ? iso(o.x + i, o.y + N) : iso(o.x + N, o.y + i), b = d.side === 'sw' ? iso(o.x + i + 1, o.y + N) : iso(o.x + N, o.y + i + 1);
+    let xl = Math.min(a[0], b[0]), xr = Math.max(a[0], b[0]);
+    if (d.side === 'sw' && i === 0) xl -= 200; if (d.side === 'se' && i === 0) xr += 200;   // the west and east ends take the overhanging corners too
+    ctx.save(); ctx.beginPath(); ctx.rect(xl, -1e5, xr - xl, 2e5); ctx.clip();
+    ctx.drawImage(A.walls, f.ox, f.oy, f.pw * f.k, f.ph * f.k); ctx.restore();
+    if (d.side === 'sw') houseCap([[o.x + i, o.y + N], [o.x + i + 1, o.y + N], [o.x + i + 1, o.y + N - HOUSE.cap], [o.x + i, o.y + N - HOUSE.cap]], H);
+    else houseCap([[o.x + N, o.y + i], [o.x + N, o.y + i + 1], [o.x + N - HOUSE.cap, o.y + i + 1], [o.x + N - HOUSE.cap, o.y + i]], H);
+    return;
+  }
+  // a back wall's inner face (one plaster panel per tile), shaded like the dungeon's faces, and its top
+  const A0 = d.side === 'ne' ? iso(o.x + i, o.y) : iso(o.x, o.y + i), B0 = d.side === 'ne' ? iso(o.x + i + 1, o.y) : iso(o.x, o.y + i + 1);
+  const img = IMG.housewall, sw = img.width, shh = img.height;
+  ctx.save(); ctx.transform((B0[0] - A0[0]) / sw, (B0[1] - A0[1]) / sw, 0, H / shh, A0[0], A0[1] - H);
+  ctx.drawImage(img, 0, 0, sw * 1.02, shh); ctx.fillStyle = `rgba(0,0,0,${d.side === 'ne' ? SHADE_Y : SHADE_X})`; ctx.fillRect(0, 0, sw * 1.02, shh); ctx.restore();
+  if (d.side === 'ne') houseCap([[o.x + i, o.y], [o.x + i + 1, o.y], [o.x + i + 1, o.y - HOUSE.cap], [o.x + i, o.y - HOUSE.cap]], H);
+  else houseCap([[o.x, o.y + i], [o.x, o.y + i + 1], [o.x - HOUSE.cap, o.y + i + 1], [o.x - HOUSE.cap, o.y + i]], H);
+}
+function houseCap(pts, H) {   // a wall's top: a timber plate HOUSE.cap tiles thick at the walls' height, seen when the roof is gone
+  ctx.save(); ctx.translate(0, -H); ctx.transform(HW, HH, -HW, HH, 0, 0);
+  ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(x, y); ctx.closePath();
+  ctx.fillStyle = '#4a3423'; ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = 'rgba(214,180,130,0.45)'; ctx.stroke(); ctx.restore();
+}
+function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), drawn flat with the ground
+  const A = houseArt(); A.floor.setTransform(new DOMMatrix().translate(o.x, o.y).scale(2 / 256));
+  ctx.save(); ctx.transform(HW, HH, -HW, HH, 0, 0); ctx.fillStyle = A.floor; ctx.fillRect(o.x, o.y, o.n, o.n);
+  ctx.fillStyle = 'rgba(20,10,4,0.28)'; ctx.fillRect(o.x, o.y, o.n, o.n); ctx.restore();
+}
+function drawRoof(o) {   // the roof layer, after everything else (tree crowns still on top), at the house's fade
+  const a = o.roofA == null ? 1 : o.roofA; if (a <= 0.01) return;
+  const A = houseArt(), f = houseFrame(o);
+  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(A.roof, f.ox, f.oy, f.pw * f.k, f.ph * f.k); ctx.restore();
+}
+const inHouse = (o, x, y) => x > o.x && x < o.x + o.n && y > o.y && y < o.y + o.n;
+// Each frame on the surface: the roof fades out (HOUSE.roofT s) while the hero is inside, back in when out; the door
+// opens (HOUSE.doorT s) while anyone is within HOUSE.doorR tiles of its middle and shuts when nobody is. Shut, the
+// doorway's edge stops sight (and arrows); open, nothing. Its edge never stops walking: it opens as you come.
+function updateHouses(dt) {
+  if (!G.map.surface) return;
+  const h = G.hero, D = HOUSE_ART.door;
+  for (const o of G.objects) if (o.type === 'house') {
+    const want = inHouse(o, h.x, h.y) ? HOUSE.roofMin : 1, ra = o.roofA == null ? 1 : o.roofA;
+    o.roofA = want < ra ? Math.max(want, ra - dt / HOUSE.roofT) : Math.min(want, ra + dt / HOUSE.roofT);
+    const dx = o.x + D.tile + 0.5, dy = o.y + o.n, near = e => e && Math.hypot(e.x - dx, e.y - dy) < HOUSE.doorR;
+    const open = G.heroes.some(near) || near(h) || G.monsters.some(m => !m.dead && near(m)) || G.objects.some(n => n.type === 'npc' && Math.hypot(n.fx - dx, n.fy - dy) < HOUSE.doorR);
+    const da = o.doorA || 0;
+    if (open && da === 0 || !open && da === 1) sfx('door', { x: dx, y: dy });
+    o.doorA = open ? Math.min(1, da + dt / HOUSE.doorT) : Math.max(0, da - dt / HOUSE.doorT);
+    setEdges(G.map, o.x + D.tile, o.y + o.n, o.x + D.tile + 1, o.y + o.n, o.doorA < 0.4 ? EDGE_SIGHT : 0);
+  }
+}
+// A house's edge walls (buildSurfaceWindow): walls all round its footprint, the doorway's edge shut (sight only, see
+// updateHouses); the woodpile's tiles in front of the south-east wall blocked; its furniture (HOUSE_ART.furniture,
+// [prop, x, y] in house tiles from its north corner) placed and blocking, the rug flat.
+function houseEdges(map, o, objects) {
+  const N = o.n, X = o.x, Y = o.y, D = HOUSE_ART.door;
+  setEdges(map, X, Y, X + N, Y, EDGE_WALL); setEdges(map, X, Y, X, Y + N, EDGE_WALL); setEdges(map, X + N, Y, X + N, Y + N, EDGE_WALL);
+  setEdges(map, X, Y + N, X + D.tile, Y + N, EDGE_WALL); setEdges(map, X + D.tile + 1, Y + N, X + N, Y + N, EDGE_WALL);
+  setEdges(map, X + D.tile, Y + N, X + D.tile + 1, Y + N, EDGE_SIGHT);
+  const ok = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
+  for (let y = HOUSE_ART.woodpile[0]; y <= HOUSE_ART.woodpile[1]; y++) if (ok(X + N, Y + y)) map.block[(Y + y) * map.w + X + N] = 1;
+  for (const [type, fx, fy] of HOUSE_ART.furniture) {
+    const x = X + fx, y = Y + fy; if (!ok(x, y)) continue;
+    objects.push({ type, x, y, used: false, block: type !== 'mrug', decor: true, house: o });
+    if (type !== 'mrug') map.block[y * map.w + x] = 1;
+  }
+}
+// Drawing order near a house: everything within 1.5 tiles of its footprint (characters, items, props, arrows) and the
+// house's pieces are sorted by their boxes on the map instead of by x + y (one depth can't place things on both sides
+// of a wall with no width), then drawn together at the house's old depth (x + y + n). See boxSort.
+function dlBox(d) {
+  if (d.t === 2 || d.t === 3) { const r = d.e.r || 0.28; return { x0: d.e.x - r, x1: d.e.x + r, y0: d.e.y - r, y1: d.e.y + r, pad: 0.3 }; }
+  if (d.t === 8) return { x0: d.fi.x - 0.2, x1: d.fi.x + 0.2, y0: d.fi.y - 0.2, y1: d.fi.y + 0.2, pad: 0.2 };
+  if (d.t === 4) return { x0: d.p.x - 0.05, x1: d.p.x + 0.05, y0: d.p.y - 0.05, y1: d.p.y + 0.05 };
+  if (d.t === 6) return { x0: d.q.x - 0.2, x1: d.q.x + 0.2, y0: d.q.y - 0.2, y1: d.q.y + 0.2 };
+  if (d.t === 1 && !d.o.surf && d.o.type !== 'portal') { const o = d.o;
+    if (o.type === 'keeper' || o.type === 'npc') return { x0: o.fx - 0.3, x1: o.fx + 0.3, y0: o.fy - 0.3, y1: o.fy + 0.3, pad: 0.3 };
+    return { x0: o.x, x1: o.x + 1, y0: o.y, y1: o.y + 1, pad: 0.2 }; }
+  return null;
+}
+// a before b (-1) when a ends before b starts in x, or in y (nothing of a can then hide anything of b); else
+// (overlapping footprints: only something passing a doorway) by the middles' depth
+function boxCmp(a, b) {
+  const e = 1e-6;
+  if (a.x1 <= b.x0 + e) return -1; if (b.x1 <= a.x0 + e) return 1;
+  if (a.y1 <= b.y0 + e) return -1; if (b.y1 <= a.y0 + e) return 1;
+  return (a.x0 + a.x1 + a.y0 + a.y1) - (b.x0 + b.x1 + b.y0 + b.y1);
+}
+// a topological sort of the pairs that overlap on screen (their x - y ranges, padded by pad for sprites wider than
+// their footprint), the shallower middle first among those free to go; a cycle is broken the same way
+function boxSort(list) {
+  const n = list.length, out = [], next = list.map(() => []), deg = new Array(n).fill(0), done = new Array(n).fill(false);
+  const sr = list.map(({ box: b }) => [b.x0 - b.y1 - (b.pad || 0), b.x1 - b.y0 + (b.pad || 0)]), mid = list.map(({ box: b }) => b.x0 + b.x1 + b.y0 + b.y1);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    if (sr[i][1] < sr[j][0] || sr[j][1] < sr[i][0]) continue;
+    const c = boxCmp(list[i].box, list[j].box); if (c < 0) { next[i].push(j); deg[j]++; } else if (c > 0) { next[j].push(i); deg[i]++; }
+  }
+  for (let k = 0; k < n; k++) {
+    let best = -1; for (let i = 0; i < n; i++) if (!done[i] && deg[i] === 0 && (best < 0 || mid[i] < mid[best])) best = i;
+    if (best < 0) for (let i = 0; i < n; i++) if (!done[i] && (best < 0 || mid[i] < mid[best])) best = i;   // a cycle
+    done[best] = true; out.push(list[best]); for (const j of next[best]) deg[j]--;
+  }
+  return out;
+}
+function houseGroups(dl, x0, x1, y0, y1) {
+  for (const o of G.objects) {
+    if (o.type !== 'house' || o.x + o.n < x0 - 4 || o.x > x1 + 4 || o.y + o.n < y0 - 4 || o.y > y1 + 4) continue;
+    const X0 = o.x - 1.5, X1 = o.x + o.n + 1.5, Y0 = o.y - 1.5, Y1 = o.y + o.n + 1.5, grp = housePieces(o);
+    for (let i = dl.length - 1; i >= 0; i--) { const b = dlBox(dl[i]);
+      if (b && b.x1 > X0 && b.x0 < X1 && b.y1 > Y0 && b.y0 < Y1) { dl[i].box = b; grp.push(dl[i]); dl.splice(i, 1); } }
+    dl.push({ k: o.x + o.y + o.n, t: 10, list: boxSort(grp) });
+  }
 }
 // =====================================================================================
 //  Dungeon generation
@@ -4676,6 +4853,7 @@ function update(dt) {
   if (G.map.surface) shiftSurface();
   updateLake(dt); updateIce(dt);
   for (const o of G.objects) if (o.type === 'keeper') updateKeeper(o, dt); else if (o.type === 'npc') updateNpc(o, dt);
+  updateHouses(dt);
   updateDialogue(dt);
   // mark explored
   const m = G.map;
@@ -5597,6 +5775,20 @@ function drawIceFx(toDev, z) {
 //  Rendering
 // =====================================================================================
 const dl = [];
+function drawDl(d) {
+  if (d.t === 0) drawWall(d.x, d.y);
+  else if (d.t === 1) drawProp(d.o);
+  else if (d.t === 2) drawChar(d.e, false);
+  else if (d.t === 3) drawChar(d.e, true);
+  else if (d.t === 5) drawDoor(d.o);
+  else if (d.t === 6) drawFirePart(d.q, d.f);
+  else if (d.t === 7) d.f();   // a part of the dragon
+  else if (d.t === 8) drawItem(d.fi);
+  else if (d.t === 9) drawEdgeWall(d);
+  else if (d.t === 10) for (const e of d.list) drawDl(e);   // a house and what is near it (houseGroups)
+  else if (d.t === 11 || d.t === 12) drawHousePiece(d);
+  else drawProj(d.p);
+}
 function render() {
   const h = G.hero, m = G.map, z = zoomNow();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -5623,8 +5815,9 @@ function render() {
     if (o.surf) { if ((o.type === 'decal' && o.look !== 'tuft') || o.type === 'cryptdoor' || o.type === 'dial') continue;
       // a square footprint (the crypt: SURF.cryptN tiles a side; others 1) sorts by its west-east diagonal, the depth
       // of its middle: whatever stands in front of either front face is deeper, whatever is behind it is shallower
-      const big = o.type === 'crypt' ? SURF.cryptN : o.type === 'house' ? o.n : 1;
-      const mg = o.type === 'bigtree' ? 6 : o.type === 'house' ? 4 : 1;   // a big tree's trunk (and a house's roof) reaches far up the screen
+      if (o.type === 'house') continue;   // (its pieces: houseGroups)
+      const big = o.type === 'crypt' ? SURF.cryptN : 1;
+      const mg = o.type === 'bigtree' ? 6 : 1;   // a big tree's trunk reaches far up the screen
       if (o.x + big >= x0 - mg + 1 && o.x <= x1 + mg && o.y + big >= y0 - mg + 1 && o.y <= y1 + mg) dl.push({ k: o.x + o.y + big, t: 1, o }); continue; }
     if (o.type !== 'stairs' && o.type !== 'bones' && o.type !== 'gold' && o.type !== 'mrug' && o.type !== 'door' && o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1) dl.push({ k: o.type === 'keeper' || o.type === 'npc' ? o.fx + o.fy : o.x + o.y + 1, t: 1, o });   // a keeper (or story NPC) sorts like a character
   }
@@ -5637,6 +5830,7 @@ function render() {
   for (const p of G.proj) dl.push({ k: p.x + p.y, t: 4, p });
   for (const fi of G.items) if (fi.x >= x0 && fi.x <= x1 + 1 && fi.y >= y0 && fi.y <= y1 + 1) dl.push({ k: fi.x + fi.y, t: 8, fi });   // an item's icon stands up
   for (const f of G.fires) for (const q of f.parts) if (q.x > x0 - 1 && q.x < x1 + 2 && q.y > y0 - 1 && q.y < y1 + 2) dl.push({ k: q.x + q.y, t: 6, q, f });
+  if (m.surface) houseGroups(dl, x0, x1, y0, y1);
   dl.sort((a, b) => a.k - b.k);
   // a lake in view: its water layer first (reflections of the depth-sorted things above), then the floor around it
   const vis = (x, y) => m.seen[y * m.w + x] || nearHero(x, y);
@@ -5670,32 +5864,23 @@ function render() {
   for (const f of G.fires) if (f.x > x0 - 3 && f.x < x1 + 3 && f.y > y0 - 3 && f.y < y1 + 3) drawFireGround(f);
   for (const o of G.objects) if ((o.type === 'portal' || o.type === 'dial') && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) {   // on the ground
     drawPortal(o, o.type === 'dial' ? 'dial' : 'base'); if (o.type === 'portal') pickPortal(o); }
+  if (m.surface) for (const o of G.objects) if (o.type === 'house' && o.x + o.n >= x0 - 12 && o.x <= x1 + 12 && o.y + o.n >= y0 - 12 && o.y <= y1 + 12) {
+    drawBuildingShadow(o); drawHouseFloor(o); }   // first: its furniture's rug lies on the floor
   for (const o of G.objects) {
     if (o.type === 'portal' || o.type === 'dial') continue;
     const mg = o.type === 'bigtree' ? 8 : o.type === 'crypt' || o.type === 'house' ? 12 : 1;   // a big tree's roots and cast shadow reach about 8 tiles, a building's shadow farther
     if (o.x < x0 - mg || o.x > x1 + mg || o.y < y0 - mg || o.y > y1 + mg) continue;
     if (o.surf) { if (o.type === 'decal' || o.type === 'bush') drawSurfShadow(o);   // cast shadows lie on the ground
-      else if (o.type === 'crypt' || o.type === 'house') drawBuildingShadow(o);
+      else if (o.type === 'crypt') drawBuildingShadow(o);   // (a house's: below)
       if (o.type === 'decal' && o.look !== 'tuft') drawSurf(o); else if (o.type === 'cryptdoor') pickCryptDoor(o); else if (o.type === 'bigtree') drawBigTree(o, 'roots'); continue; }
     if (o.type !== 'stairs' && o.type !== 'bones' && o.type !== 'gold' && o.type !== 'mrug') continue;
     if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
     drawProp(o);
   }
 
-  for (const d of dl) {
-    if (d.t === 0) drawWall(d.x, d.y);
-    else if (d.t === 1) drawProp(d.o);
-    else if (d.t === 2) drawChar(d.e, false);
-    else if (d.t === 3) drawChar(d.e, true);
-    else if (d.t === 5) drawDoor(d.o);
-    else if (d.t === 6) drawFirePart(d.q, d.f);
-    else if (d.t === 7) d.f();   // a part of the dragon
-    else if (d.t === 8) drawItem(d.fi);
-    else if (d.t === 9) drawEdgeWall(d);
-    else drawProj(d.p);
-  }
+  for (const d of dl) drawDl(d);
   for (const mo of G.monsters) if (mo.parts) dragonFire(mo);
-  if (m.surface) drawCrowns(x0, x1, y0, y1);
+  if (m.surface) { for (const o of G.objects) if (o.type === 'house' && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) drawRoof(o); drawCrowns(x0, x1, y0, y1); }
   drawFx();
 
   // lighting
@@ -5717,7 +5902,9 @@ function render() {
   for (const e of G.heroes) if (e.remote && Math.abs(e.x - h.x) < 24 && Math.abs(e.y - h.y) < 24) hole(e.x, e.y, 5.5, 0.9, 30);   // other heroes carry light too
   if (m.surface) for (const o of G.objects) if (o.type === 'cryptdoor') hole(o.x + 0.5, o.y - 0.5, 3, 0.55, 60);   // a faint glow at the crypt's door
     else if (o.type === 'house' && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) {   // candlelight at a house's windows, one on each front wall
-      hole(o.x + o.n * 0.25, o.y + o.n + 0.3, 2.2, 0.45, 70); hole(o.x + o.n + 0.3, o.y + o.n * 0.7, 2.2, 0.45, 70); }
+      hole(o.x + o.n * 0.25, o.y + o.n + 0.3, 2.2, 0.45, 70); hole(o.x + o.n + 0.3, o.y + o.n * 0.7, 2.2, 0.45, 70);
+      const ins = 1 - (o.roofA == null ? 1 : o.roofA), [fx, fy] = HOUSE_ART.hearth;   // the roof off: the hearth's flicker by the chimney, and the room's warmth
+      if (ins > 0) { hole(o.x + fx, o.y + fy, 3.2 + Math.sin(G.time * 8.3) * 0.12 + Math.sin(G.time * 13.1) * 0.08, 0.9 * ins, 30); hole(o.x + o.n / 2, o.y + o.n / 2, 3.4, 0.5 * ins, 20); } }
   const portals = G.objects.filter(o => o.type === 'portal' && Math.abs(o.x - h.x) < 24 && Math.abs(o.y - h.y) < 24);
   for (const o of portals) hole(o.x + 0.4, o.y + 0.4, 5 + 0.3 * Math.sin(G.time * 1.7), 0.9, 120);   // the Rift's portal lights its surroundings
   const braziers = G.objects.filter(o => o.type === 'brazier' && Math.abs(o.x - h.x) < 18 && Math.abs(o.y - h.y) < 18);
@@ -5740,6 +5927,10 @@ function render() {
   ctx.drawImage(lc, 0, 0);
   if (lk) drawLakeLights(lk, baseT);
   ctx.globalCompositeOperation = 'lighter';
+  if (m.surface) for (const o of G.objects) if (o.type === 'house' && o.roofA < 1) {   // warm firelight over the room while the roof is off
+    const [fx, fy] = HOUSE_ART.hearth, [X, Y] = toDev(o.x + fx, o.y + fy, 40), r = 260 * z * DPR, a = (0.16 + 0.03 * Math.sin(G.time * 8.3)) * (1 - o.roofA);
+    const gr = ctx.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, `rgba(255,150,70,${a})`); gr.addColorStop(1, 'rgba(255,150,70,0)');
+    ctx.fillStyle = gr; ctx.fillRect(X - r, Y - r, 2 * r, 2 * r); }
   for (const o of portals) { const [X, Y] = toDev(o.x, o.y, 180), r = 300 * z * DPR, a = 0.13 + 0.05 * Math.sin(G.time * 1.7);
     const gr = ctx.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, `rgba(150,110,255,${a})`); gr.addColorStop(1, 'rgba(150,110,255,0)');
     ctx.fillStyle = gr; ctx.fillRect(X - r, Y - r, 2 * r, 2 * r); }

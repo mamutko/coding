@@ -54,6 +54,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `assets/portal.webp` | The Rift portal's three layers: the arch, its platform and the dial. Coordinates in `META.portal`. |
 | `tools/add_portal.py`, `tools/raw/portal.png`, `tools/raw/dial.png` | Cuts the portal picture into the arch and its platform, squashes the dial to the iso ground, finds the vortex, and writes `assets/portal.webp` and `META.portal`. The other candidates are in `assets/unused/portal/`. |
 | `tools/add_bigtree.py`, `tools/raw/bigtree_*.png` | Cuts each big tree into its three layers, sinks its roots into the ground, adds its cast shadow, and writes `assets/bigtrees.webp` and `META.bigtrees` (into `assets/meta.json` and the inline `META`). `bigtree_*_alt.png` are the other candidates, not used. |
+| `assets/housefloor.jpg`, `assets/housewall.jpg`, `tools/house_textures.py`, `tools/raw/house-floor.png`, `tools/raw/house-wall-inside.png` | A house's inside (see The surface, A house): the plank floor (256 × 256, tiles both ways) and one plaster panel between two timber posts for the back walls' inner faces (128 × 288, cut at the posts' middles so it tiles sideways), made by `house_textures.py` from two AI pictures (Google image edit with the house's picture as the style reference). |
 | `tools/add_surface.py`, `tools/raw/grass_a.png`, `grass_b.png`, `trees.png`, `bushes.png`, `crypt.png`, `house.png` | Builds the two grass textures and `assets/surface.webp` from the raw AI images, and writes `META.surface` into `assets/meta.json` and the inline `META`. |
 | `assets/unused/` | AI images and sounds made but not used by the game, kept for later: `keepers-creepy.png` (the first, rejected Keepers of the Crypt); `scrolls/frostscroll-A2`–`A6`, `B1`–`B6` (the eleven scroll of frost designs not picked, keyed, 192 px); `incantations/` (the incantation in six Google voices: Algenib, the male one in use, Charon, Enceladus, Fenrir, Gacrux, Orus; and `incantations/female/`, the female candidates: Kore, Leda, Aoede, Despina, Erinome, Pulcherrima, Sulafat, Vindemiatrix); `portal/` (the portal and dial candidates not picked, `portal-alt.webp`, `dial-alt.webp`). The five unused fire bomb designs are in `assets/items.webp` (`firebomb2`–`firebomb6`) and `tools/raw/firebombs.png`. Not loaded, and left out of the sandbox artifact. |
 | `assets/dirt.jpg` | 512 px seamless dirt texture for wall tops and wall faces toward solid ground (from `add_props.py`). |
@@ -108,7 +109,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline 'assets/*.webp' 'assets/*.jpg'`.
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
-  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 33
+  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 35
   images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 15 MB page of the 16 MB allowed; the claude.ai app on a phone failed
   to load them as separate files, every one and every retry), copies the other assets (sounds and music, minus
   `meta.json`, inlined as `META`, `dragon.json`, inlined as `DRAGON_ART`, and the unused icon sizes) and writes `files.json` for publishing; the
@@ -229,7 +230,10 @@ The picker (*Crypt Sandbox*) groups the scenarios:
     unlocked at that depth; one champion in each of the last two). South: a chain of five 8 × 8 rooms with one or two
     monsters each at the same depths (no wraiths; a champion in the last two). The rooms are far enough apart that
     nothing notices the hero in the hall. Two braziers light each room.
-- **Edge walls:**
+- **Edge walls and houses:**
+  - **Into the house** (`sbHouse`): a new level-1 hero (as *The surface*) moved to the yard 2.5 tiles in front of the
+    house's doorway (`shiftSurface` brings the house into the window). The bar shows inside or outside, the roof's
+    fade and how far open the door is.
   - **Edge walls** (`sbEdges`): a level made by the sandbox, 60 × 60 tiles at depth 5, one walled room of 40 × 40
     (tiles 6–45, all seen), with edge walls shown by their stand-ins (`map.edgeShow`): a **house** of 8 × 7 tiles
     (corners (20, 14) and (28, 21)) with a 2-wide door gap in its south-west wall (x 23–25), an open window (a fence
@@ -717,9 +721,8 @@ are stored row by row: `map.t[y * map.w + x]`.
   houses' walls will have their own art). Each edge wall is a thin upright panel on its edge, sorted by the edge's
   middle (`tx + ty + 0.5`): a wall 70 px tall, filled 78 % opaque (lighter on north-east edges) with a light top
   line, a fence two rails 28 px up between two posts; and a red line on the ground. One depth per edge isn't exact
-  for a wall of no width: a character near the end of an edge can sort on the wrong side of it. **TODO:** sort
-  edge walls and what stands near them by their boxes on the map (A is behind B when A ends before B starts in x,
-  or in y), for the houses.
+  for a wall of no width: a character near the end of an edge can sort on the wrong side of it (the houses sort by
+  boxes instead: see The surface, A house).
 - **Fog / exploration.** Tiles within ~6.8 tiles of the hero become "seen". Unseen tiles more than ~13 tiles
   away are not drawn.
 - **Lighting.** An offscreen canvas is filled with 93 % near-black. Elliptical radial "holes" are then cut
@@ -925,12 +928,26 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     Its doorway tile (`cryptdoor`) is in the middle of its south-west wall, outside it, on the entrance steps.
     Nothing grows within 4 tiles of it, nor on the lawn 11 tiles deep in front of its door.
   - **Houses** (`SURF.houses`, `type: 'house'`): the start of a village. Each is a square building `n` tiles a side
-    at a world tile (its north corner), in whichever super tile holds it; it blocks its footprint, and nothing grows
-    within 3 tiles of it nor in a yard 4 tiles deep in front of its door (`nearHouse`). Its door is in the middle of
-    its south-west wall, like the crypt's (it doesn't open). One so far: a whitewashed, timber-framed cottage with
+    at a world tile (its north corner), in whichever super tile holds it, and nothing grows within 3 tiles of it nor
+    in a yard 4 tiles deep in front of its door (`nearHouse`). Its door is on the south-west wall (tile 2 of 5 from
+    the west corner), facing the same way as the crypt's. One so far: a whitewashed, timber-framed cottage with
     a thatched roof, a stone chimney and a woodpile (`tools/raw/house.png`, painted with the crypt as the style and
     camera reference), 5 × 5 tiles at (−6, 34), about 20 tiles due west (on screen) of the crypt's lawn, its door
-    facing the same way as the crypt's. Its footprint is square so that one depth sorts it (see Drawing).
+    facing the same way as the crypt's.
+  - **Going inside.** A house doesn't block its footprint: it has **edge walls** (see [Movement &
+    pathfinding](#movement--pathfinding)) all round it (`houseEdges`, in `buildSurfaceWindow`), so inside and out can
+    be walked right up to the walls. The doorway's edge (tile `HOUSE_ART.door.tile` of the south-west wall) never
+    stops walking: the **door** opens by itself (`updateHouses`, each frame on the surface) when anyone (a hero, a
+    monster, a story character) is within `HOUSE.doorR` = 1.35 tiles of the doorway's middle, swinging 95° into the
+    house about its west hinge over `HOUSE.doorT` = 0.45 s, and shuts the same way when nobody is, with the door
+    sound (latch, creak) as it starts to open or close. While shut (under 40 % open) the doorway's edge stops sight,
+    arrows, bolts and fire bombs (`EDGE_SIGHT`); open, nothing. The three tiles in front of the woodpile (outside the
+    south-east wall, tiles 1–3) are blocked. Inside: **furniture** (the keepers' market props, `HOUSE_ART.furniture`,
+    in house tiles from its north corner: shelves (1, 0), a lantern (3, 0), a barrel (4, 0), a weapon rack (0, 1), a
+    chest (0, 3), a table (3, 2), and a rug (2, 2), flat and not blocking), each blocking its tile; the lantern's
+    light as in the keepers' rooms. While the hero is inside the footprint the **roof fades out** over
+    `HOUSE.roofT` = 0.35 s (and back in when out), showing the room. The front walls stay up, so they hide the
+    floor and whoever is just behind them (cutting them away while inside is a possible next step).
 - **Drawing:**
   - **Ground** (`drawSurfaceGround`): grass A everywhere, and grass B over it through a smooth mask. The mask is a
     small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across), stretched over the tiles
@@ -948,9 +965,40 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **The crypt** (`drawCrypt`): its picture (98 px per tile of its width, `CRYPT_FIT`) is placed with its front
     corner on the footprint's south corner. It is sorted by its west–east diagonal, `x + y + cryptN` (see
     [Rendering](#rendering), Depth sorting), so the hero is drawn in front of it anywhere along its front walls.
-  - **A house** (`drawHouse`): the same, with `HOUSE_FIT` (the picture's front corner at 52.2 % of its width, at its
-    bottom; 110 px of picture width per tile, as the thatch overhangs the walls), a soft shadow under it, and sorted
-    by `x + y + n`. It is kept in the drawing list 4 tiles beyond the view (its roof reaches far up the screen).
+  - **A house** is placed like the crypt, with `HOUSE_FIT` (the picture's front corner at 52.2 % of its width, at its
+    bottom; 110 px of picture width per tile, as the thatch overhangs the walls; `houseFrame`), but drawn in pieces.
+    `houseArt` cuts the picture once into canvases (`HOUSE_ART` holds the measurements, in picture px):
+    - **the walls**: everything below a line `wallH` = 148 px above the front walls' base (just under the lowest
+      eave; 171 game px for a 5-tile house), with the **doorway** cut out: the painted door's quad, from 2.04 to 3.12
+      tiles along the south-west wall from the west corner (`door.a`, `door.b`), 27.5 to 130.5 px up (`h0`, `h1`,
+      above the steps);
+    - **the roof**: everything above that line (thatch, chimney, and the top of the walls just under the eaves);
+    - **the door leaf**: the painted door, unsheared (column by column) into a 45 × 103 px rectangle.
+    The drawn pieces (`housePieces`, `drawHousePiece`):
+    - **front wall strips**, one per tile edge of the south-west and south-east walls: the walls canvas clipped to the
+      screen columns over that edge (the end strips also take the corners overhanging the footprint), with a **wall
+      top** (`houseCap`): a timber plate 0.09 tiles thick (`HOUSE.cap`) at the walls' height, inward;
+    - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: one plaster-and-timber
+      panel of `assets/housewall.jpg` per tile, as high as the walls, shaded like the dungeon's wall faces (42 %
+      north-east, 18 % north-west), with a wall top outward;
+    - **the door leaf** on its hinge at the doorway's west end, turned by the door's swing (`doorLeaf`), darkened up to
+      35 % as it turns.
+    All are clipped at the painted east corner (`HOUSE_ART.east` = 447 px, 10 px short of the footprint's corner:
+    the painting isn't quite symmetric), so the back wall doesn't show past it.
+    - **The floor** (`drawHouseFloor`): the plank texture `assets/housefloor.jpg`, 2 tiles a repeat, anchored to the
+      house, darkened 28 %, over the footprint, drawn with the ground after the house's cast shadow (so the shadow
+      doesn't fall on it) and before the rug.
+    - **The roof** (`drawRoof`) is drawn after everything else (only the tree crowns after it), at the house's roof
+      fade (`o.roofA`).
+    - **Sorting by boxes** (`houseGroups`, `boxSort`): one depth can't place things on both sides of a wall with no
+      width. So for each house in view the drawing list's characters, items, props, story characters, arrows and fire
+      within 1.5 tiles of its footprint are taken out and sorted together with the house's pieces by their **boxes
+      on the map** (`dlBox`: a character's position ± its radius, a prop's tile, a wall piece's edge with no width,
+      the door leaf's ends): `a` goes before `b` when `a` ends before `b` starts in x, or else in y (`boxCmp`; then
+      nothing of `a` can hide anything of `b`); otherwise (overlapping footprints: only someone passing the doorway)
+      the shallower middle first. The sort is topological over the pairs that overlap on screen (their `x − y`
+      ranges, widened by 0.2–0.3 for sprites wider than their footprint), the shallower middle first among those
+      free to go, a cycle broken the same way. The group is drawn as one entry at the house's depth `x + y + n`.
   - **Buildings' cast shadows** (`drawBuildingShadow`, `buildingCast`): the crypt and each house cast a shadow to
     the lower right like the trees' (light from the upper left: a point h px above the ground lands 0.55 h to the
     right and 0.26 h below its ground point, `BUILD_CAST`). The trees' shadows are painted into their roots layer;
@@ -994,7 +1042,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - The minimap shows a tree as a dark dot. The sheet loads at start-up with the other images.
 - **Light:** a moonlit night: the darkness is a thin blue-black (62 % instead of 93 %), the hero's light reaches 9
   tiles (7.2 below), and a faint light glows at the crypt's door. Candlelight glows at a house's windows (a faint
-  pool of light in front of each of its two front walls).
+  pool of light in front of each of its two front walls). While a house's roof is off: the hearth's flickering
+  light by the chimney (`HOUSE_ART.hearth`, house tile (3.6, 0.35)), a softer light in the middle of the room, and
+  warm firelight added over the room (an orange glow, `lighter`, 16 % at most), all fading with the roof.
 - **The minimap** shows the grass, trees and bushes as dots, the crypt (grey) and the houses (thatch brown).
 - **The doorway** shows *Crypt Entrance — Depth 1* on hover.
 
@@ -1499,13 +1549,13 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
   (pushes and separation). Water doesn't block sight or projectiles (only walls and closed doors do), so arrows
   and wraith bolts fly over it. A hero click on water walks to the nearest reachable dry tile (partial path). Movement resolves
   the x and y axes separately, so entities slide along walls.
-- **Edge walls** are thin walls on the line between two tiles (for the village's houses: walls, fences, windows;
-  so far only the sandbox's *Edge walls* level has any). Both tiles stay free to stand on, but nothing crosses
+- **Edge walls** are thin walls on the line between two tiles (the surface's houses' walls, and the sandbox's *Edge walls*
+  level; later perhaps fences and windows). Both tiles stay free to stand on, but nothing crosses
   between them. A level keeps them in `map.edge`, one byte per tile for the tile's two **back edges**: its
   **north-east** edge (along `y = ty`, upper right on screen; bits 0–1, `edgeNE(tx, ty)`) and its **north-west** edge
   (along `x = tx`, upper left; bits 2–3, `edgeNW(tx, ty)`). Every edge so belongs to exactly one tile, the one in front
   of it, whose floor is drawn before the wall and whose occupants after it. A level without edge walls (the dungeon,
-  the Rift, the surface today) has no `map.edge`, and every check returns at once. `setEdges(map, x0, y0, x1, y1, v)`
+  the Rift) has no `map.edge`, and every check returns at once. `setEdges(map, x0, y0, x1, y1, v)`
   puts edges of kind `v` along a grid line between two tile corners (`v = 0` clears them).
   - **Two kinds, as with tiles.** Each edge is **walk** (bit 1: nothing walks across) and/or **sight** (bit 2:
     sight, arrows, monsters' bolts, fire bombs and melee blows stop at it too). `EDGE_WALL` (a wall, closed

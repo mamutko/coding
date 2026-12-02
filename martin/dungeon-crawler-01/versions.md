@@ -9,9 +9,22 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v202 — into the house (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 202`)*
+
+- The village's cottage can be walked into. Its walls are edge walls, so you walk right up to them inside and out.
+- Its door swings open as anyone comes near and shuts behind them, with the door's creak; shut, it stops sight and arrows.
+- While you are inside, the roof fades away to show the room: a plank floor, plastered back walls, the tops of the
+  walls, shelves, a weapon rack, a table, a chest, a barrel, a rug and a lantern, and the hearth's warm flicker.
+  The front walls stay up.
+- Everything near the house is drawn in the right order by its box on the map, so walls with no width hide and show
+  the right things on both sides.
+- A sandbox scenario, *Into the house*.
+
 ## v201 — edge walls (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 201`)*
+Commit: 8ce5907
 
 - Thin walls on the line between two tiles (for the coming houses' walls, fences and windows): both tiles can be
   stood on, but nothing walks across. A wall also stops sight, arrows, bolts, fire bombs and blows; a fence or an
