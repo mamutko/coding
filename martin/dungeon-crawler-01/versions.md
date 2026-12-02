@@ -9,9 +9,21 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v205 — the tavern (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 205`)*
+
+- A village tavern, 10 × 8 tiles, 30 tiles south (on screen) of the cottage: timber-framed, thatched, with dormers,
+  a big chimney and a tankard sign over its wide door. It can be walked into like the cottage: the door opens, the
+  roof fades, the floor is raised with steps up to the door, and there are tables, barrels, shelves, crates and the
+  hearth's glow inside.
+- Houses can now be rectangular and come in looks (each with its own picture and measurements), with doorways more
+  than one tile wide.
+- A new sandbox scenario, *Into the tavern*.
+
 ## v204 — floor elevation: the house's raised floor (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 204`)*
+Commit: af219a1
 
 - Floor elevation in the engine: a height per tile, and ramps whose height changes across the tile. Whatever stands
   on a raised floor (characters, items, props, arrows, their lights, life bars and click boxes) is drawn that much

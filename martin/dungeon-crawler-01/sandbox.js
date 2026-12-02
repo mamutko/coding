@@ -47,6 +47,7 @@
     <h2>Surface</h2>
     <button class="sc" id="sbTrees"><b>Big trees</b>The surface with one of each of the five big trees (oak, Scots pine, silver birch, autumn maple, dead tree) standing around you on the lawn before the crypt; the forest beyond is the game's own. Each is three layers: roots and a soft moonlight shadow on the ground, the trunk sorted with you, the crown always on top and never fading. Walk around and under them: you show through the sparse crowns. <b>Layers</b> in the bar tints the three layers (roots red, trunk blue, crown green).</button>
     <button class="sc" id="sbHouse"><b>Into the house</b>A new level-1 hero on the surface, outside the garden gate of the village's cottage's fenced plot (a livestock gate on its east side). The gates swing open as you come near. Walk in: the door swings open as you come near (and shuts behind you), and while you are inside the roof fades away to show the room: plank floor, plastered back walls, furniture, the hearth's glow. The front walls stay up. The bar shows whether you are inside, the roof's fade and the door's swing.</button>
+    <button class="sc" id="sbTavern"><b>Into the tavern</b>A new level-1 hero on the surface, a step in front of the village tavern's door (10 × 8 tiles, 30 tiles south of the cottage). Walk in: the wide door swings open, the roof fades, and the room inside has tables, barrels, shelves and the hearth's glow. The bar shows inside or outside, the roof's fade and the door's swing.</button>
     <button class="sc" id="sbSurface"><b>The surface</b>A new level-1 hero at depth 0, a few steps from the crypt's entrance. Garrick the Hunter calls out and walks over (voiced: turn the sound on). Walk the endless woods around it (the land is made as you go), then click the dark doorway to go down to depth 1.</button>
     <h2>Fire bombs</h2>
     <button class="sc" id="sbFirePack"><b>Fire bombs: pack fight</b>Depth 3, 15 fire bombs equipped, four skeletons and three ghouls rushing in. Right-click to throw at a monster or a spot (up to 7 tiles). Key 1 is your longsword, 2 the bombs. Mind the flames: they burn you too.</button>
@@ -184,13 +185,15 @@
     start('trees'); $('sbLayers').classList.toggle('on', BIGTREE_LAYERS); log('Test: big oaks on the surface.', '#c9a45c');
   };
   $('sbLayers').onclick = e => { BIGTREE_LAYERS = !BIGTREE_LAYERS; e.target.classList.toggle('on', BIGTREE_LAYERS); e.target.blur(); };
-  $('sbHouse').onclick = () => {
+  const toHouse = (i, msg) => {   // a new hero outside house i's door (outside its plot's fence, if it has one)
     newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox'; refreshUI();
-    const { at: [hx, hy], n } = SURF.houses[0];
-    h.x = hx + HOUSE_ART.door.tile + 0.5 - G.surf.ox; h.y = hy + SURF.houses[0].plot.y1 + 1.5 - G.surf.oy; h.dir = 4; h.path = [];
+    const H0 = SURF.houses[i], { at: [hx, hy] } = H0, D = HOUSE_LOOKS[H0.look].door;
+    h.x = hx + (D.t0 + D.t1) / 2 - G.surf.ox; h.y = hy + (H0.plot ? H0.plot.y1 : H0.ny + 1) + 1.5 - G.surf.oy; h.dir = 4; h.path = [];
     shiftSurface(); G.camSnap = true;
-    start('house'); log('Test: the house. Walk in through its door.', '#c9a45c');
+    start('house'); log(msg, '#c9a45c');
   };
+  $('sbHouse').onclick = () => toHouse(0, 'Test: the house. Walk in through its door.');
+  $('sbTavern').onclick = () => toHouse(1, 'Test: the tavern. Walk in through its door.');
   $('sbSurface').onclick = () => {
     newGame(null); G.hero.name = 'Tester'; G.hero.saveId = 'sandbox'; refreshUI();
     start('surface'); log('Test: the surface. The crypt is right ahead.', '#c9a45c');
@@ -513,8 +516,8 @@
       return;
     }
     if (mode === 'house') {
-      const h = G.hero, o = G.objects.find(o => o.type === 'house');
-      $('sbInfo').innerHTML = o ? `<span class="mood">The house</span> · ${inHouse(o, h.x, h.y) ? '<span class="choir">inside</span>' : 'outside'} · roof ${Math.round((o.roofA ?? 1) * 100)} %`
+      const h = G.hero, o = G.objects.filter(o => o.type === 'house').sort((a, b) => dist(a, h) - dist(b, h))[0];
+      $('sbInfo').innerHTML = o ? `<span class="mood">The ${o.look === 'tavern' ? 'tavern' : 'house'}</span> · ${inHouse(o, h.x, h.y) ? '<span class="choir">inside</span>' : 'outside'} · roof ${Math.round((o.roofA ?? 1) * 100)} %`
         + ` · door ${Math.round((o.doorA || 0) * 100)} % open` + (o.gates || []).map(g => ` · ${g.kind === 'field' ? 'livestock gate' : 'garden gate'} ${Math.round(g.a * 100)} %`).join('') + (PERF.fps ? ` · ${PERF.fps} fps` : '') : 'no house in the window';
       return;
     }
@@ -586,7 +589,7 @@
       + ` · pursuing ${n}` + (MUSIC.combatT > 0 && n === 0 ? ` · hold ${MUSIC.combatT.toFixed(1)} s` : '') + (demonLevel() ? ' · Pit Demon level' : '');
   }, 200);
   // the scenario buttons work once the game's own start-up (art loaded, first level built) is done
-  const SC = ['sbArmoury', 'sbEdges', 'sbHouse', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
+  const SC = ['sbArmoury', 'sbEdges', 'sbHouse', 'sbTavern', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
   for (const id of SC) $(id).disabled = true;
   // until then the picker says how far loading got, or why start-up failed (the title screen's start button shows
   // the same, but the picker covers it); errors thrown later are listed there too

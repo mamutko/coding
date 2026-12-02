@@ -54,6 +54,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `assets/portal.webp` | The Rift portal's three layers: the arch, its platform and the dial. Coordinates in `META.portal`. |
 | `tools/add_portal.py`, `tools/raw/portal.png`, `tools/raw/dial.png` | Cuts the portal picture into the arch and its platform, squashes the dial to the iso ground, finds the vortex, and writes `assets/portal.webp` and `META.portal`. The other candidates are in `assets/unused/portal/`. |
 | `tools/add_bigtree.py`, `tools/raw/bigtree_*.png` | Cuts each big tree into its three layers, sinks its roots into the ground, adds its cast shadow, and writes `assets/bigtrees.webp` and `META.bigtrees` (into `assets/meta.json` and the inline `META`). `bigtree_*_alt.png` are the other candidates, not used. |
+| `assets/tavern.webp`, `tools/tavern.py`, `tools/raw/tavern.png` | The tavern (see The surface, Houses): the AI picture (OpenAI image edit, transparent background) warped by `tavern.py` to the game's exact camera at 1.25 × its scale (1179 × 1063). |
 | `assets/fence.webp`, `tools/fences.py`, `tools/raw/fence-sheet.png` | The plot fence's art (see The surface, The plot fence): a post, a span of three rails, a garden gate's leaf and a livestock gate's (a five-bar field gate), unsheared elevations in one row (scaled to half), cut by `fences.py` from an AI sheet (OpenAI image edit with the house's picture as the style reference, transparent background). |
 | `assets/housefloor.jpg`, `assets/housewall.jpg`, `tools/house_textures.py`, `tools/raw/house-floor.png`, `tools/raw/house-wall-inside.png` | A house's inside (see The surface, A house): the plank floor (256 × 256, tiles both ways) and one plaster panel between two timber posts for the back walls' inner faces (128 × 288, cut at the posts' middles so it tiles sideways), made by `house_textures.py` from two AI pictures (Google image edit with the house's picture as the style reference). |
 | `tools/add_surface.py`, `tools/raw/grass_a.png`, `grass_b.png`, `trees.png`, `bushes.png`, `crypt.png`, `house.png` | Builds the two grass textures and `assets/surface.webp` from the raw AI images, and writes `META.surface` into `assets/meta.json` and the inline `META`. |
@@ -110,7 +111,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline 'assets/*.webp' 'assets/*.jpg'`.
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
-  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 36
+  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 37
   images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 15 MB page of the 16 MB allowed; the claude.ai app on a phone failed
   to load them as separate files, every one and every retry), copies the other assets (sounds and music, minus
   `meta.json`, inlined as `META`, `dragon.json`, inlined as `DRAGON_ART`, and the unused icon sizes) and writes `files.json` for publishing; the
@@ -235,6 +236,8 @@ The picker (*Crypt Sandbox*) groups the scenarios:
   - **Into the house** (`sbHouse`): a new level-1 hero (as *The surface*) moved 1.5 tiles outside the plot fence's
     garden gate, in line with the house's doorway (`shiftSurface` brings the house into the window). The bar shows
     inside or outside, the roof's fade and how far open the door and the two gates are.
+  - **Into the tavern** (`sbTavern`): the same, 2.5 tiles in front of the tavern's doorway (the bar shows the nearest
+    house).
   - **Edge walls** (`sbEdges`): a level made by the sandbox, 60 × 60 tiles at depth 5, one walled room of 40 × 40
     (tiles 6–45, all seen), with edge walls shown by their stand-ins (`map.edgeShow`): a **house** of 8 × 7 tiles
     (corners (20, 14) and (28, 21)) with a 2-wide door gap in its south-west wall (x 23–25), an open window (a fence
@@ -928,28 +931,41 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **The crypt** in super tile (0, 0): a 5 × 5-tile building (`SURF.crypt`, `cryptN`) that blocks its footprint.
     Its doorway tile (`cryptdoor`) is in the middle of its south-west wall, outside it, on the entrance steps.
     Nothing grows within 4 tiles of it, nor on the lawn 11 tiles deep in front of its door.
-  - **Houses** (`SURF.houses`, `type: 'house'`): the start of a village. Each is a square building `n` tiles a side
-    at a world tile (its north corner), in whichever super tile holds it, and nothing grows within 3 tiles of it nor
-    within 3 tiles of its plot's fence (`nearHouse`; see The plot fence). Its door is on the south-west wall (tile 2 of 5 from
-    the west corner), facing the same way as the crypt's. One so far: a whitewashed, timber-framed cottage with
-    a thatched roof, a stone chimney and a woodpile (`tools/raw/house.png`, painted with the crypt as the style and
-    camera reference), 5 × 5 tiles at (−6, 34), about 20 tiles due west (on screen) of the crypt's lawn, its door
-    facing the same way as the crypt's.
+  - **Houses** (`SURF.houses`, `type: 'house'`): the start of a village. Each is a building `nx` × `ny` tiles (along
+    x, its south-west wall, and along y) at a world tile (its north corner), in whichever super tile holds it, with a
+    **look** (`HOUSE_LOOKS`: its picture and the picture's measurements). Nothing grows within 3 tiles of its region
+    (its plot, or its footprint, made square: `houseSquare`; `nearHouse`; see Sorting by boxes). Its door is on the
+    south-west wall, facing the same way as the crypt's. Two so far:
+    - **the cottage**: a whitewashed, timber-framed cottage with a thatched roof, a stone chimney and a woodpile
+      (`tools/raw/house.png`, painted with the crypt as the style and camera reference), 5 × 5 tiles at (−6, 34),
+      about 20 tiles due west (on screen) of the crypt's lawn, its door on tile 2 of 5 from the west corner, in a
+      fenced plot (see The plot fence);
+    - **the tavern**: a long, tall single-storey timber-framed tavern with a hipped thatched roof, two dormers, a
+      stone chimney and a sign with a tankard over its wide door, 10 × 8 tiles at (13, 54), its middle 30 tiles due
+      south (on screen) of the cottage's; its doorway is 2 tiles (4 and 5 from the west corner). Its picture
+      (`tools/raw/tavern.png`, an OpenAI image edit with the cottage's picture as the style and camera reference)
+      wasn't quite in the game's camera: its walls' ground lines sloped 0.36 and 0.45 instead of 0.5, and its front
+      was 1.17 × its side instead of 1.25 ×. `tools/tavern.py` warps it into `assets/tavern.webp`: each side is
+      stretched across about the front corner to 48 game px a tile, and each column is moved and scaled up and down
+      (by the same factor everywhere) so its wall's ground line lands on the 2:1 line. Vertical lines stay vertical.
+      It is stored at 1.25 × the game's scale (`k` = 0.8).
   - **Going inside.** A house's **floor is raised** (`houseFloorE`: the painted doorway's sill, `door.h0` = 27.5
-    picture px above the walls' base, 31.7 px for a 5-tile house; see Floor elevation) over its footprint, and the
-    painted doorsteps are a **ramp** on the tile outside the doorway (`HOUSE_ART.steps`): the floor's height to 0.12
-    of the tile out (the doorstep), down to the ground at 0.62 (the step below it). A hero inside so stands above
+    picture px above the walls' base at the door's middle: the cottage's 31.7 px, the tavern's 50; see Floor elevation) over its footprint, and the
+    painted doorsteps are a **ramp** on each tile outside the doorway (the look's `steps`): the floor's height to 0.12
+    of the tile out (the doorstep), down to the ground at 0.62 (the step below it; the tavern's 0.15 and 0.68). A hero inside so stands above
     the front walls' base and shows more over them. A house doesn't block its footprint: it has **edge walls** (see [Movement &
     pathfinding](#movement--pathfinding)) all round it (`houseEdges`, in `buildSurfaceWindow`), so inside and out can
-    be walked right up to the walls. The doorway's edge (tile `HOUSE_ART.door.tile` of the south-west wall) never
-    stops walking: the **door** opens by itself (`updateHouses`, each frame on the surface) when anyone (a hero, a
-    monster, a story character) is within `HOUSE.doorR` = 1.35 tiles of the doorway's middle, swinging 95° into the
+    be walked right up to the walls. The doorway's edges (tiles `door.t0` to `door.t1` − 1 of the south-west wall) never
+    stop walking: the **door** opens by itself (`updateHouses`, each frame on the surface) when anyone (a hero, a
+    monster, a story character) is within `HOUSE.doorR` = 1.35 tiles (plus half a tile for each doorway tile beyond the first) of the doorway's middle, swinging 95° into the
     house about its west hinge over `HOUSE.doorT` = 0.45 s, and shuts the same way when nobody is, with the door
     sound (latch, creak) as it starts to open or close. While shut (under 40 % open) the doorway's edge stops sight,
-    arrows, bolts and fire bombs (`EDGE_SIGHT`); open, nothing. The three tiles in front of the woodpile (outside the
-    south-east wall, tiles 1–3) are blocked. Inside: **furniture** (the keepers' market props, `HOUSE_ART.furniture`,
-    in house tiles from its north corner: shelves (1, 0), a lantern (3, 0), a barrel (4, 0), a weapon rack (0, 1), a
-    chest (0, 3), a table (3, 2), and a rug (2, 2), flat and not blocking), each blocking its tile; the lantern's
+    arrows, bolts and fire bombs (`EDGE_SIGHT`); open, nothing. Tiles something painted stands on outside the walls are blocked (the look's
+    `blocked`: the cottage's three in front of its woodpile, outside the south-east wall, tiles 1–3). Inside:
+    **furniture** (the keepers' market props, the look's `furniture`, in house tiles from its north corner; the
+    cottage: shelves (1, 0), a lantern (3, 0), a barrel (4, 0), a weapon rack (0, 1), a chest (0, 3), a table (3, 2),
+    and a rug (2, 2), flat and not blocking; the tavern: shelves, barrels, crates and a lantern along the back walls,
+    four tables, a lantern and a chest by the south-east wall, and a rug), each blocking its tile; the lantern's
     light as in the keepers' rooms. While the hero is inside the footprint the **roof fades out** over
     `HOUSE.roofT` = 0.35 s (and back in when out), showing the room. The front walls stay up, so they hide the
     floor and whoever is just behind them (cutting them away while inside is a possible next step).
@@ -980,27 +996,32 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **The crypt** (`drawCrypt`): its picture (98 px per tile of its width, `CRYPT_FIT`) is placed with its front
     corner on the footprint's south corner. It is sorted by its west–east diagonal, `x + y + cryptN` (see
     [Rendering](#rendering), Depth sorting), so the hero is drawn in front of it anywhere along its front walls.
-  - **A house** is placed like the crypt, with `HOUSE_FIT` (the picture's front corner at 52.2 % of its width, at its
-    bottom; 110 px of picture width per tile, as the thatch overhangs the walls; `houseFrame`), but drawn in pieces.
-    `houseArt` cuts the picture once into canvases (`HOUSE_ART` holds the measurements, in picture px):
-    - **the walls**: everything below a line `wallH` = 148 px above the front walls' base (just under the lowest
-      eave; 171 game px for a 5-tile house), with the **doorway** cut out: the painted door's quad, from 2.04 to 3.12
-      tiles along the south-west wall from the west corner (`door.a`, `door.b`), 27.5 to 130.5 px up (`h0`, `h1`,
-      above the steps);
-    - **the roof**: everything above that line (thatch, chimney, and the top of the walls just under the eaves);
-    - **the door leaf**: the painted door, unsheared (column by column) into a 45 × 103 px rectangle.
+  - **A house** is placed like the crypt, with its look's front corner (`cx`, `cy`: the cottage's at 52.2 % of its
+    picture's width, at its bottom) on the footprint's south corner, at `k` screen px per picture px (the cottage
+    1.153: 110 px of picture width per tile, as the thatch overhangs the walls; the tavern 0.8; `houseFrame`), but
+    drawn in pieces. `houseArt` cuts the picture once per look into canvases (the look holds the measurements, in
+    picture px):
+    - **the walls**: everything below a line `wallH` px above the front walls' base (just under the lowest eave: the
+      cottage's 148, 171 game px; the tavern's 255, 204 game px), with the **doorway** cut out: the painted door's
+      quad, along the south-west wall from the west corner (`door.a`, `door.b`: the cottage's 2.04 to 3.12 tiles,
+      the tavern's 4.13 to 5.83), between heights `h0` and `h1` above the base (above the steps; the cottage's 27.5
+      to 130.5 px; the tavern's painted door isn't parallel to the base, so it has a height for each end);
+    - **the roof**: everything above that line (thatch, chimney, dormers, the tavern's sign, and the top of the walls
+      just under the eaves);
+    - **the door leaf**: the painted door, unsheared (column by column) into a rectangle (the cottage's 45 × 103 px).
     The drawn pieces (`housePieces`, `drawHousePiece`):
     - **front wall strips**, one per tile edge of the south-west and south-east walls: the walls canvas clipped to the
       screen columns over that edge (the end strips also take the corners overhanging the footprint), with a **wall
       top** (`houseCap`): a timber plate 0.09 tiles thick (`HOUSE.cap`) at the walls' height, inward;
     - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: one plaster-and-timber
       panel of `assets/housewall.jpg` per tile, from the raised floor up to the walls' top: its top beam and bottom
-      sill whole (`HOUSE_ART.panel`: 24 and 22 px of the picture), the plaster between cut to fit, shaded like the dungeon's wall faces (42 %
+      sill whole (`HOUSE.panel`: 24 and 22 px of the picture), the plaster between cut to fit (at the
+      cottage's scale everywhere: on the tavern's taller walls the plaster between is longer), shaded like the dungeon's wall faces (42 %
       north-east, 18 % north-west), with a wall top outward;
     - **the door leaf** on its hinge at the doorway's west end, turned by the door's swing (`doorLeaf`), darkened up to
       35 % as it turns.
-    All are clipped at the painted east corner (`HOUSE_ART.east` = 447 px, 10 px short of the footprint's corner:
-    the painting isn't quite symmetric), so the back wall doesn't show past it.
+    All are clipped at the painted east corner (the look's `east`: the cottage's 447 px, 10 px short of the
+    footprint's corner, as the painting isn't quite symmetric; the tavern's 1131), so the back wall doesn't show past it.
     - **The floor** (`drawHouseFloor`): the plank texture `assets/housefloor.jpg`, 2 tiles a repeat, anchored to the
       house, darkened 28 %, over the footprint at the floor's height, drawn with the ground after the house's cast shadow (so the shadow
       doesn't fall on it) and before the rug.
@@ -1031,12 +1052,13 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **Buildings' cast shadows** (`drawBuildingShadow`, `buildingCast`): the crypt and each house cast a shadow to
     the lower right like the trees' (light from the upper left: a point h px above the ground lands 0.55 h to the
     right and 0.26 h below its ground point, `BUILD_CAST`). The trees' shadows are painted into their roots layer;
-    a building's is made from its shape, a box with a pyramid roof (`BUILD_SHADOW`, in game px: the crypt's walls
-    180 high, its roof's apex 322 and its spire's tip 422; the house's walls 190, its thatch overhanging the walls by
-    8 % of the footprint, its apex 400): the convex hull of the footprint, the wall tops and the apex, each
+    a building's is made from its shape, a box with a pyramid roof (in game px; `BUILD_SHADOW` for the crypt: its walls
+    180 high, its roof's apex 322 and its spire's tip 422; a house's look's `shadow`: the cottage's walls 190, its
+    thatch overhanging the walls by 8 % of the footprint, its apex 400; the tavern's 215, 6 % and 520; a rectangular
+    footprint's apex over its middle): the convex hull of the footprint, the wall tops and the apex, each
     projected onto the ground, plus the spire as a thin sliver. It is filled on a canvas at an eighth of its size and
     scaled back up (soft, like the trees'), fades from full strength under the building to about half at the apex's
-    shadow, is cached per building type, and is drawn at 75 % on the ground before anything upright (kept 12 tiles
+    shadow, is cached per building look and size, and is drawn at 75 % on the ground before anything upright (kept 12 tiles
     beyond the view), so the building covers the part under it and the hero walks over the rest.
 - **Trees** (the big trees; the four small trees of earlier versions are retired). Five kinds, each AI-painted with
   a wide, sparse crown and a partly exposed root system, in three variants each (different individuals): **oak**
@@ -1071,8 +1093,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - The minimap shows a tree as a dark dot. The sheet loads at start-up with the other images.
 - **Light:** a moonlit night: the darkness is a thin blue-black (62 % instead of 93 %), the hero's light reaches 9
   tiles (7.2 below), and a faint light glows at the crypt's door. Candlelight glows at a house's windows (a faint
-  pool of light in front of each of its two front walls). While a house's roof is off: the hearth's flickering
-  light by the chimney (`HOUSE_ART.hearth`, house tile (3.6, 0.35)), a softer light in the middle of the room, and
+  pool of light outside each of its look's `windows`: the cottage's one on each front wall, the tavern's two on its
+  front and three on its side). While a house's roof is off: the hearth's flickering light by the chimney (the
+  look's `hearth`: the cottage's house tile (3.6, 0.35), the tavern's (7.6, 0.35)), a softer light in the middle of the room, and
   warm firelight added over the room (an orange glow, `lighter`, 16 % at most), all fading with the roof.
 - **The minimap** shows the grass, trees and bushes as dots, the crypt (grey) and the houses (thatch brown) with their plots' fences (a darker brown outline).
 - **The doorway** shows *Crypt Entrance — Depth 1* on hover.
