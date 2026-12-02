@@ -97,7 +97,11 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
 
 20. **A village on the surface** (suggested 2026-11-30) — build a village on the surface (today it is grassland
     with the crypt, Garrick, the Rift portal, the satchel and the village's first house, a cottage west of the
-    crypt's lawn, v199; see README, The surface: Houses). More houses (other looks, sizes), doors that open, people
+    crypt's lawn, v199; see README, The surface: Houses). **Going into houses** (planned in steps): 1. edge walls,
+    thin walls between tiles, in the engine (done, v201; README, Movement & pathfinding); 2. the house split into
+    wall strips sorted by their boxes and a roof that fades while the hero is inside, the door a gap in the wall;
+    3. interior art (floor, inner walls, furniture) and the front walls cut away while inside; 4. light inside and a
+    door that opens. More houses (other looks, sizes), doors that open, people
     living in them. A home for the cast's
     unused villagers (hunter, huntress, girl, boy, duke, princess, smithess, sorcerer) and for things other ideas
     need: the smith (#18) and weapon trainers (#19).

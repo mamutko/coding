@@ -69,6 +69,8 @@
     <button class="sc" id="sbXbow"><b>Crossbows</b>Depth 18, in the middle of the level's big room, with the three best ranged weapons: the Gilded Arbalest equipped (key 5: 62–104 a bolt, a long 1.4 s reload), the Heavy Crossbow (key 4) and the War Bow (key 2) to compare. Two skeletons, two ghouls and two Pit Demons sleep around you; a hit wakes one. The bar shows each weapon's damage, reload and draw, the last shot and a tally per weapon. Key 1 is your longsword.</button>
     <h2>Weapons</h2>
     <button class="sc" id="sbArmoury"><b>The armoury</b>A hand-made level: you stand in a big hall with one ordinary (common) piece of every weapon and armor type laid out on the floor in rows, from the Short Sword to the Gilded Arbalest, flails, polearms and twinblades included, plus fire bombs and scrolls of frost, and 10 health potions in your pack. Up the corridor to the north (up on screen): five rooms of monster packs, ever stronger (depths 3, 6, 9, 12, 15; 5 to 12 monsters, champions in the last two). Down to the south: five small rooms of one or two monsters each, ever stronger (the same depths). Pick a weapon and try it on a crowd or on a single foe.</button>
+    <h2>Edge walls</h2>
+    <button class="sc" id="sbEdges"><b>Edge walls</b>A hand-made level to try thin walls that stand on the line between two tiles (the coming houses' walls), drawn here as stand-ins: tall half see-through panels for walls, low rails for fences and open windows, a red line on the ground. Inside a walled house (a door gap in its front, an inner wall splitting it, an open window you can see and shoot through but not climb), a fenced pen, a zigzag of walls corner to corner, and a lone wall to walk round. Click past them to watch routes go round; walk along them to slide. Two skeletons sleep in the house's back room, two wraiths beyond the zigzag (a hit wakes them: they come round by the door, and the wraiths' bolts stop at walls but fly through the window). A potion lies in the pen and one in the house. Key 2 is a hunting bow.</button>
     <h2>Characters</h2>
     <button class="sc" id="sbLooks2"><b>Character viewer</b>Walk around an empty big room as any character that has a sprite sheet: the hero, the monsters and the Keepers of the Crypt. Pick the look in the bar; click to walk, and watch every direction.</button>
     <h2>Lakes</h2>
@@ -365,6 +367,36 @@
     recalc(); h.hp = h.st.maxHp; refreshUI(); updateMinimap(true);
     start('armoury'); log('Test: the armoury. Every weapon and armor type lies on the floor; packs to the north, single foes to the south.', '#c9a45c');
   };
+  // Edge walls: a hand-made level (one big walled room) with thin walls on tile edges (setEdges), shown by the
+  // game's stand-in drawing (map.edgeShow)
+  $('sbEdges').onclick = () => {
+    testHero(5);
+    const W = 60, H = 60, t = new Uint8Array(W * H).fill(T_VOID), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T_VOID : t[y * W + x];
+    for (let y = 6; y < 46; y++) for (let x = 6; x < 46; x++) t[y * W + x] = T_FLOOR;
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (t[y * W + x] === T_VOID)
+      for (let dy = -1; dy <= 1 && t[y * W + x] === T_VOID; dy++) for (let dx = -1; dx <= 1; dx++) if (t[(y + dy) * W + x + dx] === T_FLOOR) { t[y * W + x] = T_WALL; break; }
+    const hall = { x: 6, y: 6, w: 40, h: 40, cx: 26, cy: 26 };
+    const map = { w: W, h: H, t, at, seen: new Uint8Array(W * H).fill(1), block: new Uint8Array(W * H), rooms: [hall], lake: null, lakeRoom: null, bossRoom: null, claims: new Set(), edgeShow: true };
+    G.map = map; G.lakeFx = null; G.objects = []; G.monsters = []; G.items = []; G.proj = []; G.fx = []; G.texts = []; stopFireSounds(); G.fires = []; map.boss = null;
+    const E = (x0, y0, x1, y1, v = EDGE_WALL) => setEdges(map, x0, y0, x1, y1, v);
+    // the house: 8 x 7 tiles, corners (20, 14) and (28, 21); a door gap (2 wide) in its south-west wall (y = 21),
+    // an open window (a fence edge) in its south-east wall (x = 28), an inner wall at x = 24 leaving a gap at its end
+    E(20, 14, 28, 14); E(20, 14, 20, 21); E(28, 14, 28, 21); E(20, 21, 23, 21); E(25, 21, 28, 21);
+    E(28, 16, 28, 18, EDGE_FENCE); E(24, 14, 24, 19);
+    // a fenced pen, a gap in its north-east fence
+    E(10, 32, 13, 32, EDGE_FENCE); E(14, 32, 17, 32, EDGE_FENCE); E(10, 38, 17, 38, EDGE_FENCE); E(10, 32, 10, 38, EDGE_FENCE); E(17, 32, 17, 38, EDGE_FENCE);
+    // a zigzag of walls meeting corner to corner (no gap to squeeze through), and a lone wall
+    for (let k = 0; k < 6; k++) { E(32 + k, 26 + k, 33 + k, 26 + k); E(33 + k, 26 + k, 33 + k, 27 + k); }
+    E(36, 8, 36, 14);
+    const h = G.hero, bow = genItem(5, 0, 'huntingbow', 'common', 5);
+    h.inv[h.inv.indexOf(null)] = bow; h.hotkeys[1] = { type: 'item', id: bow.id };
+    G.items.push({ item: makePotion('health', 1), x: 13.5, y: 35.5, t: 0 }, { item: makePotion('health', 1), x: 21.5, y: 15.5, t: 0 });
+    const mon = (ty, x, y) => { const mo = makeMonster(ty, x, y, 5, false, false, true); mo.calm = { walked: -1e9, t: 1e9 }; G.monsters.push(mo); };
+    mon('skeleton', 21.5, 16.5); mon('skeleton', 22.5, 18.5); mon('wraith', 41.5, 30.5); mon('wraith', 42.5, 34.5);
+    h.x = 14.5; h.y = 22.5; h.dir = 6; h.path = []; h.intent = null;
+    recalc(); h.hp = h.st.maxHp; refreshUI(); updateMinimap(true);
+    start('edges'); log('Test: edge walls. Walk round them, into the house by its door, shoot through the window.', '#c9a45c');
+  };
   $('sbXbow').onclick = () => {
     bigRoom(18, ['skeleton', 'skeleton', 'ghoul', 'ghoul', 'demon', 'demon']);
     const h = G.hero; h.lvl = 20; h.base.dex += 20; h.base.vit += 40;
@@ -472,6 +504,12 @@
         + (susp.length ? ` · put aside: ${susp.join(', ')}` : '') + ` · ${G.hero.gold} gold`;
       return;
     }
+    if (mode === 'edges') {
+      const h = G.hero, tx = Math.floor(h.x), ty = Math.floor(h.y), sides = [['NE', edgeNE(tx, ty)], ['NW', edgeNW(tx, ty)], ['SW', edgeNE(tx, ty + 1)], ['SE', edgeNW(tx + 1, ty)]].filter(s => s[1]);
+      $('sbInfo').innerHTML = `<span class="mood">Edge walls</span> · you at ${h.x.toFixed(2)}, ${h.y.toFixed(2)} (tile ${tx}, ${ty})`
+        + ` · this tile's edges: ${sides.length ? sides.map(([n, v]) => n + ' ' + (v & EDGE_SIGHT ? 'wall' : 'fence')).join(', ') : 'none'}`;
+      return;
+    }
     if (mode === 'market') {
       const k = G.objects.find(o => o.type === 'keeper');
       $('sbInfo').innerHTML = `<span class="mood">${k ? KEEPERS[k.look].name : 'no keeper'}</span> · ${G.hero.gold} gold · life ${Math.ceil(G.hero.hp)} / ${G.hero.st.maxHp}` + (marketOpen() ? ' · trading' : '');
@@ -534,7 +572,7 @@
       + ` · pursuing ${n}` + (MUSIC.combatT > 0 && n === 0 ? ` · hold ${MUSIC.combatT.toFixed(1)} s` : '') + (demonLevel() ? ' · Pit Demon level' : '');
   }, 200);
   // the scenario buttons work once the game's own start-up (art loaded, first level built) is done
-  const SC = ['sbArmoury', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
+  const SC = ['sbArmoury', 'sbEdges', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
   for (const id of SC) $(id).disabled = true;
   // until then the picker says how far loading got, or why start-up failed (the title screen's start button shows
   // the same, but the picker covers it); errors thrown later are listed there too

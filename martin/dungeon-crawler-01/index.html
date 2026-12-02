@@ -517,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 200;
+const VERSION = 201;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2635,15 +2635,69 @@ function blocked(tx, ty) {
 }
 function canStand(x, y, r) {
   return !blocked(Math.floor(x - r), Math.floor(y - r)) && !blocked(Math.floor(x + r), Math.floor(y - r)) &&
-         !blocked(Math.floor(x - r), Math.floor(y + r)) && !blocked(Math.floor(x + r), Math.floor(y + r));
+         !blocked(Math.floor(x - r), Math.floor(y + r)) && !blocked(Math.floor(x + r), Math.floor(y + r)) && !edgeBox(x, y, r);
+}
+// Edge walls: thin walls on the boundary between two tiles (a house's walls, a fence, a window), so that both tiles
+// stay free to stand on but nothing crosses between them. A level keeps them in map.edge, one byte per tile for the
+// tile's two back edges: its north-east edge (along y = ty, upper right on screen; bits 0-1) and its north-west edge
+// (along x = tx, upper left; bits 2-3), so every edge belongs to the tile in front of it (drawn before what stands there).
+// A level without any (the dungeon, the Rift) has no map.edge and every check below returns at once.
+// Each edge is walk (1: nothing walks across) and/or sight (2: sight, arrows, bolts, bombs and blows stop too):
+// EDGE_WALL (a wall, closed shutters) is both; EDGE_FENCE (a fence, an open window) only walk, as water is for tiles.
+const EDGE_WALK = 1, EDGE_SIGHT = 2, EDGE_WALL = 3, EDGE_FENCE = 1;
+function edgeNE(tx, ty) { const m = G.map, e = m.edge; return e && tx >= 0 && ty >= 0 && tx < m.w && ty < m.h ? e[ty * m.w + tx] & 3 : 0; }
+function edgeNW(tx, ty) { const m = G.map, e = m.edge; return e && tx >= 0 && ty >= 0 && tx < m.w && ty < m.h ? e[ty * m.w + tx] >> 2 & 3 : 0; }
+// put edge walls of kind v (EDGE_WALL, EDGE_FENCE, or 0 to clear) along a grid line from corner (x0, y0) to corner
+// (x1, y1); the line is either along x (y0 = y1) or along y (x0 = x1)
+function setEdges(m, x0, y0, x1, y1, v) {
+  if (!m.edge) m.edge = new Uint8Array(m.w * m.h);
+  const ok = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h;
+  if (y0 === y1) { for (let x = Math.min(x0, x1); x < Math.max(x0, x1); x++) if (ok(x, y0)) { const i = y0 * m.w + x; m.edge[i] = m.edge[i] & ~3 | v; } }
+  else for (let y = Math.min(y0, y1); y < Math.max(y0, y1); y++) if (ok(x0, y)) { const i = y * m.w + x0; m.edge[i] = m.edge[i] & ~12 | v << 2; }
+}
+// is the step from tile (x, y) to its neighbour (x + dx, y + dy) cut by an edge wall of kind k? A straight step
+// crosses one edge; a diagonal one passes the corner between them and is refused if any of the four edges meeting
+// at that corner has a wall (a body can't squeeze past a wall's end there, as with blocked tiles' corners)
+function edgeStep(x, y, dx, dy, k = EDGE_WALK) {
+  if (!G.map.edge || (!dx && !dy)) return false;
+  if (!dy) return !!(edgeNW(dx > 0 ? x + 1 : x, y) & k);
+  if (!dx) return !!(edgeNE(x, dy > 0 ? y + 1 : y) & k);
+  const cx = x + (dx > 0 ? 1 : 0), cy = y + (dy > 0 ? 1 : 0);
+  return !!((edgeNE(cx - 1, cy) | edgeNE(cx, cy) | edgeNW(cx, cy - 1) | edgeNW(cx, cy)) & k);
+}
+// does the straight line from (ax, ay) to (bx, by) cross an edge wall of kind k? It walks the tiles the line passes
+// through, checking each edge crossed (a line through a corner checks that corner as a diagonal step)
+function edgeCut(ax, ay, bx, by, k = EDGE_SIGHT) {
+  if (!G.map.edge) return false;
+  let x = Math.floor(ax), y = Math.floor(ay); const ex = Math.floor(bx), ey = Math.floor(by);
+  const dx = bx - ax, dy = by - ay, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+  const tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity;
+  let tx = dx ? (sx > 0 ? x + 1 - ax : ax - x) * tdx : Infinity, ty = dy ? (sy > 0 ? y + 1 - ay : ay - y) * tdy : Infinity;
+  for (let n = 0; n < 1000 && (x !== ex || y !== ey) && Math.min(tx, ty) <= 1; n++) {
+    if (Math.abs(tx - ty) < 1e-9) { if (edgeStep(x, y, sx, sy, k)) return true; x += sx; y += sy; tx += tdx; ty += tdy; }
+    else if (tx < ty) { if (edgeStep(x, y, sx, 0, k)) return true; x += sx; tx += tdx; }
+    else { if (edgeStep(x, y, 0, sy, k)) return true; y += sy; ty += tdy; }
+  }
+  return false;
+}
+// does the box (x ± r, y ± r) of a body overlap a walk-stopping edge wall? (exact: a wall of zero width, so a body
+// keeps r from it, and slides round its end)
+function edgeBox(x, y, r) {
+  if (!G.map.edge) return false;
+  const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r;
+  for (let X = Math.floor(x0) + 1; X < x1; X++) for (let ty = Math.floor(y0); ty < y1; ty++) if (edgeNW(X, ty) & EDGE_WALK) return true;
+  for (let Y = Math.floor(y0) + 1; Y < y1; Y++) for (let tx = Math.floor(x0); tx < x1; tx++) if (edgeNE(tx, Y) & EDGE_WALK) return true;
+  return false;
 }
 function opaque(tx, ty) { const v = G.map.at(tx, ty); return v === T_WALL || v === T_DOOR || v === T_VOID; }
 function los(ax, ay, bx, by) {
+  if (edgeCut(ax, ay, bx, by)) return false;
   const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / 0.25);
   for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (opaque(Math.floor(x), Math.floor(y))) return false; }
   return true;
 }
 function lineWalkable(ax, ay, bx, by, r) {
+  if (edgeCut(ax, ay, bx, by, EDGE_WALK)) return false;
   const d = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(d / 0.2));
   for (let i = 1; i <= n; i++) { if (!canStand(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, r)) return false; }
   return true;
@@ -2669,11 +2723,12 @@ function astar(sx, sy, gx, gy, near, maxN = 7000, partial = false) {
     const x = i % W_, y = (i / W_) | 0;
     const hv = hf(x, y); if (hv < bestH) { bestH = hv; bestI = i; }
     if (near ? (Math.max(Math.abs(x - gx), Math.abs(y - gy)) <= 1 && !(x === gx && y === gy && blocked(x, y)) &&
-        !(x !== gx && y !== gy && (blocked(gx, y) || blocked(x, gy)))) : (x === gx && y === gy)) { found = i; break; }
+        !(x !== gx && y !== gy && (blocked(gx, y) || blocked(x, gy))) && !edgeStep(x, y, gx - x, gy - y)) : (x === gx && y === gy)) { found = i; break; }
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (!dx && !dy) continue; const nx = x + dx, ny = y + dy;
       if (pblocked(nx, ny)) continue;
       if (dx && dy && (pblocked(x + dx, y) || pblocked(x, y + dy))) continue;
+      if (edgeStep(x, y, dx, dy)) continue;
       const j = ny * W_ + nx; if (closed[j]) continue;
       const ng = g[i] + (dx && dy ? 1.414 : 1);
       if (ng < g[j]) { g[j] = ng; came[j] = i; push(ng + hf(nx, ny), j); }
@@ -2710,8 +2765,8 @@ function pathTo(e, wx, wy, near) {
 function moveEnt(e, dx, dy) {
   const fly = FLY; FLY = flies(e);
   let moved = false;
-  if (canStand(e.x + dx, e.y, e.r)) { e.x += dx; moved = true; }
-  if (canStand(e.x, e.y + dy, e.r)) { e.y += dy; moved = true; }
+  if (canStand(e.x + dx, e.y, e.r) && !edgeCut(e.x, e.y, e.x + dx, e.y, EDGE_WALK)) { e.x += dx; moved = true; }   // (edgeCut: a fast body can't jump a wall)
+  if (canStand(e.x, e.y + dy, e.r) && !edgeCut(e.x, e.y, e.x, e.y + dy, EDGE_WALK)) { e.y += dy; moved = true; }
   FLY = fly; return moved;
 }
 function setDir(e, dx, dy) {
@@ -2847,12 +2902,12 @@ function resolveSwing(h) {
   for (const m of G.monsters) {
     if (m.dead) continue;
     const t = near(m, h.x, h.y), dx = t.x - h.x, dy = t.y - h.y, d = Math.hypot(dx, dy);   // t: the dragon's nearest part
-    if (d - t.r > s.reach) continue;
+    if (d - t.r > s.reach || edgeCut(h.x, h.y, t.x, t.y)) continue;   // (a wall between: no blow; a fence lets it through)
     let da = Math.abs(Math.atan2(dy, dx) - s.ang); if (da > Math.PI) da = 2 * Math.PI - da;
     if (da <= s.arc || Math.PI - da <= (s.back || 0) || d < 0.55 + (t.r - m.r)) hits.push({ m, da, d, t });   // back: a twinblade's rear blade
   }
   for (const e of pvpTargets()) {   // blades drawn (a sword on the dial): other heroes in the arc too (net.js)
-    const dx = e.x - h.x, dy = e.y - h.y, d = Math.hypot(dx, dy); if (d - 0.28 > s.reach) continue;
+    const dx = e.x - h.x, dy = e.y - h.y, d = Math.hypot(dx, dy); if (d - 0.28 > s.reach || edgeCut(h.x, h.y, e.x, e.y)) continue;
     let da = Math.abs(Math.atan2(dy, dx) - s.ang); if (da > Math.PI) da = 2 * Math.PI - da;
     if (da <= s.arc || Math.PI - da <= (s.back || 0) || d < 0.55) hits.push({ m: e, da, d, t: e, hero: true });
   }
@@ -2895,7 +2950,8 @@ function updateBomb(p, dt) {
   const n = Math.max(1, Math.ceil(Math.hypot(nx - p.x, ny - p.y) / 0.1));
   for (let i = 1; i <= n; i++) {
     const qx = p.x + (nx - p.x) * i / n, qy = p.y + (ny - p.y) * i / n;
-    if (opaque(Math.floor(qx), Math.floor(qy))) { shatter(p, p.x + (nx - p.x) * (i - 1) / n, p.y + (ny - p.y) * (i - 1) / n); return; }
+    const bx = p.x + (nx - p.x) * (i - 1) / n, by = p.y + (ny - p.y) * (i - 1) / n;
+    if (opaque(Math.floor(qx), Math.floor(qy)) || edgeCut(bx, by, qx, qy)) { shatter(p, bx, by); return; }
     // a hard object standing in a lake (a broken pillar): the bomb shatters against it if it passes within 0.45
     // tiles of its middle below its top (the bomb's height along the arc at that point)
     const ui = (p.u || 0) + (u - (p.u || 0)) * i / n, z = 44 * (1 - ui) + 4 * p.peak * ui * (1 - ui);
@@ -4646,8 +4702,9 @@ function update(dt) {
     if (p.type === 'bomb') { updateBomb(p, dt); continue; }
     const steps = 3;
     for (let s = 0; s < steps && p.life > 0; s++) {
-      p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.life -= dt / steps;
-      if (opaque(Math.floor(p.x), Math.floor(p.y))) { p.life = 0; G.fx.push({ type: 'spark', x: p.x, y: p.y, vx: 0, vy: 0, z: 40, vz: 30, t: 0, dur: 0.3, color: p.friendly ? '200,180,140' : '120,255,170' }); break; }
+      const ox = p.x, oy = p.y; p.x += p.vx * dt / steps; p.y += p.vy * dt / steps; p.life -= dt / steps;
+      const cut = edgeCut(ox, oy, p.x, p.y); if (cut) { p.x = ox; p.y = oy; }   // stopped by an edge wall: the spark on this side of it
+      if (cut || opaque(Math.floor(p.x), Math.floor(p.y))) { p.life = 0; G.fx.push({ type: 'spark', x: p.x, y: p.y, vx: 0, vy: 0, z: 40, vz: 30, t: 0, dur: 0.3, color: p.friendly ? '200,180,140' : '120,255,170' }); break; }
       if (p.friendly && !p.ghost && p.life > 0) for (const e of pvpTargets()) if (Math.hypot(e.x - p.x, e.y - p.y) < 0.28 + 0.18) { netPvpHit(e, p.dmg, p.crit); p.life = 0; break; }   // blades drawn: our arrow strikes another hero (net.js)
       if (p.life <= 0) break;
       if (p.friendly) { for (const mo of G.monsters) { if (mo.dead) continue; const t = near(mo, p.x, p.y);
@@ -4707,7 +4764,7 @@ function updateMonster(m, dt) {
       if (b.ranged) { const a = Math.atan2(h.y - m.y, h.x - m.x), sp = 7; sfx('bolt', { x: m.x, y: m.y });
         G.proj.push({ type: 'bolt', x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.6, dmg, friendly: false, src: m });
         netFx({ t: 'bolt', x: m.x, y: m.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, l: 1.6 }, m.x, m.y, m.x + Math.cos(a) * sp * 1.6, m.y + Math.sin(a) * sp * 1.6); }   // (seen only, by those near: net.js)
-      else if (d - h.r <= b.reach + 0.35) { m.lunge = 1; netStrike(m); hitHero(h, dmg, m); }
+      else if (d - h.r <= b.reach + 0.35 && !edgeCut(m.x, m.y, h.x, h.y)) { m.lunge = 1; netStrike(m); hitHero(h, dmg, m); }
     }
     return;
   }
@@ -4719,7 +4776,7 @@ function updateMonster(m, dt) {
     if (seen && d <= b.range) { if (m.cd <= 0) { m.windup = 0.45; m.cd = b.cd; return; } if (d < 3.2) { const ax = m.x - h.x, ay = m.y - h.y; goal = [m.x + ax / d, m.y + ay / d]; } }
     else goal = [h.x, h.y];
   } else {
-    if (d - h.r <= b.reach) { if (m.cd <= 0) { m.windup = 0.32; m.cd = b.cd; monsterVoice(m, 'attack'); } setDir(m, h.x - m.x, h.y - m.y); m.stuckT = 0; return; }
+    if (d - h.r <= b.reach && !edgeCut(m.x, m.y, h.x, h.y)) { if (m.cd <= 0) { m.windup = 0.32; m.cd = b.cd; monsterVoice(m, 'attack'); } setDir(m, h.x - m.x, h.y - m.y); m.stuckT = 0; return; }
     goal = [h.x, h.y];
   }
   if (!goal) { m.stuckT = 0; return; }
@@ -5573,6 +5630,8 @@ function render() {
   }
   for (const mo of G.monsters) if (mo.parts) { if (Math.abs(mo.x - h.x) < 30 && Math.abs(mo.y - h.y) < 30) dragonDrawables(mo, dl); }
     else if (mo.x >= x0 && mo.x <= x1 + 1 && mo.y >= y0 && mo.y <= y1 + 1) dl.push({ k: mo.x + mo.y, t: 2, e: mo });
+  if (m.edge && m.edgeShow) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {   // the sandbox's stand-ins for edge walls, sorted by each edge's middle
+    const en = edgeNE(x, y), ew = edgeNW(x, y); if (en) dl.push({ k: x + y + 0.5, t: 9, x, y, side: 'ne', v: en }); if (ew) dl.push({ k: x + y + 0.5, t: 9, x, y, side: 'nw', v: ew }); }
   if (!RA.busy) dl.push({ k: h.x + h.y, t: 3, e: h });   // (stepping into the portal, connecting: not drawn)
   for (const e of G.heroes) if (e.remote && e.x >= x0 && e.x <= x1 + 1 && e.y >= y0 && e.y <= y1 + 1) dl.push({ k: e.x + e.y, t: 3, e });   // the other players' heroes (net.js)
   for (const p of G.proj) dl.push({ k: p.x + p.y, t: 4, p });
@@ -5632,6 +5691,7 @@ function render() {
     else if (d.t === 6) drawFirePart(d.q, d.f);
     else if (d.t === 7) d.f();   // a part of the dragon
     else if (d.t === 8) drawItem(d.fi);
+    else if (d.t === 9) drawEdgeWall(d);
     else drawProj(d.p);
   }
   for (const mo of G.monsters) if (mo.parts) dragonFire(mo);
@@ -5775,6 +5835,24 @@ function drawItem(fi) {
   drawSprite(IMG.items, ix, iy, 96, 96, sx - s / 2, sy - s + 6 + bob, s, s,
     { filter: flt, bright: hov ? 1.5 : 1, tint: potionFilter(it) ? POTIONS[it.pot].color : null });
   G.pick.push({ kind: 'item', r: fi, x: sx - s / 2 - 4, y: sy - s, w: s + 8, h: s + 10 });
+}
+// A stand-in for an edge wall, drawn only where a level asks for it (map.edgeShow: the sandbox's edge walls test;
+// real edge walls will have their own art): a thin upright panel on the edge, a wall tall and solid (half see-through,
+// so whoever is behind it still shows), a fence low rails between two posts, and a red line on the ground.
+function drawEdgeWall(d) {
+  const [ax, ay] = iso(d.x, d.y), [bx, by] = d.side === 'ne' ? iso(d.x + 1, d.y) : iso(d.x, d.y + 1), wall = d.v & EDGE_SIGHT, hgt = wall ? 70 : 28;
+  ctx.save(); ctx.lineCap = 'round';
+  if (wall) {
+    ctx.fillStyle = d.side === 'ne' ? 'rgba(128,104,84,0.78)' : 'rgba(100,80,64,0.78)';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(bx, by - hgt); ctx.lineTo(ax, ay - hgt); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,208,172,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay - hgt); ctx.lineTo(bx, by - hgt); ctx.stroke();
+  } else {
+    ctx.strokeStyle = 'rgba(176,134,82,0.95)'; ctx.lineWidth = 3;
+    for (const f of [0.45, 0.9]) { ctx.beginPath(); ctx.moveTo(ax, ay - hgt * f); ctx.lineTo(bx, by - hgt * f); ctx.stroke(); }
+    ctx.lineWidth = 4; for (const [px, py] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - hgt - 4); ctx.stroke(); }
+  }
+  ctx.strokeStyle = 'rgba(255,90,60,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.restore();
 }
 function drawWall(x, y) {
   const L = iso(x, y + 1), B = iso(x + 1, y + 1), R = iso(x + 1, y), T = iso(x, y);

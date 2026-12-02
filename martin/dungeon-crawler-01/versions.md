@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v201 — edge walls (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 201`)*
+
+- Thin walls on the line between two tiles (for the coming houses' walls, fences and windows): both tiles can be
+  stood on, but nothing walks across. A wall also stops sight, arrows, bolts, fire bombs and blows; a fence or an
+  open window lets them through. Routes go round them, bodies slide along them, and nobody squeezes past a corner.
+- A sandbox scenario, *Edge walls*, to try them: a house with a door gap, an inner wall and an open window, a fenced
+  pen, a zigzag of walls, a lone wall, sleeping skeletons and wraiths, shown by stand-in panels.
+
 ## v200 — the crypt and the house cast shadows (2026-12-01)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 200`)*
+Commit: deae83c
 
 - The crypt and the house cast soft shadows to the lower right on the moonlit grass, like the trees, the crypt's
   spire included.

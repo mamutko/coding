@@ -229,6 +229,16 @@ The picker (*Crypt Sandbox*) groups the scenarios:
     unlocked at that depth; one champion in each of the last two). South: a chain of five 8 × 8 rooms with one or two
     monsters each at the same depths (no wraiths; a champion in the last two). The rooms are far enough apart that
     nothing notices the hero in the hall. Two braziers light each room.
+- **Edge walls:**
+  - **Edge walls** (`sbEdges`): a level made by the sandbox, 60 × 60 tiles at depth 5, one walled room of 40 × 40
+    (tiles 6–45, all seen), with edge walls shown by their stand-ins (`map.edgeShow`): a **house** of 8 × 7 tiles
+    (corners (20, 14) and (28, 21)) with a 2-wide door gap in its south-west wall (x 23–25), an open window (a fence
+    edge) in its south-east wall (y 16–18) and an inner wall along x = 24 from its north-east wall to y = 19; a
+    **fenced pen** (corners (10, 32) and (17, 38)) with a gap at x 13–14 in its north-east fence; a **zigzag** of six
+    wall steps meeting corner to corner from (32, 26); and a **lone wall** along x = 36, y 8–14. Two skeletons sleep
+    in the house's west room and two wraiths beyond the zigzag (a hit wakes them); a health potion lies in the pen and
+    one in the house. The test hero stands at (14.5, 22.5), a common Hunting Bow on key 2. The bar shows the hero's
+    position, tile and that tile's edge walls.
 - **Crossbows:**
   - **Crossbows** (`sbXbow`, depth 18): the kiting scenario's big room (the same `bigRoom` set-up: grown 1.5×, the
     hero in the middle, only its sleepers) with two skeletons, two ghouls and two Pit Demons asleep. The test hero is
@@ -703,6 +713,13 @@ are stored row by row: `map.t[y * map.w + x]`.
   either of its front faces is deeper than that, whatever stands behind it shallower (a single depth only works for a
   square footprint: on a rectangle the two front faces start at different depths). Flat things are drawn
   unsorted right after the floor: stairs, bones, gold, rugs, ground decals, and the items' floor glow.
+- **Edge walls' stand-ins** (`drawEdgeWall`; only on a level with `map.edgeShow`, the sandbox's *Edge walls*: the
+  houses' walls will have their own art). Each edge wall is a thin upright panel on its edge, sorted by the edge's
+  middle (`tx + ty + 0.5`): a wall 70 px tall, filled 78 % opaque (lighter on north-east edges) with a light top
+  line, a fence two rails 28 px up between two posts; and a red line on the ground. One depth per edge isn't exact
+  for a wall of no width: a character near the end of an edge can sort on the wrong side of it. **TODO:** sort
+  edge walls and what stands near them by their boxes on the map (A is behind B when A ends before B starts in x,
+  or in y), for the houses.
 - **Fog / exploration.** Tiles within ~6.8 tiles of the hero become "seen". Unseen tiles more than ~13 tiles
   away are not drawn.
 - **Lighting.** An offscreen canvas is filled with 93 % near-black. Elliptical radial "holes" are then cut
@@ -1482,6 +1499,31 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
   (pushes and separation). Water doesn't block sight or projectiles (only walls and closed doors do), so arrows
   and wraith bolts fly over it. A hero click on water walks to the nearest reachable dry tile (partial path). Movement resolves
   the x and y axes separately, so entities slide along walls.
+- **Edge walls** are thin walls on the line between two tiles (for the village's houses: walls, fences, windows;
+  so far only the sandbox's *Edge walls* level has any). Both tiles stay free to stand on, but nothing crosses
+  between them. A level keeps them in `map.edge`, one byte per tile for the tile's two **back edges**: its
+  **north-east** edge (along `y = ty`, upper right on screen; bits 0–1, `edgeNE(tx, ty)`) and its **north-west** edge
+  (along `x = tx`, upper left; bits 2–3, `edgeNW(tx, ty)`). Every edge so belongs to exactly one tile, the one in front
+  of it, whose floor is drawn before the wall and whose occupants after it. A level without edge walls (the dungeon,
+  the Rift, the surface today) has no `map.edge`, and every check returns at once. `setEdges(map, x0, y0, x1, y1, v)`
+  puts edges of kind `v` along a grid line between two tile corners (`v = 0` clears them).
+  - **Two kinds, as with tiles.** Each edge is **walk** (bit 1: nothing walks across) and/or **sight** (bit 2:
+    sight, arrows, monsters' bolts, fire bombs and melee blows stop at it too). `EDGE_WALL` (a wall, closed
+    shutters) is both; `EDGE_FENCE` (a fence, an open window) is walk only: seen, shot and struck across but not
+    walked across, as water is for tiles. Nothing is see-through but stops shots (no glass).
+  - **Steps** (`edgeStep(x, y, dx, dy, kind)`): a straight step crosses one edge; a diagonal one passes the corner
+    between the two tiles and is refused if any of the four edges meeting at that corner has a wall of that kind (a
+    body can't pass a wall's end at the corner, the same rule as for blocked tiles' corners). A\* skips such steps,
+    and its "near" mode doesn't count a tile behind an edge wall as next to the goal.
+  - **Lines** (`edgeCut(ax, ay, bx, by, kind)`): walks the tiles a straight line passes through (a grid traversal)
+    and checks each edge it crosses (a line through a corner exactly, as a diagonal step). Used by `los` (sight kind),
+    `lineWalkable` (walk kind: path smoothing), `moveEnt` (each axis step, walk kind, so a fast body can't jump a
+    wall), arrows and bolts (stopped on this side of the wall, with their spark), fire bombs (shatter there), and
+    melee: the hero's swing skips a monster or hero with a wall between, and a monster neither starts nor lands a
+    blow across one (it walks round instead).
+  - **Standing** (`edgeBox(x, y, r)`, part of `canStand`): a body's box `x ± r`, `y ± r` must not overlap a walk edge
+    wall. The check is exact (the wall has no width), so a body keeps its radius from the wall, slides along it, and
+    walks round its free end.
 - **A\*** runs on the 8-connected tile grid with a binary heap and octile heuristic. Diagonal steps are not
   allowed past corners. A "near" mode stops on any free tile adjacent to the goal from which the goal is one
   step away: a diagonal neighbour counts only when the diagonal isn't cut by a wall corner (otherwise a walker on
