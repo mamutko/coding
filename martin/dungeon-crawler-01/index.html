@@ -517,7 +517,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 203;
+const VERSION = 204;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2200,7 +2200,11 @@ function drawBuildingShadow(o) {
 const HOUSE_FIT = { ax: 0.522, ay: 0.998, perTile: 110 };
 const HOUSE_ART = { wallH: 148, east: 447, door: { tile: 2, a: 2.04, b: 3.12, h0: 27.5, h1: 130.5 }, woodpile: [1, 3],
   furniture: [['mshelf', 1, 0], ['mlantern', 3, 0], ['mbarrel', 4, 0], ['mrack', 0, 1], ['mchest', 0, 3], ['mtable', 3, 2], ['mrug', 2, 2]],
-  hearth: [3.6, 0.35] };   // the warm glow by the chimney (house tiles)
+  hearth: [3.6, 0.35],   // the warm glow by the chimney (house tiles)
+  steps: [0.12, 0.62],   // the doorstep (to 0.12 of the tile outside the doorway) and the step below it (to 0.62): the ramp down
+  panel: [24, 22] };   // assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
+// the floor's height (screen px): the doorway's sill, door.h0 picture px above the walls' base
+const houseFloorE = o => HOUSE_ART.door.h0 * HOUSE_FIT.perTile * o.n / META.surface.house[2];
 const HOUSE = { cap: 0.09, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0 };
 let HOUSE_IMG = null;
 function houseArt() {
@@ -2272,9 +2276,12 @@ function houseWallPiece(d, o, A, f, N) {
   }
   // a back wall's inner face (one plaster panel per tile), shaded like the dungeon's faces, and its top
   const A0 = d.side === 'ne' ? iso(o.x + i, o.y) : iso(o.x, o.y + i), B0 = d.side === 'ne' ? iso(o.x + i + 1, o.y) : iso(o.x, o.y + i + 1);
-  const img = IMG.housewall, sw = img.width, shh = img.height;
+  // from the raised floor up: the top beam and the bottom sill whole, the plaster between cut to fit
+  const img = IMG.housewall, sw = img.width, shh = img.height, [T, B] = HOUSE_ART.panel, yF = shh * (1 - houseFloorE(o) / H), mid = yF - B - T;
   ctx.save(); ctx.transform((B0[0] - A0[0]) / sw, (B0[1] - A0[1]) / sw, 0, H / shh, A0[0], A0[1] - H);
-  ctx.drawImage(img, 0, 0, sw * 1.02, shh); ctx.fillStyle = `rgba(0,0,0,${d.side === 'ne' ? SHADE_Y : SHADE_X})`; ctx.fillRect(0, 0, sw * 1.02, shh); ctx.restore();
+  ctx.drawImage(img, 0, 0, sw, T, 0, 0, sw * 1.02, T); ctx.drawImage(img, 0, T, sw, mid, 0, T, sw * 1.02, mid);
+  ctx.drawImage(img, 0, shh - B, sw, B, 0, yF - B, sw * 1.02, B);
+  ctx.fillStyle = `rgba(0,0,0,${d.side === 'ne' ? SHADE_Y : SHADE_X})`; ctx.fillRect(0, 0, sw * 1.02, yF); ctx.restore();
   if (d.side === 'ne') houseCap([[o.x + i, o.y], [o.x + i + 1, o.y], [o.x + i + 1, o.y - HOUSE.cap], [o.x + i, o.y - HOUSE.cap]], H);
   else houseCap([[o.x, o.y + i], [o.x, o.y + i + 1], [o.x - HOUSE.cap, o.y + i + 1], [o.x - HOUSE.cap, o.y + i]], H);
 }
@@ -2283,9 +2290,9 @@ function houseCap(pts, H) {   // a wall's top: a timber plate HOUSE.cap tiles th
   ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(x, y); ctx.closePath();
   ctx.fillStyle = '#4a3423'; ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = 'rgba(214,180,130,0.45)'; ctx.stroke(); ctx.restore();
 }
-function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), drawn flat with the ground
+function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), flat, at the floor's height (houseFloorE)
   const A = houseArt(); A.floor.setTransform(new DOMMatrix().translate(o.x, o.y).scale(2 / 256));
-  ctx.save(); ctx.transform(HW, HH, -HW, HH, 0, 0); ctx.fillStyle = A.floor; ctx.fillRect(o.x, o.y, o.n, o.n);
+  ctx.save(); ctx.translate(0, -houseFloorE(o)); ctx.transform(HW, HH, -HW, HH, 0, 0); ctx.fillStyle = A.floor; ctx.fillRect(o.x, o.y, o.n, o.n);
   ctx.fillStyle = 'rgba(20,10,4,0.28)'; ctx.fillRect(o.x, o.y, o.n, o.n); ctx.restore();
 }
 function drawRoof(o) {   // the roof layer, after everything else (tree crowns still on top), at the house's fade
@@ -2328,6 +2335,8 @@ function houseEdges(map, o, objects) {
   setEdges(map, X, Y + N, X + D.tile, Y + N, EDGE_WALL); setEdges(map, X + D.tile + 1, Y + N, X + N, Y + N, EDGE_WALL);
   setEdges(map, X + D.tile, Y + N, X + D.tile + 1, Y + N, EDGE_SIGHT);
   plotEdges(map, o);
+  const e = houseFloorE(o);   // the raised floor, and the steps down from the doorway (the painted ones, HOUSE_ART.steps)
+  setElev(map, X, Y, X + N, Y + N, e); setRamp(map, X + D.tile, Y + N, 'y', HOUSE_ART.steps[0], HOUSE_ART.steps[1], e, 0);
   const ok = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
   for (let y = HOUSE_ART.woodpile[0]; y <= HOUSE_ART.woodpile[1]; y++) if (ok(X + N, Y + y)) map.block[(Y + y) * map.w + X + N] = 1;
   for (const [type, fx, fy] of HOUSE_ART.furniture) {
@@ -2926,6 +2935,34 @@ function edgeNE(tx, ty) { const m = G.map, e = m.edge; return e && tx >= 0 && ty
 function edgeNW(tx, ty) { const m = G.map, e = m.edge; return e && tx >= 0 && ty >= 0 && tx < m.w && ty < m.h ? e[ty * m.w + tx] >> 2 & 3 : 0; }
 // put edge walls of kind v (EDGE_WALL, EDGE_FENCE, or 0 to clear) along a grid line from corner (x0, y0) to corner
 // (x1, y1); the line is either along x (y0 = y1) or along y (x0 = x1)
+// Floor elevation (README, Movement & pathfinding, Floor elevation): how high the floor is (screen px at zoom 1)
+// where something stands, e.g. a house's raised floor. Only drawing uses it: whatever stands there (characters,
+// items, props, arrows) is drawn that much higher, and a click is traced to the raised floor it lands on. map.elev
+// holds one height per tile (made by the first setElev; none: all 0); map.ramp, for tiles whose height changes
+// across them (steps, a ramp), tile index -> [axis ('x' or 'y'), u0, u1, e0, e1]: e0 up to u0 (the share of the
+// tile along the axis), e1 from u1, straight between.
+function elevAt(x, y) {
+  const m = G.map; if (!m.elev) return 0;
+  const tx = Math.floor(x), ty = Math.floor(y); if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h) return 0;
+  const i = ty * m.w + tx, r = m.ramp.get(i); if (!r) return m.elev[i];
+  const u = r[0] === 'x' ? x - tx : y - ty;
+  return r[3] + (r[4] - r[3]) * clamp((u - r[1]) / (r[2] - r[1]), 0, 1);
+}
+function setElev(m, x0, y0, x1, y1, e) {   // tiles x0..x1-1, y0..y1-1 flat at height e
+  if (!m.elev) { m.elev = new Float32Array(m.w * m.h); m.ramp = new Map(); }
+  for (let y = Math.max(0, y0); y < Math.min(m.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(m.w, x1); x++) { m.elev[y * m.w + x] = e; m.ramp.delete(y * m.w + x); }
+}
+function setRamp(m, x, y, axis, u0, u1, e0, e1) {
+  if (x < 0 || y < 0 || x >= m.w || y >= m.h) return;
+  setElev(m, x, y, x + 1, y + 1, Math.max(e0, e1)); m.ramp.set(y * m.w + x, [axis, u0, u1, e0, e1]);
+}
+// the map point under screen point (X, Y) (iso px): on the ground, then on the floor raised there, a few times over
+function isoToFloor(X, Y) {
+  let [x, y] = isoToWorld(X, Y);
+  if (G.map && G.map.elev) for (let k = 0; k < 3; k++) { const e = elevAt(x, y); [x, y] = isoToWorld(X, Y + e); }
+  return [x, y];
+}
+const isoE = (x, y) => { const p = iso(x, y); p[1] -= elevAt(x, y); return p; };   // iso() on the floor at (x, y)
 function setEdges(m, x0, y0, x1, y1, v) {
   if (!m.edge) m.edge = new Uint8Array(m.w * m.h);
   const ok = (x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h;
@@ -3361,7 +3398,7 @@ function drawHeroBar(h) {
   const low = frac <= HERO_BAR.glowFrom;
   let a = since < HERO_BAR.show ? 1 : since < HERO_BAR.show + HERO_BAR.fade ? 1 - (since - HERO_BAR.show) / HERO_BAR.fade : 0;
   if (a <= 0) return;
-  const [sx, sy] = iso(h.x, h.y), { w, h: bh } = HERO_BAR, x = sx - w / 2, y = sy - 126;
+  const [sx, sy] = isoE(h.x, h.y), { w, h: bh } = HERO_BAR, x = sx - w / 2, y = sy - 126;
   const k = low ? clamp((HERO_BAR.glowFrom - frac) / HERO_BAR.glowFrom, 0, 1) : 0;   // 0 at 30 % life, 1 at 0
   ctx.save(); ctx.globalAlpha = a;
   const shape = (x0, y0, ww, hh, r) => { ctx.beginPath(); ctx.roundRect(x0, y0, ww, hh, r); };
@@ -4744,7 +4781,7 @@ function pointerDown(e) {
       else pathTo(h, cx, cy, blk);
       mouse.holdWalk = false;
     } else {
-      h.intent = null; const [wx, wy] = isoToWorld(...screenToIso(mouse.x, mouse.y)); pathTo(h, wx, wy, false);
+      h.intent = null; const [wx, wy] = isoToFloor(...screenToIso(mouse.x, mouse.y)); pathTo(h, wx, wy, false);
       mouse.holdWalk = true; mouse.walkT = 0.15;
     }
   } else if (rightClick(e)) {
@@ -4775,7 +4812,7 @@ function rightAction(ref, fresh) {
   } else {
     if (fresh) { h.attackTarget = null; h.attackPending = false; }
     // while the hero is busy, the click waits as the one pending attack (a newer click replaces it)
-    if (!h.attackTarget) { const [wx, wy] = isoToWorld(...screenToIso(mouse.x, mouse.y)); h.pendingAt = heroAttack(wx, wy, null) ? null : { x: wx, y: wy }; }
+    if (!h.attackTarget) { const [wx, wy] = isoToFloor(...screenToIso(mouse.x, mouse.y)); h.pendingAt = heroAttack(wx, wy, null) ? null : { x: wx, y: wy }; }
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
@@ -4878,7 +4915,7 @@ function update(dt) {
   // continuous input
   if (mouse.holdWalk && mouse.left) {
     mouse.walkT -= dt;
-    if (mouse.walkT <= 0) { mouse.walkT = 0.15; const [wx, wy] = isoToWorld(...screenToIso(mouse.x, mouse.y));
+    if (mouse.walkT <= 0) { mouse.walkT = 0.15; const [wx, wy] = isoToFloor(...screenToIso(mouse.x, mouse.y));
       if (dist(h, { x: wx, y: wy }) > 0.4) pathTo(h, wx, wy, false); }
   }
   if (mouse.right && h.atkCd <= 0) rightAction(G.hover, false);
@@ -5875,7 +5912,20 @@ function drawIceFx(toDev, z) {
 //  Rendering
 // =====================================================================================
 const dl = [];
+// how high the floor is under a drawing list entry (elevAt): characters, items, props, arrows, fire
+function dlElev(d) {
+  const p = d.t === 2 || d.t === 3 ? d.e : d.t === 8 ? d.fi : d.t === 4 ? d.p : d.t === 6 ? d.q
+    : d.t === 1 && !d.o.surf ? (d.o.type === 'keeper' || d.o.type === 'npc' ? { x: d.o.fx, y: d.o.fy } : { x: d.o.x + 0.5, y: d.o.y + 0.5 }) : null;
+  return p ? elevAt(p.x, p.y) : 0;
+}
 function drawDl(d) {
+  const e = G.map.elev ? dlElev(d) : 0;
+  if (e) {   // drawn raised; its click boxes too
+    const n = G.pick.length; ctx.save(); ctx.translate(0, -e); drawDl1(d); ctx.restore();
+    for (let i = n; i < G.pick.length; i++) G.pick[i].y -= e;
+  } else drawDl1(d);
+}
+function drawDl1(d) {
   if (d.t === 0) drawWall(d.x, d.y);
   else if (d.t === 1) drawProp(d.o);
   else if (d.t === 2) drawChar(d.e, false);
@@ -5989,7 +6039,7 @@ function render() {
   lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over';
   lctx.clearRect(0, 0, lc.width, lc.height); lctx.fillStyle = m.surface ? 'rgba(6,10,26,0.62)' : 'rgba(3,1,5,0.93)'; lctx.fillRect(0, 0, lc.width, lc.height);   // the surface: a moonlit night
   lctx.globalCompositeOperation = 'destination-out';
-  const toDev = (wx, wy, lift = 0) => { const [X, Y] = iso(wx, wy); return [((X - G.camX) * z + W / 2) * DPR, ((Y - lift - G.camY) * z + H / 2) * DPR]; };
+  const toDev = (wx, wy, lift = 0) => { const [X, Y] = isoE(wx, wy); return [((X - G.camX) * z + W / 2) * DPR, ((Y - lift - G.camY) * z + H / 2) * DPR]; };   // (on the raised floor there: elevAt)
   const lit = [];   // every light, mirrored into a lake in view afterwards (a light lights its own reflection)
   const hole = (wx, wy, rad, str, lift = 0, mirror = false) => {
     if (!mirror) lit.push([wx, wy, rad, str, lift]);
@@ -6055,7 +6105,7 @@ function render() {
   ctx.lineJoin = 'round';
   for (const fi of G.items) {
     if (dist(fi, h) > 7.5) continue;
-    const [sx, sy] = iso(fi.x, fi.y), label = fi.item.name + (stackCount(fi.item) > 1 ? ' ×' + fi.item.count : '');
+    const [sx, sy] = isoE(fi.x, fi.y), label = fi.item.name + (stackCount(fi.item) > 1 ? ' ×' + fi.item.count : '');
     const tr = itemTier(fi.item), col = itemHex(fi.item);
     ctx.font = (tr >= 2 ? 'bold ' : '') + (tr === 3 ? 15 : 13) + 'px "IM Fell English", serif';
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.strokeText(label, sx, sy - 51);
@@ -6072,13 +6122,13 @@ function render() {
   }
   for (const mo of G.monsters) {
     if (mo.dead || mo.parts || mo.hp >= mo.maxHp || dist(mo, h) > 9) continue;   // (the dragon's life shows in the target panel)
-    const [sx, sy] = iso(mo.x, mo.y), top = sy - 128 * mo.scale + 4 - (mo.b.float ? 10 : 0);
+    const [sx, sy] = isoE(mo.x, mo.y), top = sy - 128 * mo.scale + 4 - (mo.b.float ? 10 : 0);
     ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(sx - 25, top - 8, 50, 6);
     ctx.fillStyle = mo.boss ? '#5fd06a' : mo.champ ? '#e6c84a' : '#c4291f'; ctx.fillRect(sx - 24, top - 7, 48 * mo.hp / mo.maxHp, 4);
   }
   if (!G.dead) drawHeroBar(h);
   for (const t of G.texts) {
-    const [sx, sy] = iso(t.x, t.y), k = t.t / t.dur;
+    const [sx, sy] = isoE(t.x, t.y), k = t.t / t.dur;
     ctx.globalAlpha = 1 - k * k; ctx.font = `bold ${t.size}px Cinzel, serif`;
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(t.s, sx, sy - 100 - k * 40); ctx.fillStyle = t.color; ctx.fillText(t.s, sx, sy - 100 - k * 40);
   }

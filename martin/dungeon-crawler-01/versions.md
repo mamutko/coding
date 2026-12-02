@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v204 — floor elevation: the house's raised floor (2026-12-02)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 204`)*
+
+- Floor elevation in the engine: a height per tile, and ramps whose height changes across the tile. Whatever stands
+  on a raised floor (characters, items, props, arrows, their lights, life bars and click boxes) is drawn that much
+  higher, and clicks land on the raised floor.
+- The house's floor is raised to its doorway's sill, and the painted doorsteps are a ramp: you climb them to the door.
+- The back walls' inner faces stand on the raised floor and keep their bottom sill.
+- A hero inside the house now shows more over the front walls.
+
 ## v203 — the house's fenced plot (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 203`)*
+Commit: 11b1c39
 
 - A rural rail fence round the cottage's plot (11 × 11 tiles), in the house's style: posts and three rails. It stops
   walking but not sight or arrows.

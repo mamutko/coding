@@ -935,7 +935,11 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     a thatched roof, a stone chimney and a woodpile (`tools/raw/house.png`, painted with the crypt as the style and
     camera reference), 5 × 5 tiles at (−6, 34), about 20 tiles due west (on screen) of the crypt's lawn, its door
     facing the same way as the crypt's.
-  - **Going inside.** A house doesn't block its footprint: it has **edge walls** (see [Movement &
+  - **Going inside.** A house's **floor is raised** (`houseFloorE`: the painted doorway's sill, `door.h0` = 27.5
+    picture px above the walls' base, 31.7 px for a 5-tile house; see Floor elevation) over its footprint, and the
+    painted doorsteps are a **ramp** on the tile outside the doorway (`HOUSE_ART.steps`): the floor's height to 0.12
+    of the tile out (the doorstep), down to the ground at 0.62 (the step below it). A hero inside so stands above
+    the front walls' base and shows more over them. A house doesn't block its footprint: it has **edge walls** (see [Movement &
     pathfinding](#movement--pathfinding)) all round it (`houseEdges`, in `buildSurfaceWindow`), so inside and out can
     be walked right up to the walls. The doorway's edge (tile `HOUSE_ART.door.tile` of the south-west wall) never
     stops walking: the **door** opens by itself (`updateHouses`, each frame on the surface) when anyone (a hero, a
@@ -990,14 +994,15 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       screen columns over that edge (the end strips also take the corners overhanging the footprint), with a **wall
       top** (`houseCap`): a timber plate 0.09 tiles thick (`HOUSE.cap`) at the walls' height, inward;
     - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: one plaster-and-timber
-      panel of `assets/housewall.jpg` per tile, as high as the walls, shaded like the dungeon's wall faces (42 %
+      panel of `assets/housewall.jpg` per tile, from the raised floor up to the walls' top: its top beam and bottom
+      sill whole (`HOUSE_ART.panel`: 24 and 22 px of the picture), the plaster between cut to fit, shaded like the dungeon's wall faces (42 %
       north-east, 18 % north-west), with a wall top outward;
     - **the door leaf** on its hinge at the doorway's west end, turned by the door's swing (`doorLeaf`), darkened up to
       35 % as it turns.
     All are clipped at the painted east corner (`HOUSE_ART.east` = 447 px, 10 px short of the footprint's corner:
     the painting isn't quite symmetric), so the back wall doesn't show past it.
     - **The floor** (`drawHouseFloor`): the plank texture `assets/housefloor.jpg`, 2 tiles a repeat, anchored to the
-      house, darkened 28 %, over the footprint, drawn with the ground after the house's cast shadow (so the shadow
+      house, darkened 28 %, over the footprint at the floor's height, drawn with the ground after the house's cast shadow (so the shadow
       doesn't fall on it) and before the rug.
     - **The roof** (`drawRoof`) is drawn after everything else (only the tree crowns after it), at the house's roof
       fade (`o.roofA`).
@@ -1598,6 +1603,17 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
   - **Standing** (`edgeBox(x, y, r)`, part of `canStand`): a body's box `x ± r`, `y ± r` must not overlap a walk edge
     wall. The check is exact (the wall has no width), so a body keeps its radius from the wall, slides along it, and
     walks round its free end.
+- **Floor elevation** (`elevAt(x, y)`): how high the floor is where something stands, in screen px at zoom 1 (a
+  house's raised floor, its doorsteps). It changes only the drawing, not walking, sight or paths (edge walls keep
+  bodies off the raised floor except up its steps). A level keeps one height per tile in `map.elev` (made by the
+  first `setElev(map, x0, y0, x1, y1, e)`; a level without it, the dungeon and the Rift, is flat and every check
+  returns 0 at once) and its **ramps** in `map.ramp` (tile index → `[axis, u0, u1, e0, e1]`, `setRamp`): the height
+  is `e0` up to the share `u0` of the tile along the axis, `e1` from `u1`, and straight between, so steps or a slope
+  are a smooth climb. What stands on a raised floor is drawn that much higher (`drawDl`, by `dlElev`: characters
+  and their shadows, swings and effects, items, props, arrows, fire), with its click box, its life bar, floating
+  numbers, floor item labels and light (`isoE`, the lighting's `toDev`). A click is traced to the floor it lands
+  on (`isoToFloor`: the ground point, then the raised floor there, three times over), so clicking a spot on a
+  raised floor walks there.
 - **A\*** runs on the 8-connected tile grid with a binary heap and octile heuristic. Diagonal steps are not
   allowed past corners. A "near" mode stops on any free tile adjacent to the goal from which the goal is one
   step away: a diagonal neighbour counts only when the diagonal isn't cut by a wall corner (otherwise a walker on
