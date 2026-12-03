@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v209 — render profiler (2026-12-03)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 209`)*
+
+- The debug overlay (Ctrl+D) has **Profile rendering**: on the player's own machine it leaves each layer of the
+  picture out in turn, times the frames, and shows a pie and table of where the frame time goes, the canvas size
+  and the graphics card's name.
+
 ## v208 — gates stay open, a smaller well (2026-12-03)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 208`)*
+Commit: da1d9dd
 
 - An open gate or door no longer swings shut and open again when the hero walks through it and the surface's
   window moves (the house is made again with its gates and door as they were left).

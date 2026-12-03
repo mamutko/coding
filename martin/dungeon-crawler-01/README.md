@@ -2944,6 +2944,20 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **Auto resolution** (on by default) — the automatic render scale of [Main loop](#main-loop). Switching it off
   puts the scale back to `min(2, devicePixelRatio)` at once and keeps it there, and turns ripple refraction back
   on (the frame-time fix, real game speed at a low frame rate, stays on either way).
+- **Profile rendering** (button; `RPROF`) — measures where the frame time goes on this machine, where the graphics
+  card does most of the drawing (its work is not in the script's own timings, only in the time between frames).
+  Stand still where it is slow and press it: for about 40 s each layer of the picture (`RPROF.LAYERS`: ground,
+  lighting, house walls, floors, roofs, fences, garden and furniture, shadows, trees, bushes and rocks,
+  characters, HUD) is left out in turn for 1.6 s (its drawing functions swapped for nothing; the ground for a
+  plain fill, the lighting by a flag in `render`), with the full picture before and after every layer. A layer's
+  cost is how much shorter the frames were without it than the full-picture frames around it (the mean frame
+  after 0.4 s of settling, the slowest tenth left out: frames come at whole screen refreshes, so a median moves
+  in steps). The resolution stays put meanwhile. The result, in the overlay and in the console: the frame time
+  and fps (with the script's own part), a pie and a table of the layers' costs and the rest (clearing, sorting,
+  putting the canvas on screen), the canvas size and scale, and the graphics card's name from WebGL (a software
+  renderer there, e.g. SwiftShader or Microsoft Basic Render Driver, means the browser is drawing without the
+  GPU). At the screen's own rate (over 50 fps) there is nothing to measure. Leaving a layer out does not save
+  exactly what it costs within a full frame, so the parts need not add up.
 
 ## HUD
 
