@@ -56,6 +56,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/add_bigtree.py`, `tools/raw/bigtree_*.png` | Cuts each big tree into its three layers, sinks its roots into the ground, adds its cast shadow, and writes `assets/bigtrees.webp` and `META.bigtrees` (into `assets/meta.json` and the inline `META`). `bigtree_*_alt.png` are the other candidates, not used. |
 | `assets/tavernprops.webp`, `tools/tavern_props.py`, `tools/raw/tavern-props.png` | The tavern's furniture (see The surface, Houses): a bench, a table with tankards, the bar counter and the hearth, cut and scaled from an AI sheet (OpenAI image edit with the market props as the style reference, transparent background) to 2 atlas px a game px. |
 | `assets/tavern.webp`, `tools/tavern.py`, `tools/raw/tavern.png` | The tavern (see The surface, Houses): the AI picture (OpenAI image edit, transparent background) warped by `tavern.py` to the game's exact camera at 1.25 × its scale (1179 × 1063). |
+| `assets/path_worn.webp`, `path_mid.webp`, `path_light.webp`, `assets/beam.webp`, `assets/garden.webp`, `tools/village_art.py`, `tools/raw/path-*.png`, `beam.png`, `garden.png` | The village's art, made by `village_art.py` from AI images: three seamless 512 px dirt textures for the paths (a well-trodden road, a footpath with a few grass tufts, a lightly worn trail with grass growing through; Google image edits with `grass_b.jpg` as the style reference), the oak beam on the houses' wall tops (512 × 48, seamless along its length; OpenAI), and the cottage's garden: a cabbage bed, a carrot and leek bed, a pumpkin bed, a bean-pole bed, a stone well and a scarecrow (OpenAI image edit with the tavern's furniture and the market props as the style references, transparent background) at 1.5 atlas px a game px. See The surface, Paths and The plot fence. |
 | `assets/fence.webp`, `tools/fences.py`, `tools/raw/fence-sheet.png` | The plot fence's art (see The surface, The plot fence): a post, a span of three rails, a garden gate's leaf and a livestock gate's (a five-bar field gate), unsheared elevations in one row (scaled to half), cut by `fences.py` from an AI sheet (OpenAI image edit with the house's picture as the style reference, transparent background). |
 | `assets/housefloor.jpg`, `assets/housewall.jpg`, `tools/house_textures.py`, `tools/raw/house-floor.png`, `tools/raw/house-wall-inside.png` | A house's inside (see The surface, A house): the plank floor (256 × 256, tiles both ways) and one plaster panel between two timber posts for the back walls' inner faces (128 × 288, cut at the posts' middles so it tiles sideways), made by `house_textures.py` from two AI pictures (Google image edit with the house's picture as the style reference). |
 | `tools/add_surface.py`, `tools/raw/grass_a.png`, `grass_b.png`, `trees.png`, `bushes.png`, `crypt.png`, `house.png` | Builds the two grass textures and `assets/surface.webp` from the raw AI images, and writes `META.surface` into `assets/meta.json` and the inline `META`. |
@@ -112,7 +113,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline 'assets/*.webp' 'assets/*.jpg'`.
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
-  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 38
+  `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 45
   images (`assets/*.webp`, `*.jpg`, the cast's, the dragon's and the trees' included) in the page as data URIs (about 13 MB, a 15 MB page of the 16 MB allowed; the claude.ai app on a phone failed
   to load them as separate files, every one and every retry), copies the other assets (sounds and music, minus
   `meta.json`, inlined as `META`, `dragon.json`, inlined as `DRAGON_ART`, and the unused icon sizes) and writes `files.json` for publishing; the
@@ -235,8 +236,9 @@ The picker (*Crypt Sandbox*) groups the scenarios:
     nothing notices the hero in the hall. Two braziers light each room.
 - **Edge walls and houses:**
   - **Into the house** (`sbHouse`): a new level-1 hero (as *The surface*) moved 1.5 tiles outside the plot fence's
-    garden gate, in line with the house's doorway (`shiftSurface` brings the house into the window). The bar shows
-    inside or outside, the roof's fade and how far open the door and the two gates are.
+    garden gate, in line with the house's doorway (`shiftSurface` brings the house into the window). Click the gate
+    and the door to open them (or turn on **Doors and gates open by themselves** in the equipment overlay's
+    Options). The bar shows inside or outside, the roof's fade and how far open the door and the two gates are.
   - **Into the tavern** (`sbTavern`): the same, 2.5 tiles in front of the tavern's doorway (the bar shows the nearest
     house).
   - **Edge walls** (`sbEdges`): a level made by the sandbox, 60 × 60 tiles at depth 5, one walled room of 40 × 40
@@ -730,7 +732,8 @@ are stored row by row: `map.t[y * map.w + x]`.
   boxes instead: see The surface, A house).
 - **Fog / exploration.** Tiles within ~6.8 tiles of the hero become "seen". Unseen tiles more than ~13 tiles
   away are not drawn.
-- **Lighting.** An offscreen canvas is filled with 93 % near-black. Elliptical radial "holes" are then cut
+- **Lighting.** An offscreen canvas at half the render scale (`LIGHT_S`: it is all soft gradients, and a quarter
+  of the pixels to clear, fill and lay over the picture each frame; stretched over the screen) is filled with 93 % near-black. Elliptical radial "holes" are then cut
   into it (`destination-out`): a 7.2-tile radius around the hero, about 4.2 tiles of flickering light per
   brazier, and a small glow per wraith bolt. The result is drawn over the scene, then each brazier adds a warm
   orange glow (`lighter`; green for a green brazier); candelabra light a 2.6-tile radius and the boss room's
@@ -914,7 +917,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - When the hero walks into another super tile (`shiftSurface`, checked every step), the window moves by whole
     super tiles: everything's coordinates shift by the same amount (hero and path, items, projectiles, fires,
     effects, floating text and the camera, so nothing jumps on screen), and the new super tiles are generated
-    (about 3 ms).
+    (about 3 ms). What the hero is walking to use (`h.intent`) is kept: an item is the same object, a thing on
+    the ground is made again and found at the same world tile (a door or gate by its house's world tile).
   - World tile = window tile + `G.surf.ox`, `oy`.
   - Items on the ground keep their world position and come back when their place is in the window again.
 - **What a super tile holds** (`chunkThings`), at most one thing per tile:
@@ -940,10 +944,10 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     - **the cottage**: a whitewashed, timber-framed cottage with a thatched roof, a stone chimney and a woodpile
       (`tools/raw/house.png`, painted with the crypt as the style and camera reference), 5 × 5 tiles at (−6, 34),
       about 20 tiles due west (on screen) of the crypt's lawn, its door on tile 2 of 5 from the west corner, in a
-      fenced plot (see The plot fence);
+      fenced plot with a vegetable garden and a well (see The plot fence);
     - **the tavern**: a long, tall single-storey timber-framed tavern with a hipped thatched roof, two dormers, a
       stone chimney and a sign with a tankard over its wide door, 10 × 8 tiles at (13, 54), its middle 30 tiles due
-      south (on screen) of the cottage's; its doorway is 2 tiles (4 and 5 from the west corner). Its picture
+      south (on screen) of the cottage's, the village's road passing its door (see Paths); its doorway is 2 tiles (4 and 5 from the west corner). Its picture
       (`tools/raw/tavern.png`, an OpenAI image edit with the cottage's picture as the style and camera reference)
       wasn't quite in the game's camera: its walls' ground lines sloped 0.36 and 0.45 instead of 0.5, and its front
       was 1.17 × its side instead of 1.25 ×. `tools/tavern.py` warps it into `assets/tavern.webp`: each side is
@@ -956,12 +960,19 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     of the tile out (the doorstep), down to the ground at 0.62 (the step below it; the tavern's 0.15 and 0.68). A hero inside so stands above
     the front walls' base and shows more over them. A house doesn't block its footprint: it has **edge walls** (see [Movement &
     pathfinding](#movement--pathfinding)) all round it (`houseEdges`, in `buildSurfaceWindow`), so inside and out can
-    be walked right up to the walls. The doorway's edges (tiles `door.t0` to `door.t1` − 1 of the south-west wall) never
-    stop walking: the **door** opens by itself (`updateHouses`, each frame on the surface) when anyone (a hero, a
-    monster, a story character) is within `HOUSE.doorR` = 1.35 tiles (plus half a tile for each doorway tile beyond the first) of the doorway's middle, swinging 95° into the
-    house about its west hinge over `HOUSE.doorT` = 0.45 s, and shuts the same way when nobody is, with the door
-    sound (latch, creak) as it starts to open or close. While shut (under 40 % open) the doorway's edge stops sight,
-    arrows, bolts and fire bombs (`EDGE_SIGHT`); open, nothing. Tiles something painted stands on outside the walls are blocked (the look's
+    be walked right up to the walls. The **door** (on the doorway's edges: tiles `door.t0` to `door.t1` − 1 of the
+    south-west wall) is opened and shut **by a click** on it (its doorway's box, from either side; hovering shows
+    *Door*): the hero walks to the spot half a tile from the doorway's middle on their side, inside or out (a stand-in object,
+    `o.doorRef`, `type: 'hdoor'`, whose `fx`, `fy` follow where the hero is; `doorRefs`) and opens or shuts it there
+    (`doorClick`, from `act0`). Doors start shut, and each door's and gate's state is kept while the hero stays on the
+    surface (`G.surf.doors`, by the house's world tile: `doorState`). The door swings 95° into the house about its
+    west hinge over `HOUSE.doorT` = 0.45 s (`updateHouses`, each frame on the surface), with the door sound (latch,
+    creak) as it starts to open or close. While shut (under 40 % open) the doorway's edge stops walking, sight,
+    arrows, bolts and fire bombs (`EDGE_WALL`); open, nothing. With the option **Doors and gates open by
+    themselves** (`OPT.autoDoors`, in the equipment overlay) the door instead opens by itself when anyone (a hero, a
+    monster, a story character) is within `HOUSE.doorR` = 1.35 tiles (plus half a tile for each doorway tile beyond
+    the first) of the doorway's middle and shuts when nobody is; shut, its edge then stops only sight (`EDGE_SIGHT`:
+    it opens as you come), and a click on it just says so in the log. Tiles something painted stands on outside the walls are blocked (the look's
     `blocked`: the cottage's three in front of its woodpile, outside the south-east wall, tiles 1–3). Inside:
     **furniture** (the keepers' market props, the look's `furniture`, in house tiles from its north corner; the
     cottage: shelves (1, 0), a lantern (3, 0), a barrel (4, 0), a weapon rack (0, 1), a chest (0, 3), a table (3, 2),
@@ -977,26 +988,67 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     **hearth** with a log fire and a cauldron (2 × 0.8, against the row's back edge, flickering sparks rising from
     its fire). Each sits in the middle of its row of tiles (the hearth against the back wall), blocks its L tiles,
     sorts by its real footprint (`furnBox`, in `dlBox`), and is drawn spanning its footprint's diamond, its bottom on
-    the footprint's south corner (`drawFurn`), with a soft shadow under each tile. The tavern's layout: the bar
+    the footprint's south corner (`drawFurn`), with a soft shadow under each tile. A piece marked `back` fills whole
+    tiles from its row (`D` rows deep when that is over one) and blocks them all (`furnTiles`); a piece can come
+    from another atlas at another scale (`img`, `s`: the garden's, see The plot fence). The tavern's layout: the bar
     counter at x 1–3, y 2 with barrels and a shelf behind it, the hearth on the back wall at x 4–5 (under the
     painted chimney, x ≈ 5.5), and three tables with a bench on each side. The tavern's front walls (204 px) hide
     the floor beyond about x 6.8 and y 4.8 (the floor's 50 px taken off), so the bar and the hearth stand in the
     back corner, where they show.
   - **The plot fence** (`plot` in `SURF.houses`, in house tiles from its north corner): a rural rail fence round a
-    square plot, lines x = −3 and 8, y = −2 and 9 (11 × 11 tiles, world x −9 to 2, y 32 to 43): a yard 4 tiles deep
-    in front of the door, 3 tiles at the sides, 2 behind. Its tile edges are **edge walls** of the fence kind
+    plot, lines x = −13 and 8, y = −2 and 9 (21 × 11 tiles, world x −19 to 2, y 32 to 43): a yard 4 tiles deep
+    in front of the door, 3 tiles on the south-east side, 2 behind, and the **vegetable garden** 13 tiles wide on the
+    north-west side. The garden (`plot.props`: `FURN` pieces from `assets/garden.webp`, placed and blocking like the
+    furniture, sorted with the house): four rows of raised beds, 3 × 1 tiles each, two to a row with a walk between
+    (x −11 and −7; rows y −1, 1, 3 and 5): **cabbages**, **carrots and leeks**, **pumpkins** and **bean poles**,
+    each twice; a **scarecrow** (1 × 1) at (−9, 7) among them, and the **well** (2 × 2, a round fieldstone well with a
+    shingle roof, a crank, rope and bucket) at (−2, 6), beside the door's path. Its tile edges are **edge walls** of the fence kind
     (`EDGE_FENCE`: they stop walking, not sight, arrows or blows; `plotEdges`, from `houseEdges`), except its
     **gates**' (`plot.gates`: hinge, the line's direction, width, kind): a **garden gate** (1 tile, a boarded leaf
     with a Z brace, strap hinges and a latch) in the south-west line at x 2–3, in line with the door, and a
-    **livestock gate** (2 tiles, a five-bar field gate) in the south-east line at y 5–7. A gate's gap never stops
-    walking: like the door, a gate opens by itself (`updateHouses`) when anyone is within `FENCE.gateR` = 1.1 tiles
-    plus half its width of its middle, swinging 90° into the plot about its hinge over `FENCE.gateT` = 0.5 s, and
-    shuts when nobody is, with the door's sound. Gates are open rails or boards, so sight passes them shut or open.
+    **livestock gate** (2 tiles, a five-bar field gate) in the south-east line at y 5–7. Like the door, a gate is
+    opened and shut **by a click** (its gap's box; hovering shows *Gate* or *Field Gate*; the stand-in `g.ref`, `type:
+    'gate'`, half a tile from the gap's middle on the hero's side: inside the plot or out), swinging 90° into the plot about its hinge over
+    `FENCE.gateT` = 0.5 s with the door's sound; shut (under 40 % open), its gap stops walking (`EDGE_FENCE`), open,
+    nothing. With **Doors and gates open by themselves** a gate instead opens when anyone is within `FENCE.gateR` =
+    1.1 tiles plus half its width of its middle and shuts when nobody is, and its gap never stops walking. Gates are
+    open rails or boards, so sight passes them shut or open.
+  - **Paths** (`SURF.paths`, see Drawing, Paths) lead from the road past the tavern to the plot's gates, the
+    cottage's door and the crypt.
 - **Drawing:**
-  - **Ground** (`drawSurfaceGround`): grass A everywhere, and grass B over it through a smooth mask. The mask is a
-    small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across), stretched over the tiles
-    with smoothing, so the patches fade into each other. Both textures span 4 tiles, so they line up again after
-    the window moves.
+  - **Ground** (`drawSurfaceGround`, `groundPiece`): grass A everywhere, and grass B over it through a smooth mask.
+    The mask is a small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across, over world
+    tiles), stretched over the tiles with smoothing, so the patches fade into each other. Both textures span 4
+    tiles. Then the paths (`drawPaths`, below). The ground never changes, so it is painted once into **cached
+    pieces** (`GROUND`: 512 × 256 screen px of the world each, at a fixed place in world coordinates, painted 2 px
+    larger all round so no seam shows where they meet), at the render scale (screen px per world px: the canvas
+    scale × zoom, rounded up to a step of 0.25, at most 1.5), and each frame draws only the pieces in view (a few
+    image draws, where it used to fill a path of every tile in view with grass A, then grass B into a full-screen
+    layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). One piece a
+    frame is painted ahead in the ring just outside the view, so walking seldom waits for one (a piece with a path
+    takes several ms). The pieces in view and the ring are kept, plus 12 more (the least recently drawn go first);
+    a new render scale paints them again.
+  - **Paths** (`SURF.paths`, `drawPaths`): the village's dirt paths, each a line of world tiles (rounded off by
+    three rounds of corner cutting, `pathSmooth`), `w` tiles wide, with a wear:
+    - a **road** (`'worn'`, 3 tiles) from far west to far east along y ≈ 64, past the tavern's door;
+    - a **cattle track** (`'mid'`, 2 tiles) forking north off it at x 6, up to the cottage's livestock gate and two
+      tiles into the plot;
+    - a **footpath** (`'mid'`, 1 tile) from the cottage's door straight out of its garden gate, then curving east
+      into the track;
+    - a **trail** (`'light'`, 1 tile) from the crypt's door south-west down to the track.
+    Each is painted in layers (`PATH_WEAR[wear]`: texture, width beyond the path's `w`, ragged edge, soft edge,
+    holes): the widest with the grassiest texture first (`assets/path_light.webp`, trodden grass with bare
+    patches), then `path_mid.webp` (a footpath's packed dirt with a few tufts), then for the road and the footpaths a
+    bare middle of `path_worn.webp` (well-trodden earth), so a path fades from the grass through trodden grass into
+    bare dirt toward its middle, at any width. A layer's mask comes from each spot's distance to the path's line
+    (only the line's segments near the piece) plus two octaves of smooth value noise (`pathNoise`, cells of 1.3 and
+    0.4 tiles) times its ragged edge, eased over its soft edge, and, where it has holes, cut by a second noise so
+    tufts of grass show through; it is worked out on a grid of 4 world px (`PATH_GRID`), stretched over the piece
+    (only over the part it covers), and each texture (4 tiles a repeat, like the grass) cut to it. The road's
+    layers: trodden grass 1.1 tiles wider than the road, dirt 0.3 wider, bare earth 0.8 narrower; a footpath's: 0.8
+    wider, 0.1 wider, 0.55 narrower; the trail's: 0.6 wider with many holes, and dirt 0.4 narrower with more.
+    **Nothing grows on a path** or within 0.6 tiles of its edge (`onPath`, in `chunkThings`), and a big tree keeps 3
+    tiles off it. The minimap draws them as brown lines.
   - **Trees** (`drawBigTree`): see below.
   - **Bushes and ground details** (flowers, rocks, mushrooms, grass tufts) cast soft, short shadows to the lower
     right, like the trees but hugging their objects so they sit on the ground (`drawSurfShadow`, `CAST`): each
@@ -1019,15 +1071,23 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       quad, along the south-west wall from the west corner (`door.a`, `door.b`: the cottage's 2.04 to 3.12 tiles,
       the tavern's 4.13 to 5.83), between heights `h0` and `h1` above the base (above the steps; the cottage's 27.5
       to 130.5 px; the tavern's painted door isn't parallel to the base, so it has a height for each end);
-    - **the roof**: everything above that line (thatch, chimney, dormers, the tavern's sign, and the top of the walls
-      just under the eaves);
+    - **the roof**: everything above that line (thatch, chimney, dormers, and the top of the walls just under the
+      eaves), except a **sign** hanging above the line (the look's `sign`: the tavern's board with the tankard and its
+      iron bracket), which goes with the walls, so it stays up, whole, when the roof fades: the pixels in its `keep`
+      polygons (the board, the bracket's bolt) and those in its `dark` polygons that are dark and grey (the
+      bracket's arm, not the thatch showing between its curls: luma under 80, spread under 40) move from the roof to
+      the walls;
     - **the door leaf**: the painted door, unsheared (column by column) into a rectangle (the cottage's 45 × 103 px).
     The drawn pieces (`housePieces`, `drawHousePiece`):
     - **front wall strips**, one per tile edge of the south-west and south-east walls: the walls canvas clipped to the
-      screen columns over that edge (the end strips also take the corners overhanging the footprint), with a **wall
-      top** (`houseCap`): a timber plate 0.09 tiles thick (`HOUSE.cap`) at the walls' height, inward;
+      screen columns over that edge (only those columns of the picture are drawn; the end strips also take the
+      corners overhanging the footprint), with a **wall top** (`houseCap`, drawn first, so a hanging sign is in
+      front of it): a beam 0.13 tiles wide (`HOUSE.cap`) at the walls' height, inward, its top face painted with
+      `assets/beam.webp` (an old hand-hewn oak beam seen from above, its grain along its length, 2.5 tiles a
+      picture, `HOUSE.beamLen`), running on unbroken from tile to tile, a dark line along each long edge;
     - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: one plaster-and-timber
-      panel of `assets/housewall.jpg` per tile, from the raised floor up to the walls' top: its top beam and bottom
+      panel of `assets/housewall.jpg` per tile, from the raised floor up to the walls' top (the north corner's square
+      of beam: the north-east wall's first tile): its top beam and bottom
       sill whole (`HOUSE.panel`: 24 and 22 px of the picture), the plaster between cut to fit (at the
       cottage's scale everywhere: on the tavern's taller walls the plaster between is longer), shaded like the dungeon's wall faces (42 %
       north-east, 18 % north-west), with a wall top outward;
@@ -1039,7 +1099,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       house, darkened 28 %, over the footprint at the floor's height, drawn with the ground after the house's cast shadow (so the shadow
       doesn't fall on it) and before the rug.
     - **The roof** (`drawRoof`) is drawn after everything else (only the tree crowns after it), at the house's roof
-      fade (`o.roofA`).
+      fade (`o.roofA`); its canvas holds only the rows above the walls.
   - **The plot fence** (`plotPieces`, `drawFencePiece`, `FENCE_ART`: where each picture is in `assets/fence.webp`
       and the scale, 0.33 screen px per atlas px, posts 65 px high, a hero's height about 110):
       - **rails**, one span per tile edge of the lines (not the gates'): 150 atlas px of the span's picture (from a
@@ -1080,7 +1140,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   red) and a **dead tree** (twisted with a hollow; a broken-topped snag; a leaning dead oak). A tree is a surface
   object of type `bigtree` (`look`: `oak`, `oak2`, `oak3`, `pine`, …, `dead3`), drawn from three layers in
   `assets/bigtrees.webp` (`META.bigtrees[look]`: `s`, the sheet's scale to game pixels, 0.89; and for each layer its
-  box in the sheet and the offset of its top-left corner from the tree's ground point, the centre of its tile):
+  box in the sheet and the offset of its top-left corner from the tree's ground point, the centre of its tile). Each
+  layer is copied out of the sheet once into a canvas of its own (`treePart`) and drawn from that: the sheet is 7708
+  px tall, more than many graphics chips take as one texture, and a draw from it can fall back to a slow path:
   - **Roots**: a floor decal, drawn with the ground (after the grass, with the flat ground details), so everything
     walks over them. Toward their tips the painted roots **sink into the ground**: their colour fades out while the
     same root shapes take over as soft shadow and highlight only (strongest across the transition, lighter where
@@ -3016,6 +3078,8 @@ clips. Audio starts on the first click (browser autoplay rules); `N` toggles it 
   the effects (so either can be off alone); releasing it speaks the hero's incantation at the new level. The
   volumes are shared by all heroes, in `localStorage` `dc01-volume` (`VOL`, default
   `{ music: 60, fx: 100, voice: 75 }`, wrapped in `try`).
+- **Options** (under the sliders, `OPT`, shared by all heroes in `localStorage` `dc01-options`, default
+  `{ autoDoors: false }`): **Doors and gates open by themselves** (see The surface, Going inside).
 
 - **Mixing.** Every sound goes to a master gain through a compressor (so stacked sounds don't clip), with a send
   to a short dungeon reverb (a 1.3 s impulse of decaying, darkening noise, 22 % wet). Sounds with a position

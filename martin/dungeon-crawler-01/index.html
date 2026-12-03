@@ -177,6 +177,7 @@
   #stats { font-size: 14px; line-height: 1.45; }
   #equip h3.volHead { margin-top: 14px; }
   .volRow { display: flex; align-items: center; gap: 10px; font-size: 14px; margin: 4px 0; }
+  .optRow { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0; cursor: pointer; }
   .volRow > span:first-child { width: 56px; }
   .volRow input { flex: 1; min-width: 0; accent-color: #c9a45c; height: 22px; }
   .volVal { width: 38px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
@@ -451,7 +452,9 @@
         <label class="volRow"><span>Music</span><input type="range" id="volMusic" min="0" max="100" step="5"><span class="volVal" id="volMusicVal"></span></label>
         <label class="volRow"><span>Effects</span><input type="range" id="volFx" min="0" max="100" step="5"><span class="volVal" id="volFxVal"></span></label>
         <label class="volRow"><span>Voices</span><input type="range" id="volVoice" min="0" max="100" step="5"><span class="volVal" id="volVoiceVal"></span></label>
-      </div></div>
+      </div>
+      <h3 class="volHead">Options</h3>
+      <label class="optRow"><input type="checkbox" id="optAutoDoors"> Doors and gates open by themselves</label></div>
   </div>
   <div class="hkWrap">
     <h3>Quick keys</h3>
@@ -517,7 +520,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 206;
+const VERSION = 207;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -532,10 +535,14 @@ let W = 0, H = 0, DPR = 1;
 // Render scale: canvas pixels per CSS pixel, at most 2 (and the screen's own ratio). When frames are slow it
 // steps down by 0.25 (to at least 1, see adaptRes), so slow phones draw fewer pixels instead of dropping frames.
 let DPR_CAP = 2;
+// The light layer (render: lighting) is drawn at LIGHT_S of the render scale and stretched over the screen: it is
+// all soft gradients, and a quarter of the pixels to clear, fill and lay over the picture each frame.
+const LIGHT_S = 0.5;
 function resize() {
   DPR = Math.min(DPR_CAP, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
-  cv.width = lc.width = Math.round(W * DPR); cv.height = lc.height = Math.round(H * DPR);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  lc.width = Math.ceil(cv.width * LIGHT_S); lc.height = Math.ceil(cv.height * LIGHT_S);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
 // Narrow portrait screens (phones) get the compact HUD (body.narrow); the hotbar and the equipment overlay are
@@ -572,7 +579,8 @@ addEventListener('resize', () => { resize(); fitUI(); }); resize();
 const IMG = {};
 const SRC = { hero: 'assets/hero.webp', skeleton: 'assets/skeleton.webp', ghoul: 'assets/ghoul.webp', spider: 'assets/spider.webp',
   wraith: 'assets/wraith.webp', demon: 'assets/demon.webp', items: 'assets/items.webp', props: 'assets/props.webp',
-  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg', fence: 'assets/fence.webp', tavern: 'assets/tavern.webp', tavernprops: 'assets/tavernprops.webp',
+  floor: 'assets/floor.jpg', wall: 'assets/wall.jpg', dirt: 'assets/dirt.jpg', housefloor: 'assets/housefloor.jpg', housewall: 'assets/housewall.jpg', fence: 'assets/fence.webp', tavern: 'assets/tavern.webp', tavernprops: 'assets/tavernprops.webp', garden: 'assets/garden.webp', beam: 'assets/beam.webp',
+  path_worn: 'assets/path_worn.webp', path_mid: 'assets/path_mid.webp', path_light: 'assets/path_light.webp',
   surface: 'assets/surface.webp', grassA: 'assets/grass_a.jpg', grassB: 'assets/grass_b.jpg', bigtrees: 'assets/bigtrees.webp', portal: 'assets/portal.webp',
   keeper1: 'assets/keeper1.webp', keeper2: 'assets/keeper2.webp', keeper3: 'assets/keeper3.webp', keeper4: 'assets/keeper4.webp' };
 // The cast: walking characters not (yet) in the game, only in the sandbox's character viewer. Their sheets load on
@@ -631,6 +639,11 @@ let AC = null, soundOn = true, noiseBuf = null, MASTER = null, VERB = null, VOIC
 // A slider's gain is (v / 100)^2, so the slider feels even to the ear.
 const VOL = (() => { const d = { music: 60, fx: 100, voice: 75 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-volume')) || {}); } catch (e) { return d; } })();
 const saveVol = () => { try { localStorage.setItem('dc01-volume', JSON.stringify(VOL)); } catch (e) {} };
+// Options (the Options checkboxes in the equipment overlay), shared by all heroes: localStorage dc01-options.
+// autoDoors: the surface's house doors and fence gates open by themselves as someone comes near (else a click
+// opens or shuts them).
+const OPT = (() => { const d = { autoDoors: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-options')) || {}); } catch (e) { return d; } })();
+const saveOpt = () => { try { localStorage.setItem('dc01-options', JSON.stringify(OPT)); } catch (e) {} };
 const volGain = v => Math.pow(v / 100, 2), FX_BASE = 0.9;
 const CLIPS = { moan: [1, 2, 3, 4, 5], grunt: [1, 2], incantm: [1], incantf: [1], escapem: [1], escapef: [1], returnm: [1], returnf: [1] }, CLIP_BUF = {}, SFX_RANGE = 14, SFX_LAST = {};
 function audio() {
@@ -1907,10 +1920,23 @@ const SURF = { chunk: 32, n: 3, seed: 7919, crypt: [13, 12], cryptN: 5,
   // the crypt's lawn. plot: its fence (README, The surface: Houses, The plot fence), house tiles from its north
   // corner: the lines x0, x1, y0, y1 (square, see houseGroups); gates: hinge [x, y], the line's direction d ('x' or
   // 'y'), width w (tiles), kind (FENCE_ART: 'gate' a garden gate, 'field' a livestock gate)
-  houses: [{ at: [-6, 34], look: 'cottage', nx: 5, ny: 5, plot: { x0: -3, y0: -2, x1: 8, y1: 9,
-    gates: [{ at: [2, 9], d: 'x', w: 1, kind: 'gate' }, { at: [8, 5], d: 'y', w: 2, kind: 'field' }] } },
+  // props: things standing in the plot, [FURN piece, x, y] in house tiles (the cottage's vegetable garden west of it,
+  // four rows of beds with walks between, a scarecrow among them, the well by the door's path)
+  houses: [{ at: [-6, 34], look: 'cottage', nx: 5, ny: 5, plot: { x0: -13, y0: -2, x1: 8, y1: 9,
+    gates: [{ at: [2, 9], d: 'x', w: 1, kind: 'gate' }, { at: [8, 5], d: 'y', w: 2, kind: 'field' }],
+    props: [['gcabbage', -11, -1], ['gcarrot', -7, -1], ['gpumpkin', -11, 1], ['gbeans', -7, 1], ['gcarrot', -11, 3], ['gcabbage', -7, 3],
+      ['gbeans', -11, 5], ['gpumpkin', -7, 5], ['gscarecrow', -9, 7], ['gwell', -2, 6]] } },
     // the tavern: 10 x 8 tiles, its middle 30 tiles due south (on screen) of the cottage's
     { at: [13, 54], look: 'tavern', nx: 10, ny: 8 }],
+  // the village's dirt paths (README, The surface: Paths): world tiles along the middle, w tiles wide, wear 'worn',
+  // 'mid' or 'light' (drawPaths). A road past the tavern's door, east and west; a cattle track from it north through
+  // the cottage's livestock gate; a footpath from the cottage's door out of its garden gate to the track; a trail from
+  // the crypt's door down to the track
+  paths: [
+    { wear: 'worn', w: 3, pts: [[-110, 67], [-70, 63.5], [-40, 66], [-15, 64.5], [5, 64.2], [18, 64.6], [35, 63.6], [60, 65.8], [90, 64], [130, 66]] },
+    { wear: 'mid', w: 2, pts: [[6, 64], [5, 58], [3.6, 51], [4.2, 46], [3.8, 42], [2.4, 40], [-0.2, 40]] },
+    { wear: 'mid', w: 1, pts: [[-3.5, 39.3], [-3.5, 43], [-3, 46], [-1, 48.6], [3.7, 50]] },
+    { wear: 'light', w: 1, pts: [[15.5, 17.4], [15.2, 22], [13, 28], [9.5, 34], [6.2, 40], [4.1, 44.5]] }],
   bigTreeAt: null };   // big trees at fixed world tiles, [x, y, look] (the sandbox's Big trees scenario; none in the game)
 // The trees' kinds (see README, The surface, Trees) and how often each grows overall. Kinds grow in groves: each
 // kind has its own smooth noise over the world (cells TREE_GROVE tiles across), and a tree's kind is drawn with each
@@ -1953,7 +1979,7 @@ const nearCrypt = (wx, wy, m) => wx >= SURF.crypt[0] - m && wx < SURF.crypt[0] +
 // bushes, and flat ground details (flowers, rocks, mushrooms, tufts of tall grass). One thing per tile.
 function chunkThings(cx, cy) {
   const C = SURF.chunk, R = srand(cx, cy, 11), out = [], taken = new Set();
-  const free = (x, y) => !taken.has(x + ',' + y) && !nearCrypt(x, y, 4) && !nearHouse(x, y) && Math.hypot(x + 0.5 - RIFT.at[0], y + 0.5 - RIFT.at[1]) > RIFT.clear
+  const free = (x, y) => !taken.has(x + ',' + y) && !nearCrypt(x, y, 4) && !nearHouse(x, y) && !onPath(x, y, 0.6) && Math.hypot(x + 0.5 - RIFT.at[0], y + 0.5 - RIFT.at[1]) > RIFT.clear
     && Math.hypot(x + 0.5 - RIFT.dial[0], y + 0.5 - RIFT.dial[1]) > META.portal.dialR + 4
     && Math.hypot(x + 0.5 - SURF.satchel[0], y + 0.5 - SURF.satchel[1]) > 3.5   // a small clearing round the satchel
     && !(x + y - RIFT.dial[0] - RIFT.dial[1] > -2 && x + y - RIFT.dial[0] - RIFT.dial[1] < 18 && Math.abs(x - y - RIFT.dial[0] + RIFT.dial[1]) < 9);   // the portal's clearing, and a lawn in front of the dial (tree crowns reach far up the screen)
@@ -2045,6 +2071,7 @@ function shiftSurface() {
   sv.items = sv.items.filter(fi => G.items.includes(fi) || !(fi.wx >= sv.ox && fi.wy >= sv.oy && fi.wx < sv.ox + C * SURF.n && fi.wy < sv.oy + C * SURF.n));
   sv.cx = cx; sv.cy = cy; sv.ox += dx; sv.oy += dy;
   const mv = e => { if (e && e.x != null) { e.x -= dx; e.y -= dy; } };
+  const intent = h.intent;   // (what the hero is walking to use: found again in the new window, below)
   mv(h); h.path = h.path.map(([x, y]) => [x - dx, y - dy]); h.intent = null; if (h.pendingAt) mv(h.pendingAt);
   for (const p of G.proj) { mv(p); if (p.x0 != null) { p.x0 -= dx; p.y0 -= dy; p.tx -= dx; p.ty -= dy; } }
   for (const f of G.fires) { mv(f); for (const q of f.parts) mv(q); }
@@ -2053,6 +2080,15 @@ function shiftSurface() {
   if (MK.o) closeMarket();
   buildSurfaceWindow();
   sv.items = sv.items.filter(fi => !G.items.includes(fi));
+  if (intent) {   // an item is the same object; a thing on the ground is made again: the new one at the same world tile
+    const o = intent.r, same = n => n.wx === o.wx && n.wy === o.wy;
+    let r = null;
+    if (intent.kind === 'item') r = G.items.includes(o) ? o : null;
+    else if (o.type === 'hdoor' || o.type === 'gate') { const nh = G.objects.find(n => n.type === 'house' && n.wx === o.house.wx && n.wy === o.house.wy);
+      r = nh && (o.type === 'hdoor' ? nh.doorRef : nh.gates[o.gi].ref); }
+    else r = G.objects.find(n => n.type === o.type && same(n)) || null;
+    h.intent = r ? Object.assign({}, intent, { r }) : null;
+  }
   updateMinimap(true);
 }
 function pickCryptDoor(o) {   // the doorway's hover / click box: over the dark arch of the crypt's south-west wall
@@ -2062,28 +2098,140 @@ function pickCryptDoor(o) {   // the doorway's hover / click box: over the dark 
 // ---- Drawing the surface
 // The ground: grass A everywhere, grass B over it through a smooth mask: a small canvas with one pixel per tile
 // (alpha from a smooth noise, patches several tiles across), stretched over the tiles with smoothing, so the
-// patches fade into each other instead of stepping tile by tile. Both textures span 4 tiles, so they line up
-// again after the window moves by a whole super tile.
+// patches fade into each other instead of stepping tile by tile; then the dirt paths (drawPaths). Both grass
+// textures span 4 tiles. The ground never changes, so it is painted once into cached pieces (GROUND: cw x ch
+// screen px of the world, at a fixed place in world coordinates, with a pad px overlap so no seam shows), at the
+// render scale (screen px per world px, in steps of 0.25, at most GROUND.maxS), and each frame only draws the
+// pieces in view: a few image draws instead of filling the screen three times. The ring of pieces just outside the
+// view is painted ahead, one a frame, so walking seldom waits for one. The pieces in view and that ring are kept,
+// plus GROUND.spare more (the least recently drawn go first); a new render scale paints them again.
+const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5 };
+const groundCache = { s: 0, tick: 0, m: new Map() };
 let grassPatA = null, grassPatB = null; const GMASK = document.createElement('canvas'), GLAYER = document.createElement('canvas');
-function drawSurfaceGround(x0, x1, y0, y1) {
-  const m = G.map, sv = G.surf;
+function groundPiece(i, j, s) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
   if (!grassPatA) { grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
     for (const p of [grassPatA, grassPatB]) p.setTransform(new DOMMatrix().scale(4 / 512)); }
-  const tiles = () => { ctx.beginPath(); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.t[y * m.w + x] === T_FLOOR) ctx.rect(x, y, 1.02, 1.02); };
-  const T = ctx.getTransform();
-  ctx.save(); ctx.transform(HW, HH, -HW, HH, 0, 0); tiles(); ctx.fillStyle = grassPatA; ctx.fill(); ctx.restore();
+  const { cw, ch, pad } = GROUND, X0 = i * cw - pad, Y0 = j * ch - pad, w = Math.ceil((cw + 2 * pad) * s), h = Math.ceil((ch + 2 * pad) * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const T = new DOMMatrix().scale(s).translate(-X0, -Y0).multiply(new DOMMatrix([HW, HH, -HW, HH, 0, 0]));   // world tiles -> the piece's px
+  const tl = (X, Y) => [(X / HW + Y / HH) / 2, (Y / HH - X / HW) / 2];   // world screen px -> world tiles
+  const cs = [tl(X0, Y0), tl(X0 + cw + 2 * pad, Y0), tl(X0, Y0 + ch + 2 * pad), tl(X0 + cw + 2 * pad, Y0 + ch + 2 * pad)];
+  const x0 = Math.floor(Math.min(...cs.map(q => q[0]))) - 1, x1 = Math.ceil(Math.max(...cs.map(q => q[0]))) + 1;
+  const y0 = Math.floor(Math.min(...cs.map(q => q[1]))) - 1, y1 = Math.ceil(Math.max(...cs.map(q => q[1]))) + 1;
+  g.setTransform(T); g.fillStyle = grassPatA; g.fillRect(x0, y0, x1 - x0, y1 - y0);
   // the mask (one pixel per tile, plus a border so the edges smooth too)
   const nw = x1 - x0 + 3, nh = y1 - y0 + 3; if (GMASK.width !== nw || GMASK.height !== nh) { GMASK.width = nw; GMASK.height = nh; }
   const mc = GMASK.getContext('2d'), img = mc.createImageData(nw, nh);
-  for (let j = 0; j < nh; j++) for (let i = 0; i < nw; i++) { const v = vnoise(x0 - 1 + i + sv.ox + 0.5, y0 - 1 + j + sv.oy + 0.5, 7, 2);
-    img.data[(j * nw + i) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
+  for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) { const v = vnoise(x0 - 1 + ii + 0.5, y0 - 1 + jj + 0.5, 7, 2);
+    img.data[(jj * nw + ii) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
   mc.putImageData(img, 0, 0);
-  // grass B on a layer, cut to the mask, then onto the screen
-  if (GLAYER.width !== cv.width || GLAYER.height !== cv.height) { GLAYER.width = cv.width; GLAYER.height = cv.height; }
-  const lg = GLAYER.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, GLAYER.width, GLAYER.height);
-  lg.setTransform(T); lg.transform(HW, HH, -HW, HH, 0, 0); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+  // grass B on a layer, cut to the mask, then onto the piece
+  if (GLAYER.width < w || GLAYER.height < h) { GLAYER.width = Math.max(w, GLAYER.width); GLAYER.height = Math.max(h, GLAYER.height); }
+  const lg = GLAYER.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
+  lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
   lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GLAYER, 0, 0); ctx.restore();
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
+  drawPaths(g, T, x0, x1, y0, y1);
+  return c;
+}
+function drawSurfaceGround() {
+  const sv = G.surf, z = zoomNow(), s = Math.min(GROUND.maxS, Math.ceil(DPR * z * 4) / 4), [ox, oy] = iso(sv.ox, sv.oy);
+  if (s !== groundCache.s) { groundCache.m.clear(); groundCache.s = s; }
+  const { cw, ch, pad } = GROUND, t = ++groundCache.tick, hw = W / 2 / z + 8, hh = H / 2 / z + 8;
+  const i0 = Math.floor((G.camX + ox - hw) / cw), i1 = Math.floor((G.camX + ox + hw) / cw), j0 = Math.floor((G.camY + oy - hh) / ch), j1 = Math.floor((G.camY + oy + hh) / ch);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const key = i + ',' + j; let e = groundCache.m.get(key);
+    if (!e) { e = { c: groundPiece(i, j, s) }; groundCache.m.set(key, e); }
+    e.t = t; ctx.drawImage(e.c, i * cw - pad - ox, j * ch - pad - oy, cw + 2 * pad, ch + 2 * pad);
+  }
+  // one piece a frame in the ring just outside the view, painted ahead (a piece with a path takes several ms)
+  ring: for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const key = i + ',' + j, e = groundCache.m.get(key);
+    if (e) { e.t = t; continue; } groundCache.m.set(key, { c: groundPiece(i, j, s), t }); break ring; }
+  const max = (i1 - i0 + 3) * (j1 - j0 + 3) + GROUND.spare;
+  if (groundCache.m.size > max) [...groundCache.m].sort((a, b) => a[1].t - b[1].t).slice(0, groundCache.m.size - max).forEach(([k]) => groundCache.m.delete(k));
+}
+// The village's dirt paths (README, The surface: Paths): SURF.paths, world-tile polylines (rounded off once by
+// pathSmooth), w tiles wide, worn as a road ('worn'), a footpath ('mid') or a trail ('light'). Each is painted into
+// the ground's pieces (groundPiece) in layers, PATH_WEAR[wear]: [texture, width (+ the path's w), ragged edge (tiles
+// of noise added to the distance from the middle), soft edge (tiles), holes (a share where the grass shows
+// through)], the widest (the grassiest texture) first, so a path fades from grass through trodden grass into
+// bare dirt toward its middle, at any width. The mask is worked out on a grid of PATH_GRID px (blurry anyway, and
+// cheap), from the distance to the path's line and two octaves of value noise (pathNoise), then stretched over the
+// piece and the texture (4 tiles a texture, like the grass) cut to it.
+const PATH_WEAR = {
+  worn: [['light', 1.1, 0.6, 0.45, 0.35], ['mid', 0.3, 0.45, 0.35, 0.1], ['worn', -0.8, 0.4, 0.4, 0]],
+  mid: [['light', 0.8, 0.5, 0.35, 0.3], ['mid', 0.1, 0.4, 0.3, 0.06], ['worn', -0.55, 0.3, 0.25, 0.25]],
+  light: [['light', 0.6, 0.5, 0.4, 0.35], ['mid', -0.4, 0.35, 0.25, 0.42]] };
+const PATH_GRID = 4, pathPats = {}, PMASK = document.createElement('canvas');
+function pathSmooth(pts, n = 3) {   // Chaikin's corner cutting: the ends stay, the corners round off
+  for (let k = 0; k < n; k++) { const o = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      if (i > 0) o.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25]); if (i < pts.length - 2) o.push([ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]); }
+    o.push(pts[pts.length - 1]); pts = o; }
+  return pts;
+}
+let PATHS = null;   // SURF.paths smoothed, with their boxes
+function pathsReady() {
+  return PATHS || (PATHS = SURF.paths.map(p => { const pts = pathSmooth(p.pts), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+    return Object.assign({}, p, { pts, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }); }));
+}
+function pathDist(x, y, p) {   // tiles from (x, y) to path p's middle line
+  let best = 1e9; const q = p.pts;
+  for (let i = 0; i < q.length - 1; i++) { const [ax, ay] = q[i], [bx, by] = q[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    const t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0, ex = ax + t * dx - x, ey = ay + t * dy - y;
+    best = Math.min(best, ex * ex + ey * ey); }
+  return Math.sqrt(best);
+}
+// is world tile (x, y) on a path or within m tiles of its edge (chunkThings: nothing grows there)
+const onPath = (x, y, m) => pathsReady().some(p => x > p.box[0] - p.w - m - 1 && x < p.box[2] + p.w + m + 1 && y > p.box[1] - p.w - m - 1 && y < p.box[3] + p.w + m + 1
+  && pathDist(x + 0.5, y + 0.5, p) < p.w / 2 + m);
+const PNOISE = (() => { const r = srand(97), a = new Float32Array(256 * 256); for (let i = 0; i < a.length; i++) a[i] = r(); return a; })();
+function pathNoise(x, y) {   // smooth value noise over world tiles, 0-1: cells of 1.3 tiles, plus a third of cells of 0.4
+  const one = (x, y) => { const gx = Math.floor(x), gy = Math.floor(y), fx = x - gx, fy = y - gy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const v = (i, j) => PNOISE[((gy + j) & 255) * 256 + ((gx + i) & 255)];
+    return (v(0, 0) * (1 - sx) + v(1, 0) * sx) * (1 - sy) + (v(0, 1) * (1 - sx) + v(1, 1) * sx) * sy; };
+  return (one(x / 1.3, y / 1.3) * 0.75 + one(x / 0.4 + 57, y / 0.4 + 31) * 0.25);
+}
+function drawPaths(g, T, x0, x1, y0, y1) {
+  // the paths near this piece, each cut down to its segments near it (with a margin for the widest layer)
+  const near = pathsReady().map(p => { const m = p.w / 2 + 2.5, q = p.pts, pts = [];
+    for (let i = 0; i < q.length - 1; i++) { const [ax, ay] = q[i], [bx, by] = q[i + 1];
+      if (Math.max(ax, bx) + m > x0 && Math.min(ax, bx) - m < x1 && Math.max(ay, by) + m > y0 && Math.min(ay, by) - m < y1) pts.push([q[i], q[i + 1]]); }
+    return pts.length ? Object.assign({}, p, { segs: pts }) : null; }).filter(Boolean);
+  if (!near.length) return;
+  const W = g.canvas.width, H = g.canvas.height, grid = PATH_GRID * T.a / HW, mw = Math.ceil(W / grid), mh = Math.ceil(H / grid);   // (grid: PATH_GRID world px, whatever the scale)
+  const inv = T.inverse(), mask = PMASK; if (mask.width !== mw || mask.height !== mh) { mask.width = mw; mask.height = mh; }
+  const mc = mask.getContext('2d'), lay = GLAYER, lc2 = lay.getContext('2d');   // (GLAYER: groundPiece's, at least W x H)
+  // the world tile under each mask px, its noise and its distance to each path
+  const wx = new Float32Array(mw * mh), wy = new Float32Array(mw * mh), nz = new Float32Array(mw * mh), hz = new Float32Array(mw * mh);
+  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
+    wx[k] = inv.a * X + inv.c * Y + inv.e; wy[k] = inv.b * X + inv.d * Y + inv.f; nz[k] = pathNoise(wx[k], wy[k]); hz[k] = pathNoise(wx[k] * 2.1 + 13, wy[k] * 2.1 + 7); }
+  const dist = near.map(p => { const d = new Float32Array(mw * mh).fill(1e9);   // squared first
+    for (const [[ax, ay], [bx, by]] of p.segs) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+      for (let k = 0; k < d.length; k++) { const t = Math.max(0, Math.min(1, ((wx[k] - ax) * dx + (wy[k] - ay) * dy) / l)), ex = ax + t * dx - wx[k], ey = ay + t * dy - wy[k], v = ex * ex + ey * ey;
+        if (v < d[k]) d[k] = v; } }
+    for (let k = 0; k < d.length; k++) d[k] = Math.sqrt(d[k]);
+    return d; });
+  for (const tex of ['light', 'mid', 'worn']) {
+    const img = mc.createImageData(mw, mh), A = img.data; let i0 = mw, i1 = -1, j0 = mh, j1 = -1;   // (the box of what it covers)
+    near.forEach((p, pi) => { for (const [t, dw, rag, soft, holes] of PATH_WEAR[p.wear]) { if (t !== tex) continue;
+      const half = (p.w + dw) / 2, d = dist[pi];
+      for (let k = 0; k < d.length; k++) { if (d[k] > half + rag + soft) continue;
+        const e = d[k] + (nz[k] - 0.5) * 2 * rag;   // the ragged distance
+        let a = Math.max(0, Math.min(1, (half + soft - e) / (2 * soft)));
+        if (holes) a *= Math.max(0, Math.min(1, (hz[k] - holes) / 0.18 + 0.5));
+        const v = Math.round(a * 255); if (v > A[k * 4 + 3]) { A[k * 4 + 3] = v; const i = k % mw, j = (k - i) / mw;
+          if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; } } } });
+    if (i1 < 0) continue;
+    mc.clearRect(0, 0, mw, mh); mc.putImageData(img, 0, 0);
+    const rx = Math.max(0, Math.floor((i0 - 1) * grid)), ry = Math.max(0, Math.floor((j0 - 1) * grid)), rw = Math.min(W, Math.ceil((i1 + 2) * grid)) - rx, rh = Math.min(H, Math.ceil((j1 + 2) * grid)) - ry;
+    if (!pathPats[tex]) { pathPats[tex] = ctx.createPattern(IMG['path_' + tex], 'repeat'); pathPats[tex].setTransform(new DOMMatrix().scale(4 / 512)); }
+    lc2.globalCompositeOperation = 'source-over'; lc2.setTransform(1, 0, 0, 1, 0, 0); lc2.clearRect(rx, ry, rw, rh);
+    lc2.save(); lc2.beginPath(); lc2.rect(rx, ry, rw, rh); lc2.clip(); lc2.setTransform(T); lc2.fillStyle = pathPats[tex]; lc2.fillRect(x0, y0, x1 - x0, y1 - y0); lc2.restore();
+    lc2.globalCompositeOperation = 'destination-in'; lc2.imageSmoothingEnabled = true;
+    lc2.drawImage(mask, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lay, rx, ry, rw, rh, rx, ry, rw, rh);
+  }
 }
 const SURF_SHADOW = { bush: [22, 9, 0.3] };   // a bush's small contact shadow (its cast shadow: drawSurfShadow)
 // Cast shadows of the surface's small things (bushes, flowers, rocks, mushrooms, grass tufts), falling to the lower
@@ -2134,13 +2282,21 @@ function drawSurf(o) {   // trees (their trunk part), bushes, ground details, th
 // depth-sorted like any prop; the crown, drawn after everything (drawCrowns), always whole: it is sparse enough to
 // see the hero through it. BIGTREE_LAYERS (the sandbox) tints each layer to show the cut.
 let BIGTREE_LAYERS = false;
+// Each layer is copied out of the atlas once into a canvas of its own: the atlas is 7708 px tall, over the largest
+// texture many graphics chips take, and a draw from it can fall back to a slow path.
+const treeParts = new Map();
+function treePart(look, part, img, px, py, pw, ph) {
+  const key = look + '|' + part; let c = treeParts.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(img, px, py, pw, ph, 0, 0, pw, ph);
+  treeParts.set(key, c); return c;
+}
 const BIGTREE_TINT = { roots: '#e05a3a', trunk: '#4a8ce0', crown: '#5ad05a' };
 function drawBigTree(o, part) {
   const B = META.bigtrees && META.bigtrees[o.look], img = IMG.bigtrees; if (!B || !img) return;
   const [px, py, pw, ph, ox, oy] = B[part], k = B.s * (o.scale || 1), [sx, sy] = iso(o.x + 0.5 + (o.fx || 0), o.y + 0.5 + (o.fy || 0));
   ctx.save(); ctx.translate(sx, sy); if (o.flip) ctx.scale(-1, 1);
   if (BIGTREE_LAYERS) ctx.drawImage(tinted(img, px, py, pw, ph, BIGTREE_TINT[part]), ox * k, oy * k, pw * k, ph * k);
-  else ctx.drawImage(img, px, py, pw, ph, ox * k, oy * k, pw * k, ph * k);
+  else ctx.drawImage(treePart(o.look, part, img, px, py, pw, ph), ox * k, oy * k, pw * k, ph * k);
   ctx.restore();
 }
 // The trees' crowns, drawn after everything on the ground, so a hero under a tree is under its leaves: back to
@@ -2227,9 +2383,13 @@ const HOUSE_LOOKS = {
       ['tbench', 4, 2], ['ttable', 4, 3], ['tbench', 4, 4], ['tbench', 7, 2], ['ttable', 7, 3], ['tbench', 7, 4],
       ['tbench', 1, 4], ['ttable', 1, 5], ['tbench', 1, 6], ['mcrates', 0, 7], ['mbarrel', 9, 7], ['mbarrel', 9, 0]],
     hearth: [5, 0.6], windows: [[2.1, 8.3], [7.7, 8.3], [10.3, 2], [10.3, 4.3], [10.3, 6.5]],
+    // the sign over the door hangs above the walls' line, in front of the thatch: its board and the bolt of its
+    // bracket whole, the bracket's arm only where dark (the iron, not the thatch showing between its curls)
+    sign: { keep: [[[274, 550], [365, 548.8], [365, 621], [340, 632.5], [281, 620]], [[268, 515], [284, 515], [284, 530], [268, 530]]],
+      dark: [[[262.5, 513.8], [282.5, 513.8], [290, 527.5], [360, 526], [368.8, 530], [368.8, 558.8], [347.5, 558.8], [345, 546], [292.5, 547.5], [277.5, 535], [262.5, 533.8]]] },
     shadow: { wall: 215, grow: 0.06, apex: 520 } },
 };
-const HOUSE = { cap: 0.09, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0, panel: [24, 22] };   // panel: assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
+const HOUSE = { cap: 0.13, beamLen: 2.5, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0, panel: [24, 22] };   // panel: assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
 const houseLook = o => HOUSE_LOOKS[o.look || 'cottage'];
 const doorH = (v, t) => Array.isArray(v) ? v[0] + (v[1] - v[0]) * t : v;   // a door height (h0, h1) a share t from its west end
 // the floor's height (screen px): the doorway's sill, door.h0 picture px above the walls' base (the middle's)
@@ -2242,11 +2402,24 @@ function houseArt(o) {
   const base = x => cy - Math.abs(x - cx) * HH / HW, cut = x => base(x) - A.wallH;
   const westX = cx - o.nx * tw;
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const walls = mk(pw, ph), roof = mk(pw, ph), g = walls.getContext('2d'), r = roof.getContext('2d');
+  const walls = mk(pw, ph), roof = mk(pw, Math.min(ph, Math.ceil(cy - A.wallH + 2))), g = walls.getContext('2d'), r = roof.getContext('2d');   // (the roof: only the rows above the walls)
   g.save(); g.beginPath(); g.moveTo(0, cut(0)); g.lineTo(cx, cut(cx)); g.lineTo(pw, cut(pw)); g.lineTo(pw, ph); g.lineTo(0, ph); g.clip();
   g.drawImage(img, px, py, pw, ph, 0, 0, pw, ph); g.restore();
   r.save(); r.beginPath(); r.moveTo(0, 0); r.lineTo(pw, 0); r.lineTo(pw, cut(pw) + 1); r.lineTo(cx, cut(cx) + 1); r.lineTo(0, cut(0) + 1); r.clip();
   r.drawImage(img, px, py, pw, ph, 0, 0, pw, ph); r.restore();
+  if (A.sign) {   // a sign hanging above the walls' line (A.sign: picture px polygons): taken from the roof into the walls
+    const sc = mk(pw, ph), sg = sc.getContext('2d'), km = mk(pw, ph), kg = km.getContext('2d'), dm = mk(pw, ph), dg = dm.getContext('2d');
+    const poly = (c, ps) => { c.beginPath(); ps.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); c.fill(); };
+    A.sign.keep.forEach(ps => poly(kg, ps)); A.sign.dark.forEach(ps => poly(dg, ps));
+    const all = A.sign.keep.concat(A.sign.dark).flat(), bx = Math.floor(Math.min(...all.map(q => q[0]))), by = Math.floor(Math.min(...all.map(q => q[1])));
+    const bw = Math.ceil(Math.max(...all.map(q => q[0]))) - bx + 1, bh = Math.ceil(Math.max(...all.map(q => q[1]))) - by + 1;
+    sg.drawImage(img, px, py, pw, ph, 0, 0, pw, ph);
+    const P = sg.getImageData(bx, by, bw, bh), K = kg.getImageData(bx, by, bw, bh).data, Dk = dg.getImageData(bx, by, bw, bh).data, d = P.data;
+    for (let i = 0; i < d.length; i += 4) { const lum = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2], sat = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+      if (!(K[i + 3] > 127 || Dk[i + 3] > 127 && lum < 80 && sat < 40)) d[i + 3] = 0; }
+    sg.clearRect(0, 0, pw, ph); sg.putImageData(P, bx, by);
+    g.drawImage(sc, 0, 0); r.globalCompositeOperation = 'destination-out'; r.drawImage(sc, 0, 0); r.globalCompositeOperation = 'source-over';
+  }
   const xa = westX + D.a * tw, xb = westX + D.b * tw, lw = Math.round(xb - xa);
   const lh = Math.round(doorH(D.h1, 0.5) - doorH(D.h0, 0.5)), leaf = mk(lw, lh), l = leaf.getContext('2d');
   for (let u = 0; u < lw; u++) { const t = u / lw, h1 = doorH(D.h1, t), h0 = doorH(D.h0, t);   // unshear, a column at a time
@@ -2289,7 +2462,10 @@ function drawHousePiece(d) {
     const [[hx, hy], [ex, ey]] = doorLeaf(o), [sx, sy] = iso(hx, hy), [tx, ty] = iso(ex, ey), lw = A.leaf.width;
     ctx.save(); ctx.transform((tx - sx) / lw, (ty - sy) / lw, 0, f.k, sx, sy - doorH(L.door.h1, 0.5) * f.k);
     const sh = Math.sin((o.doorA || 0) * Math.PI / 2) * 0.35; if (sh > 0.01) ctx.filter = `brightness(${1 - sh})`;
-    ctx.drawImage(A.leaf, 0, 0); ctx.restore(); return;
+    ctx.drawImage(A.leaf, 0, 0); ctx.restore();
+    const [ax, ay] = iso(o.x + L.door.a, o.y + o.ny), [bx, by] = iso(o.x + L.door.b, o.y + o.ny), top = Math.min(ay, by) - doorH(L.door.h1, 0.5) * f.k;   // a click on the doorway: the door
+    if (o.doorRef) G.pick.push({ kind: 'obj', r: o.doorRef, x: Math.min(ax, bx), y: top, w: Math.abs(bx - ax), h: Math.max(ay, by) - top });
+    return;
   }
   ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, f.ox + L.east * f.k + 1e5, 2e5); ctx.clip();   // (see HOUSE_LOOKS: east)
   houseWallPiece(d, o, A, f); ctx.restore();
@@ -2300,10 +2476,10 @@ function houseWallPiece(d, o, A, f) {
     const a = d.side === 'sw' ? iso(o.x + i, o.y + NY) : iso(o.x + NX, o.y + i), b = d.side === 'sw' ? iso(o.x + i + 1, o.y + NY) : iso(o.x + NX, o.y + i + 1);
     let xl = Math.min(a[0], b[0]), xr = Math.max(a[0], b[0]);
     if (d.side === 'sw' && i === 0) xl -= 200; if (d.side === 'se' && i === 0) xr += 200;   // the west and east ends take the overhanging corners too
+    const u0 = Math.max(0, Math.floor((xl - f.ox) / f.k)), u1 = Math.min(f.pw, Math.ceil((xr - f.ox) / f.k));   // (only those columns of the picture)
+    houseCap(d.side, o, i, H);   // (first: a sign hanging above the walls' line hangs in front of it)
     ctx.save(); ctx.beginPath(); ctx.rect(xl, -1e5, xr - xl, 2e5); ctx.clip();
-    ctx.drawImage(A.walls, f.ox, f.oy, f.pw * f.k, f.ph * f.k); ctx.restore();
-    if (d.side === 'sw') houseCap([[o.x + i, o.y + NY], [o.x + i + 1, o.y + NY], [o.x + i + 1, o.y + NY - HOUSE.cap], [o.x + i, o.y + NY - HOUSE.cap]], H);
-    else houseCap([[o.x + NX, o.y + i], [o.x + NX, o.y + i + 1], [o.x + NX - HOUSE.cap, o.y + i + 1], [o.x + NX - HOUSE.cap, o.y + i]], H);
+    if (u1 > u0) ctx.drawImage(A.walls, u0, 0, u1 - u0, f.ph, f.ox + u0 * f.k, f.oy, (u1 - u0) * f.k, f.ph * f.k); ctx.restore();
     return;
   }
   // a back wall's inner face (one plaster panel per tile), shaded like the dungeon's faces, and its top
@@ -2317,13 +2493,27 @@ function houseWallPiece(d, o, A, f) {
   for (let y = T; y < T + mid; y += shh - T - B) { const hh = Math.min(shh - T - B, T + mid - y); ctx.drawImage(img, 0, T, sw, hh, 0, y, sw * 1.02, hh); }
   ctx.drawImage(img, 0, shh - B, sw, B, 0, yF - B, sw * 1.02, B);
   ctx.fillStyle = `rgba(0,0,0,${d.side === 'ne' ? SHADE_Y : SHADE_X})`; ctx.fillRect(0, 0, sw * 1.02, yF); ctx.restore();
-  if (d.side === 'ne') houseCap([[o.x + i, o.y], [o.x + i + 1, o.y], [o.x + i + 1, o.y - HOUSE.cap], [o.x + i, o.y - HOUSE.cap]], H);
-  else houseCap([[o.x, o.y + i], [o.x, o.y + i + 1], [o.x - HOUSE.cap, o.y + i + 1], [o.x - HOUSE.cap, o.y + i]], H);
+  houseCap(d.side, o, i, H);
 }
-function houseCap(pts, H) {   // a wall's top: a timber plate HOUSE.cap tiles thick at the walls' height, seen when the roof is gone
+// A wall's top, seen when the roof is gone: a beam HOUSE.cap tiles wide at the walls' height H along tile i of the
+// wall, its top face painted with assets/beam.webp (an oak beam's top, grain along its length, HOUSE.beamLen tiles
+// a picture), running on unbroken from tile to tile and round the corners; a dark line along each long edge. The
+// front walls' beams lie inside their outer faces, the back walls' outside their inner faces (the north corner's
+// square: the north-east wall's first tile).
+let beamPat = null;
+function houseCap(side, o, i, H) {
+  const c = HOUSE.cap, X = o.x, Y = o.y, NX = o.nx, NY = o.ny, alongX = side === 'sw' || side === 'ne';
+  const lo = side === 'sw' ? Y + NY - c : side === 'ne' ? Y - c : side === 'se' ? X + NX - c : X - c;   // the band across: lo .. lo + c
+  const a = (alongX ? X : Y) + i - (side === 'ne' && i === 0 ? c : 0), b = (alongX ? X : Y) + i + 1;   // along
+  if (!beamPat) { beamPat = ctx.createPattern(IMG.beam, 'repeat'); }
+  const k = HOUSE.beamLen / IMG.beam.width, kv = c / IMG.beam.height;
+  beamPat.setTransform(alongX ? new DOMMatrix([k, 0, 0, kv, 0, lo]) : new DOMMatrix([0, k, kv, 0, lo, 0]));
   ctx.save(); ctx.translate(0, -H); ctx.transform(HW, HH, -HW, HH, 0, 0);
-  ctx.beginPath(); for (const [x, y] of pts) ctx.lineTo(x, y); ctx.closePath();
-  ctx.fillStyle = '#4a3423'; ctx.fill(); ctx.lineWidth = 0.015; ctx.strokeStyle = 'rgba(214,180,130,0.45)'; ctx.stroke(); ctx.restore();
+  const P = (u, v) => alongX ? [u, v] : [v, u];
+  ctx.beginPath(); ctx.moveTo(...P(a, lo)); ctx.lineTo(...P(b, lo)); ctx.lineTo(...P(b, lo + c)); ctx.lineTo(...P(a, lo + c)); ctx.closePath();
+  ctx.fillStyle = beamPat; ctx.fill();
+  ctx.lineWidth = 0.016; ctx.strokeStyle = 'rgba(20,10,4,0.75)'; ctx.beginPath();
+  ctx.moveTo(...P(a, lo)); ctx.lineTo(...P(b, lo)); ctx.moveTo(...P(a, lo + c)); ctx.lineTo(...P(b, lo + c)); ctx.stroke(); ctx.restore();
 }
 function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), flat, at the floor's height (houseFloorE)
   const A = houseArt(o); A.floor.setTransform(new DOMMatrix().translate(o.x, o.y).scale(2 / 256));
@@ -2333,35 +2523,60 @@ function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), flat, at 
 function drawRoof(o) {   // the roof layer, after everything else (tree crowns still on top), at the house's fade
   const a = o.roofA == null ? 1 : o.roofA; if (a <= 0.01) return;
   const A = houseArt(o), f = houseFrame(o);
-  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(A.roof, f.ox, f.oy, f.pw * f.k, f.ph * f.k); ctx.restore();
+  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(A.roof, f.ox, f.oy, f.pw * f.k, A.roof.height * f.k); ctx.restore();
 }
 const inHouse = (o, x, y) => x > o.x && x < o.x + o.nx && y > o.y && y < o.y + o.ny;
-// Each frame on the surface: the roof fades out (HOUSE.roofT s) while the hero is inside, back in when out; the door
-// opens (HOUSE.doorT s) while anyone is within HOUSE.doorR tiles (+ half the doorway's width beyond one tile) of its
-// middle and shuts when nobody is. Shut, the doorway's edge stops sight (and arrows); open, nothing. Its edge never
-// stops walking: it opens as you come.
+// Each frame on the surface: the roof fades out (HOUSE.roofT s) while the hero is inside, back in when out. The door
+// and the plot's gates swing (HOUSE.doorT, FENCE.gateT s) toward their state: by default the state a click set
+// (doorClick; G.surf.doors keeps it while the hero is on the surface), shut at first; shut, the door's edge stops
+// walking and sight (and arrows), a gate's walking only; open, nothing. With the autoDoors option instead, a door
+// opens while anyone is within HOUSE.doorR tiles (+ half the doorway's width beyond one tile) of its middle and
+// shuts when nobody is (a gate: within FENCE.gateR + half its width), and a shut door's edge stops only sight (it
+// opens as you come) and a gate's nothing.
+function doorState(o) {   // the house's door and gates as clicked (G.surf.doors, by the house's world tile)
+  const k = o.wx + ',' + o.wy, D = G.surf.doors || (G.surf.doors = {});
+  return D[k] || (D[k] = { door: false, gates: (o.gates || []).map(() => false) });
+}
 function updateHouses(dt) {
   if (!G.map.surface) return;
-  const h = G.hero;
+  const h = G.hero, auto = OPT.autoDoors;
   for (const o of G.objects) if (o.type === 'house') {
-    const D = houseLook(o).door, R = HOUSE.doorR + (D.t1 - D.t0 - 1) / 2;
+    const D = houseLook(o).door, R = HOUSE.doorR + (D.t1 - D.t0 - 1) / 2, st = doorState(o);
     const want = inHouse(o, h.x, h.y) ? HOUSE.roofMin : 1, ra = o.roofA == null ? 1 : o.roofA;
     o.roofA = want < ra ? Math.max(want, ra - dt / HOUSE.roofT) : Math.min(want, ra + dt / HOUSE.roofT);
     const dx = o.x + (D.t0 + D.t1) / 2, dy = o.y + o.ny, near = e => e && Math.hypot(e.x - dx, e.y - dy) < R;
-    const open = G.heroes.some(near) || near(h) || G.monsters.some(m => !m.dead && near(m)) || G.objects.some(n => n.type === 'npc' && Math.hypot(n.fx - dx, n.fy - dy) < R);
+    const open = auto ? G.heroes.some(near) || near(h) || G.monsters.some(m => !m.dead && near(m)) || G.objects.some(n => n.type === 'npc' && Math.hypot(n.fx - dx, n.fy - dy) < R) : st.door;
     const da = o.doorA || 0;
     if (open && da === 0 || !open && da === 1) sfx('door', { x: dx, y: dy });
     o.doorA = open ? Math.min(1, da + dt / HOUSE.doorT) : Math.max(0, da - dt / HOUSE.doorT);
-    setEdges(G.map, o.x + D.t0, o.y + o.ny, o.x + D.t1, o.y + o.ny, o.doorA < 0.4 ? EDGE_SIGHT : 0);
-    for (const g of o.gates || []) {   // the plot's gates: the same, within FENCE.gateR tiles (+ half the gate's width)
+    setEdges(G.map, o.x + D.t0, o.y + o.ny, o.x + D.t1, o.y + o.ny, o.doorA >= 0.4 ? 0 : auto ? EDGE_SIGHT : EDGE_WALL);
+    (o.gates || []).forEach((g, gi) => {
       const [mx, my] = gateMid(o, g), r = FENCE.gateR + g.w / 2, by = (x, y) => Math.hypot(x - mx, y - my) < r;
-      const want = G.heroes.some(e => e && by(e.x, e.y)) || by(h.x, h.y) || G.monsters.some(m => !m.dead && by(m.x, m.y))
-        || G.objects.some(n => n.type === 'npc' && by(n.fx, n.fy));
+      const want = auto ? G.heroes.some(e => e && by(e.x, e.y)) || by(h.x, h.y) || G.monsters.some(m => !m.dead && by(m.x, m.y))
+        || G.objects.some(n => n.type === 'npc' && by(n.fx, n.fy)) : st.gates[gi];
       const ga = g.a || 0;
       if (want && ga === 0 || !want && ga === 1) sfx('door', { x: mx, y: my });
       g.a = want ? Math.min(1, ga + dt / FENCE.gateT) : Math.max(0, ga - dt / FENCE.gateT);
-    }
+      const { hx, hy, d0 } = gateAxes(o, g);
+      setEdges(G.map, hx, hy, hx + d0[0] * g.w, hy + d0[1] * g.w, auto || g.a >= 0.4 ? 0 : EDGE_FENCE);
+    });
   }
+}
+// What a click on a house's door or a gate takes (G.pick: drawHousePiece, drawFencePiece): a stand-in object per
+// door (o.doorRef) and gate (g.ref) whose spot (fx, fy) is half a tile from the middle of the doorway (the gap) on
+// the hero's side (inside the house or plot, or out), where the hero walks to before opening or shutting it (act0:
+// doorClick).
+function doorRefs(o) {
+  const D = houseLook(o).door, h = () => G.hero;
+  o.doorRef = { type: 'hdoor', house: o, get fx() { return o.x + (D.t0 + D.t1) / 2; }, get fy() { return o.y + o.ny + (inHouse(o, h().x, h().y) ? -0.5 : 0.5); } };
+  const inPlot = () => { const P = plotBox(o), e = h(); return e.x > P.x0 && e.x < P.x1 && e.y > P.y0 && e.y < P.y1; };
+  (o.gates || []).forEach((g, gi) => { const spot = () => { const [mx, my] = gateMid(o, g), { d1 } = gateAxes(o, g), k = inPlot() ? 0.5 : -0.5; return [mx + d1[0] * k, my + d1[1] * k]; };
+    g.ref = { type: 'gate', house: o, gi, get fx() { return spot()[0]; }, get fy() { return spot()[1]; } }; });
+}
+function doorClick(r) {
+  const st = doorState(r.house);
+  if (r.type === 'hdoor') st.door = !st.door; else st.gates[r.gi] = !st.gates[r.gi];
+  if (OPT.autoDoors) log('Doors and gates open by themselves (Options).', '#9a8f7a');
 }
 // A house's edge walls (buildSurfaceWindow): walls all round its footprint, the doorway's edges shut (sight only, see
 // updateHouses); its raised floor and the doorsteps' ramp; the tiles its look blocks outside (the cottage's
@@ -2371,16 +2586,16 @@ function houseEdges(map, o, objects) {
   setEdges(map, X, Y, X + NX, Y, EDGE_WALL); setEdges(map, X, Y, X, Y + NY, EDGE_WALL); setEdges(map, X + NX, Y, X + NX, Y + NY, EDGE_WALL);
   setEdges(map, X, Y + NY, X + D.t0, Y + NY, EDGE_WALL); setEdges(map, X + D.t1, Y + NY, X + NX, Y + NY, EDGE_WALL);
   setEdges(map, X + D.t0, Y + NY, X + D.t1, Y + NY, EDGE_SIGHT);
-  plotEdges(map, o);
+  plotEdges(map, o); doorRefs(o);
   const e = houseFloorE(o);   // the raised floor, and the steps down from the doorway (the painted ones: steps)
   setElev(map, X, Y, X + NX, Y + NY, e);
   for (let x = D.t0; x < D.t1; x++) setRamp(map, X + x, Y + NY, 'y', L.steps[0], L.steps[1], e, 0);
   const ok = (x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
   for (const [bx, by] of L.blocked) if (ok(X + bx, Y + by)) map.block[(Y + by) * map.w + X + bx] = 1;
-  for (const [type, fx, fy] of L.furniture) {
-    const x = X + fx, y = Y + fy, n = FURN[type] ? FURN[type].L : 1; if (!ok(x, y)) continue;
+  for (const [type, fx, fy] of L.furniture.concat(o.plot && o.plot.props || [])) {   // (and the plot's: its garden)
+    const x = X + fx, y = Y + fy; if (!ok(x, y)) continue;
     objects.push({ type, x, y, used: false, block: type !== 'mrug', decor: true, house: o });
-    if (type !== 'mrug') for (let i = 0; i < n; i++) if (ok(x + i, y)) map.block[y * map.w + x + i] = 1;   // (a long piece: L tiles along x)
+    if (type !== 'mrug') for (const [bx, by] of furnTiles(type, x, y)) if (ok(bx, by)) map.block[by * map.w + bx] = 1;   // (a long piece: L tiles along x)
   }
 }
 // The plot fence (README, The surface: Houses, The plot fence): a rail fence on the lines of the house's plot
@@ -2467,6 +2682,8 @@ function drawFencePiece(d) {
   ctx.save(); ctx.transform((tx - sx) / gw, (ty - sy) / gw, 0, k, sx, sy - gh * k + 1);
   const sh = Math.sin((g.a || 0) * Math.PI / 2) * 0.3 + (g.d === 'x' ? SHADE_Y : SHADE_X) * FENCE.shade * (1 - (g.a || 0));
   ctx.drawImage(fenceImg(1 - sh), gx, gy, gw, gh, 0, 0, gw, gh); ctx.restore();
+  if (g.ref) { const { hx: ax, hy: ay, d0 } = gateAxes(d.o, g), [px, py] = iso(ax, ay), [qx, qy] = iso(ax + d0[0] * g.w, ay + d0[1] * g.w), top = Math.min(py, qy) - gh * k;   // a click on the gap: the gate
+    G.pick.push({ kind: 'obj', r: g.ref, x: Math.min(px, qx), y: top, w: Math.max(8, Math.abs(qx - px)), h: Math.max(py, qy) - top }); }
 }
 // Drawing order near a house: everything within 1.5 tiles of its footprint (characters, items, props, arrows) and the
 // house's pieces are sorted by their boxes on the map instead of by x + y (one depth can't place things on both sides
@@ -4069,6 +4286,7 @@ function act0(ref, other = false) {
     return;
   }
   const o = ref.r;
+  if (o.type === 'hdoor' || o.type === 'gate') { doorClick(o); return; }
   switch (o.type) {
     case 'door':   // opens a closed door, closes an open one (not while anyone stands in its doorway)
       if (o.open && doorBusy(o)) { log('Something is in the way.', '#a99c86'); return; }
@@ -4395,6 +4613,8 @@ function buildUI() {
       if (key === 'voice' && VOICE) VOICE.gain.setTargetAtTime(volGain(VOL.voice), AC.currentTime, 0.03); saveVol(); });
     el.addEventListener('change', () => { if (key === 'fx') sfx('gold'); if (key === 'voice') speak(incantClip(G && G.hero)); el.blur(); });
   }
+  $('optAutoDoors').checked = OPT.autoDoors;
+  $('optAutoDoors').addEventListener('change', e => { OPT.autoDoors = e.target.checked; saveOpt(); e.target.blur(); });
   // a hover tooltip follows the real mouse only (not the mouse events a browser makes up from touches), and
   // closes as soon as the mouse is no longer over the element that opened it
   document.addEventListener('pointermove', e => {
@@ -6028,7 +6248,7 @@ function render() {
   if (lk) drawLake(lk, baseT, dl);
   // floor (affine iso transform + texture pattern); the surface has grass instead. Beside a lake the floor is
   // drawn on the water tiles too (a rounded shore leaves dry corners on them), minus the lake's outline
-  if (m.surface) drawSurfaceGround(x0, x1, y0, y1); else {
+  if (m.surface) drawSurfaceGround(); else {
   ctx.save();
   if (lk) { const cut = new Path2D(); cut.rect(-1e5, -1e5, 2e5, 2e5); cut.addPath(m.lake.path); ctx.clip(cut, 'evenodd'); }
   ctx.save(); ctx.transform(HW, HH, -HW, HH, 0, 0);
@@ -6075,15 +6295,15 @@ function render() {
 
   // lighting
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over';
-  lctx.clearRect(0, 0, lc.width, lc.height); lctx.fillStyle = m.surface ? 'rgba(6,10,26,0.62)' : 'rgba(3,1,5,0.93)'; lctx.fillRect(0, 0, lc.width, lc.height);   // the surface: a moonlit night
+  lctx.setTransform(LIGHT_S, 0, 0, LIGHT_S, 0, 0); lctx.globalCompositeOperation = 'source-over';
+  lctx.clearRect(0, 0, cv.width, cv.height); lctx.fillStyle = m.surface ? 'rgba(6,10,26,0.62)' : 'rgba(3,1,5,0.93)'; lctx.fillRect(0, 0, cv.width, cv.height);   // the surface: a moonlit night
   lctx.globalCompositeOperation = 'destination-out';
   const toDev = (wx, wy, lift = 0) => { const [X, Y] = isoE(wx, wy); return [((X - G.camX) * z + W / 2) * DPR, ((Y - lift - G.camY) * z + H / 2) * DPR]; };   // (on the raised floor there: elevAt)
   const lit = [];   // every light, mirrored into a lake in view afterwards (a light lights its own reflection)
   const hole = (wx, wy, rad, str, lift = 0, mirror = false) => {
     if (!mirror) lit.push([wx, wy, rad, str, lift]);
     const [X, Y] = toDev(wx, wy, lift), r = rad * HW * 1.42 * z * DPR;
-    if (X < -r || Y < -r || X > lc.width + r || Y > lc.height + r) return;
+    if (X < -r || Y < -r || X > cv.width + r || Y > cv.height + r) return;
     lctx.save(); lctx.translate(X, Y); lctx.scale(1, 0.62);
     const gr = lctx.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(0,0,0,${str})`); gr.addColorStop(0.5, `rgba(0,0,0,${str * 0.8})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
     lctx.fillStyle = gr; lctx.beginPath(); lctx.arc(0, 0, r, 0, 7); lctx.fill(); lctx.restore();
@@ -6110,11 +6330,11 @@ function render() {
     if (p.t < 1.6) hole(p.ox, p.oy, FROST.mon + 1, 0.95 * Math.exp(-p.t / 0.5), 0);
   }
   if (lk) {
-    lctx.save(); lctx.setTransform(...baseT); lctx.translate(0, LAKE.drop); lctx.clip(m.lake.path); lctx.clip(lk.vis); lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.save(); lctx.setTransform(...baseT.map(v => v * LIGHT_S)); lctx.translate(0, LAKE.drop); lctx.clip(m.lake.path); lctx.clip(lk.vis); lctx.setTransform(LIGHT_S, 0, 0, LIGHT_S, 0, 0);
     for (const [wx, wy, rad, str, lift] of lit) hole(wx, wy, rad * 0.85, str * Math.min(1, LAKE.refl * 1.2), -(lift + 2 * LAKE.drop), true);
     lctx.restore();
   }
-  ctx.drawImage(lc, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(lc, 0, 0, cv.width, cv.height);
   if (lk) drawLakeLights(lk, baseT);
   ctx.globalCompositeOperation = 'lighter';
   if (m.surface) for (const o of G.objects) if (o.type === 'house' && o.roofA < 1) {   // warm firelight over the room while the roof is off
@@ -6155,7 +6375,7 @@ function render() {
   if (G.hover && G.hover.kind === 'obj') {
     const o = G.hover.r, [cx, cy] = objCenter(o), [sx, sy] = iso(cx, cy);
     // (only the keeper's own look picks a keeper name: doors have a look too)
-    const label = { portal: o.type === 'portal' ? (G.rift ? 'Portal — back to the surface' : 'Rift Portal — The Rift of ' + currentRealm().name + (currentRealm().pvp ? ' (blades drawn)' : '')) : '', cryptdoor: 'Crypt Entrance — Depth 1', keeper: o.type === 'keeper' && KEEPERS[o.look] ? KEEPERS[o.look].name + ', Keeper of the Crypt' : '', chest: o.boss ? "Guardian's Chest" : 'Chest', satchel: 'Satchel', door: 'Door', urn: 'Funeral Urn', bones: 'Bones', gold: o.amount + ' Gold', stairs: 'Stairs Down — Depth ' + (G.depth + 1), npc: o.type === 'npc' ? npcName(o, o.char) : '' }[o.type];
+    const label = { portal: o.type === 'portal' ? (G.rift ? 'Portal — back to the surface' : 'Rift Portal — The Rift of ' + currentRealm().name + (currentRealm().pvp ? ' (blades drawn)' : '')) : '', cryptdoor: 'Crypt Entrance — Depth 1', keeper: o.type === 'keeper' && KEEPERS[o.look] ? KEEPERS[o.look].name + ', Keeper of the Crypt' : '', chest: o.boss ? "Guardian's Chest" : 'Chest', satchel: 'Satchel', door: 'Door', urn: 'Funeral Urn', bones: 'Bones', gold: o.amount + ' Gold', stairs: 'Stairs Down — Depth ' + (G.depth + 1), npc: o.type === 'npc' ? npcName(o, o.char) : '', hdoor: 'Door', gate: o.type === 'gate' && o.house.gates[o.gi].kind === 'field' ? 'Field Gate' : 'Gate' }[o.type];
     ctx.font = '14px Cinzel, serif'; const tw = ctx.measureText(label).width + 12;
     ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillRect(sx - tw / 2, G.hover.y - 22, tw, 19); ctx.fillStyle = '#e8dcc4'; ctx.fillText(label, sx, G.hover.y - 8);
   }
@@ -6442,16 +6662,23 @@ function drawRuneCircle(r) {
 // middle of its row of tiles or (back) against the row's north-east side. Its box (furnBox) sorts it and its tiles
 // block; its picture spans its footprint's diamond (its bottom on the footprint's south corner).
 const FURN = { tbench: { a: [0, 0, 235, 190], L: 2, D: 0.45 }, ttable: { a: [237, 0, 269, 195], L: 2, D: 0.8 },
-  tcounter: { a: [508, 0, 370, 247], L: 3, D: 0.85 }, thearth: { a: [880, 0, 269, 214], L: 2, D: 0.8, back: true } };
+  tcounter: { a: [508, 0, 370, 247], L: 3, D: 0.85 }, thearth: { a: [880, 0, 269, 214], L: 2, D: 0.8, back: true },
+  // the cottage's garden (its plot's props): assets/garden.webp (tools/village_art.py) at 1.5 atlas px a game px
+  gcabbage: { img: 'garden', s: 1.5, a: [0, 0, 288, 185], L: 3, D: 1, back: true }, gcarrot: { img: 'garden', s: 1.5, a: [290, 0, 288, 195], L: 3, D: 1, back: true },
+  gpumpkin: { img: 'garden', s: 1.5, a: [580, 0, 288, 188], L: 3, D: 1, back: true }, gbeans: { img: 'garden', s: 1.5, a: [436, 197, 288, 266], L: 3, D: 1, back: true },
+  gwell: { img: 'garden', s: 1.5, a: [0, 197, 288, 347], L: 2, D: 2, back: true }, gscarecrow: { img: 'garden', s: 1.5, a: [290, 197, 144, 196], L: 1, D: 1, back: true } };
+// the tiles a piece stands on (blocked): L along x, and ceil(D) rows when it fills whole tiles (back), else its own row
+const furnTiles = (type, x, y) => { const F = FURN[type], out = []; if (!F) return [[x, y]];
+  for (let j = 0; j < (F.back ? Math.ceil(F.D) : 1); j++) for (let i = 0; i < F.L; i++) out.push([x + i, y + j]); return out; };
 function furnBox(o) {
   const F = FURN[o.type], y0 = F.back ? o.y : o.y + 0.5 - F.D / 2;
   return { x0: o.x, x1: o.x + F.L, y0, y1: y0 + F.D };
 }
 function drawFurn(o) {
-  const F = FURN[o.type], b = furnBox(o), [px, py, pw, ph] = F.a, w = pw / 2, hh = ph / 2;
+  const F = FURN[o.type], b = furnBox(o), [px, py, pw, ph] = F.a, s = F.s || 2, w = pw / s, hh = ph / s;
   const [lx] = iso(b.x0, b.y1), [, by] = iso(b.x1, b.y1);
-  for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15, 0.4, 0.5); }
-  ctx.drawImage(IMG.tavernprops, px, py, pw, ph, lx, by - hh + 2, w, hh);
+  for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15 * Math.min(2, F.D / 0.8), 0.4, 0.5); }
+  ctx.drawImage(IMG[F.img || 'tavernprops'], px, py, pw, ph, lx, by - hh + 2, w, hh);
   if (o.type === 'thearth') {   // the fire: flickering sparks rising from the logs
     const [fx, fy] = iso(b.x0 + F.L / 2, b.y0 + F.D * 0.55);
     for (let i = 0; i < 5; i++) { const t = (G.time * 0.8 + i * 0.21) % 1;
@@ -6755,6 +6982,8 @@ function updateMinimap() {
   mctx.setTransform(s, s / 2, -s, s / 2, ox, oy);
   if (m.surface) {   // the surface: grass, trees and bushes, the crypt
     mctx.fillStyle = '#1f2a1b'; mctx.fillRect(0, 0, m.w, m.h);
+    mctx.lineCap = mctx.lineJoin = 'round'; mctx.strokeStyle = '#4a3d29';   // the paths
+    for (const p of pathsReady()) { mctx.lineWidth = p.w; mctx.beginPath(); for (const [x, y] of p.pts) mctx.lineTo(x - G.surf.ox, y - G.surf.oy); mctx.stroke(); }
     for (const o of G.objects) { if (o.type === 'bigtree' || o.type === 'bush') { mctx.fillStyle = o.type === 'bush' ? '#2c3a24' : '#0d160b'; mctx.fillRect(o.x, o.y, 1, 1); }
       else if (o.type === 'crypt') { mctx.fillStyle = '#8a8378'; mctx.fillRect(o.x, o.y, SURF.cryptN, SURF.cryptN); }
       else if (o.type === 'house') { mctx.fillStyle = '#9a7a4e'; mctx.fillRect(o.x, o.y, o.nx, o.ny);
@@ -7286,7 +7515,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=200'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=207'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

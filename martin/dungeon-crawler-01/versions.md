@@ -9,9 +9,25 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v207 — village paths, the cottage's garden, faster surface (2026-12-03)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 207`)*
+
+- Dirt paths: a road past the tavern's door running east and west, a cattle track up to the cottage's livestock
+  gate, a footpath from the cottage's door out of its garden gate, and a trail from the crypt. Three new dirt
+  textures (well-trodden, footpath, lightly worn), blended into the grass with ragged, patchy edges at any width.
+- The cottage's fence moves 10 tiles out on its north-west side, and the new space holds a vegetable garden
+  (cabbage, carrot and leek, pumpkin and bean-pole beds, a scarecrow) and a stone well.
+- Doors and fence gates open and shut with a click (a shut one blocks the way); the old opening-by-themselves is an
+  option (Options, in the equipment overlay).
+- The walls' tops, seen with the roof gone, are an oak beam now instead of flat planks.
+- The tavern's sign stays up, whole, when the roof fades.
+- The surface draws much faster: the grass is painted once into cached pieces, the light layer is at half
+  resolution, the trees' sheet is split, and houses draw only the parts of their pictures they need.
+
 ## v206 — the tavern's furniture (2026-12-02)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 206`)*
+Commit: da26549
 
 - New furniture for the tavern: benches, tables with tankards of ale, a bar counter with a keg, and a stone hearth
   with a fire and a cauldron, under the chimney, its sparks rising.
