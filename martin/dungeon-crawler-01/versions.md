@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v208 — gates stay open, a smaller well (2026-12-03)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 208`)*
+
+- An open gate or door no longer swings shut and open again when the hero walks through it and the surface's
+  window moves (the house is made again with its gates and door as they were left).
+- The cottage's well is smaller: one tile, its picture about 1.4 tiles wide (was 2 × 2).
+
 ## v207 — village paths, the cottage's garden, faster surface (2026-12-03)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 207`)*
+Commit: 935a475
 
 - Dirt paths: a road past the tavern's door running east and west, a cattle track up to the cottage's livestock
   gate, a footpath from the cottage's door out of its garden gate, and a trail from the crypt. Three new dirt

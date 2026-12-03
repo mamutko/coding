@@ -520,7 +520,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 207;
+const VERSION = 208;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2586,6 +2586,7 @@ function houseEdges(map, o, objects) {
   setEdges(map, X, Y, X + NX, Y, EDGE_WALL); setEdges(map, X, Y, X, Y + NY, EDGE_WALL); setEdges(map, X + NX, Y, X + NX, Y + NY, EDGE_WALL);
   setEdges(map, X, Y + NY, X + D.t0, Y + NY, EDGE_WALL); setEdges(map, X + D.t1, Y + NY, X + NX, Y + NY, EDGE_WALL);
   setEdges(map, X + D.t0, Y + NY, X + D.t1, Y + NY, EDGE_SIGHT);
+  if (!OPT.autoDoors && doorState(o).door) o.doorA = 1;   // (the door too)
   plotEdges(map, o); doorRefs(o);
   const e = houseFloorE(o);   // the raised floor, and the steps down from the doorway (the painted ones: steps)
   setElev(map, X, Y, X + NX, Y + NY, e);
@@ -2633,9 +2634,10 @@ function fenceSpans(o) {
   for (let y = P.y0; y < P.y1; y++) for (const x of [P.x0, P.x1]) if (!gap.has(x + ',' + y + 'y')) out.push([x, y, x, y + 1]);
   return out;
 }
-function plotEdges(map, o) {   // (houseEdges) the fence's edge walls; the gates get their state (shut) for this visit
-  if (!o.plot) return;
-  o.gates = o.plot.gates.map(g => Object.assign({}, g, { a: 0 }));
+function plotEdges(map, o) {   // (houseEdges) the fence's edge walls; the gates as they were left (doorState: an
+  if (!o.plot) return;           // open one stays open when the window moves and the house is made again)
+  const st = OPT.autoDoors ? null : doorState(o);
+  o.gates = o.plot.gates.map((g, gi) => Object.assign({}, g, { a: st && st.gates[gi] ? 1 : 0 }));
   for (const [x0, y0, x1, y1] of fenceSpans(o)) setEdges(map, x0, y0, x1, y1, EDGE_FENCE);
 }
 // the fence's pieces for boxSort: rails (t 13, no width, like the house's walls), posts (t 14, at the tile corners
@@ -6660,13 +6662,14 @@ function drawRuneCircle(r) {
 // The tavern's furniture (README, The surface: Houses): long pieces in assets/tavernprops.webp (tools/tavern_props.py),
 // [x, y, w, h] in the atlas (2 atlas px a game px), each lying along x from its tile: L tiles long, D deep, in the
 // middle of its row of tiles or (back) against the row's north-east side. Its box (furnBox) sorts it and its tiles
-// block; its picture spans its footprint's diamond (its bottom on the footprint's south corner).
+// block; its picture spans its footprint's diamond (its bottom on the footprint's south corner), or (c) is centred
+// on it, overhanging (the well: one tile, its picture about 1.4 tiles wide).
 const FURN = { tbench: { a: [0, 0, 235, 190], L: 2, D: 0.45 }, ttable: { a: [237, 0, 269, 195], L: 2, D: 0.8 },
   tcounter: { a: [508, 0, 370, 247], L: 3, D: 0.85 }, thearth: { a: [880, 0, 269, 214], L: 2, D: 0.8, back: true },
   // the cottage's garden (its plot's props): assets/garden.webp (tools/village_art.py) at 1.5 atlas px a game px
   gcabbage: { img: 'garden', s: 1.5, a: [0, 0, 288, 185], L: 3, D: 1, back: true }, gcarrot: { img: 'garden', s: 1.5, a: [290, 0, 288, 195], L: 3, D: 1, back: true },
   gpumpkin: { img: 'garden', s: 1.5, a: [580, 0, 288, 188], L: 3, D: 1, back: true }, gbeans: { img: 'garden', s: 1.5, a: [436, 197, 288, 266], L: 3, D: 1, back: true },
-  gwell: { img: 'garden', s: 1.5, a: [0, 197, 288, 347], L: 2, D: 2, back: true }, gscarecrow: { img: 'garden', s: 1.5, a: [290, 197, 144, 196], L: 1, D: 1, back: true } };
+  gwell: { img: 'garden', s: 2.1, a: [0, 197, 288, 347], L: 1, D: 1, back: true, c: true }, gscarecrow: { img: 'garden', s: 1.5, a: [290, 197, 144, 196], L: 1, D: 1, back: true } };
 // the tiles a piece stands on (blocked): L along x, and ceil(D) rows when it fills whole tiles (back), else its own row
 const furnTiles = (type, x, y) => { const F = FURN[type], out = []; if (!F) return [[x, y]];
   for (let j = 0; j < (F.back ? Math.ceil(F.D) : 1); j++) for (let i = 0; i < F.L; i++) out.push([x + i, y + j]); return out; };
@@ -6676,7 +6679,7 @@ function furnBox(o) {
 }
 function drawFurn(o) {
   const F = FURN[o.type], b = furnBox(o), [px, py, pw, ph] = F.a, s = F.s || 2, w = pw / s, hh = ph / s;
-  const [lx] = iso(b.x0, b.y1), [, by] = iso(b.x1, b.y1);
+  const [, by] = iso(b.x1, b.y1), lx = F.c ? (iso(b.x0, b.y1)[0] + iso(b.x1, b.y0)[0] - w) / 2 : iso(b.x0, b.y1)[0];   // (c: centred, wider than its tile)
   for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15 * Math.min(2, F.D / 0.8), 0.4, 0.5); }
   ctx.drawImage(IMG[F.img || 'tavernprops'], px, py, pw, ph, lx, by - hh + 2, w, hh);
   if (o.type === 'thearth') {   // the fire: flickering sparks rising from the logs
@@ -7515,7 +7518,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=207'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=208'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

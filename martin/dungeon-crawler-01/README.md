@@ -965,7 +965,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     *Door*): the hero walks to the spot half a tile from the doorway's middle on their side, inside or out (a stand-in object,
     `o.doorRef`, `type: 'hdoor'`, whose `fx`, `fy` follow where the hero is; `doorRefs`) and opens or shuts it there
     (`doorClick`, from `act0`). Doors start shut, and each door's and gate's state is kept while the hero stays on the
-    surface (`G.surf.doors`, by the house's world tile: `doorState`). The door swings 95° into the house about its
+    surface (`G.surf.doors`, by the house's world tile: `doorState`). When the window moves and the house is made
+    again, an open door or gate starts fully open (`houseEdges`, `plotEdges`), so it doesn't swing shut and open
+    again as the hero walks through. The door swings 95° into the house about its
     west hinge over `HOUSE.doorT` = 0.45 s (`updateHouses`, each frame on the surface), with the door sound (latch,
     creak) as it starts to open or close. While shut (under 40 % open) the doorway's edge stops walking, sight,
     arrows, bolts and fire bombs (`EDGE_WALL`); open, nothing. With the option **Doors and gates open by
@@ -1001,8 +1003,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     north-west side. The garden (`plot.props`: `FURN` pieces from `assets/garden.webp`, placed and blocking like the
     furniture, sorted with the house): four rows of raised beds, 3 × 1 tiles each, two to a row with a walk between
     (x −11 and −7; rows y −1, 1, 3 and 5): **cabbages**, **carrots and leeks**, **pumpkins** and **bean poles**,
-    each twice; a **scarecrow** (1 × 1) at (−9, 7) among them, and the **well** (2 × 2, a round fieldstone well with a
-    shingle roof, a crank, rope and bucket) at (−2, 6), beside the door's path. Its tile edges are **edge walls** of the fence kind
+    each twice; a **scarecrow** (1 × 1) at (−9, 7) among them, and the **well** (1 × 1, a round fieldstone well with a
+    shingle roof, a crank, rope and bucket, drawn at 2.1 atlas px a game px and centred on its tile, `c`: about
+    1.4 tiles wide, overhanging it) at (−2, 6), beside the door's path. Its tile edges are **edge walls** of the fence kind
     (`EDGE_FENCE`: they stop walking, not sight, arrows or blows; `plotEdges`, from `houseEdges`), except its
     **gates**' (`plot.gates`: hinge, the line's direction, width, kind): a **garden gate** (1 tile, a boarded leaf
     with a Z brace, strap hinges and a latch) in the south-west line at x 2–3, in line with the door, and a
