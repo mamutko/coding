@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v216 — walls' tops painted ahead and nicer (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 216`)*
+
+- The houses' wall tops (the oak beams) are painted once into layers at screen resolution, no longer filled and
+  stroked every frame. They show only while the roof is off, at the roof's fade.
+- Nicer beams: a bit wider, rounded off by a shade across them, scarf joints with pegs every few tiles, and lapped
+  corners.
+- The back walls' inner faces are painted ahead too, and skipped while the roof is on. The wall strips are drawn
+  without clipping. By the cottage a frame takes about 184 draws and fills instead of 324.
+
 ## v215 — roots, ground shadows and crowns painted ahead (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 215`)*
+Commit: 40135ed
 
 - On the surface, what never moves is painted once instead of drawn every frame. The ground's pieces now also
   hold the big trees' roots and cast shadows, the shadows of bushes, ground details and buildings, flowers, rocks

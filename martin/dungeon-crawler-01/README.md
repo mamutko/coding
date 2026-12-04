@@ -1111,21 +1111,29 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       the walls;
     - **the door leaf**: the painted door, unsheared (column by column) into a rectangle (the cottage's 45 × 103 px).
     The drawn pieces (`housePieces`, `drawHousePiece`):
-    - **front wall strips**, one per tile edge of the south-west and south-east walls: the walls canvas clipped to the
-      screen columns over that edge (only those columns of the picture are drawn; the end strips also take the
-      corners overhanging the footprint), with a **wall top** (`houseCap`, drawn first, so a hanging sign is in
-      front of it): a beam 0.13 tiles wide (`HOUSE.cap`) at the walls' height, inward, its top face painted with
-      `assets/beam.webp` (an old hand-hewn oak beam seen from above, its grain along its length, 2.5 tiles a
-      picture, `HOUSE.beamLen`), running on unbroken from tile to tile, a dark line along each long edge;
-    - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: one plaster-and-timber
-      panel of `assets/housewall.jpg` per tile, from the raised floor up to the walls' top (the north corner's square
-      of beam: the north-east wall's first tile): its top beam and bottom
-      sill whole (`HOUSE.panel`: 24 and 22 px of the picture), the plaster between cut to fit (at the
-      cottage's scale everywhere: on the tavern's taller walls the plaster between is longer), shaded like the dungeon's wall faces (42 %
-      north-east, 18 % north-west), with a wall top outward;
+    - **front wall strips**, one per tile edge of the south-west and south-east walls: the screen columns over that
+      edge of the walls canvas, one upright draw (the end strips also take the corners overhanging the footprint);
+      while the roof is not whole, first the same columns of the **walls' tops** (`houseLayer` 'top'), at the
+      roof's fade (so they never show under the roof, and a hanging sign stays in front of them);
+    - **back walls' inner faces**, one per tile edge of the north-east and north-west walls: the screen columns over
+      that edge of the back walls' layer (`houseLayer` 'back'), only while the roof is not whole (under it they
+      can't be seen), at the roof's fade. The layer holds one plaster-and-timber panel of `assets/housewall.jpg` per
+      tile, from the raised floor up to the walls' top: its top beam and bottom sill whole (`HOUSE.panel`: 24 and
+      22 px of the picture), the plaster between cut to fit (at the cottage's scale everywhere: on the tavern's taller
+      walls the plaster between is longer), shaded like the dungeon's wall faces (42 % north-east, 18 % north-west),
+      with the back walls' tops.
+    - **Walls' tops** (`paintBeams`): an oak beam `HOUSE.cap` = 0.17 tiles wide at the walls' height along each
+      wall, the front walls' inside their outer faces, the back walls' outside their inner faces, each whole from
+      corner to corner: its top face painted with `assets/beam.webp` (an old hand-hewn oak beam seen from above, its
+      grain along its length, 2.5 tiles a picture, `HOUSE.beamLen`), rounded off by a shade across it (lit on its
+      outer edge, darker toward the inside), a fine light line along the outer edge and a dark one along each edge,
+      a scarf joint (a slanted seam with two pegs) about every 3 tiles, and at the corners the beams lapped over each
+      other (the later one's end a seam with a peg). Both layers (`houseLayer`) are painted once per look and render
+      scale (the screen's px a world px, rounded up to a half, at most 2), in house px from its north corner; the
+      tops used to be filled and stroked every frame, about 80 fills by the cottage.
     - **the door leaf** on its hinge at the doorway's west end, turned by the door's swing (`doorLeaf`), darkened up to
       35 % as it turns.
-    All are clipped at the painted east corner (the look's `east`: the cottage's 447 px, 10 px short of the
+    All stop at the painted east corner (the look's `east`: the cottage's 447 px, 10 px short of the
     footprint's corner, as the painting isn't quite symmetric; the tavern's 1131), so the back wall doesn't show past it.
     - **The floor** (`drawHouseFloor`): the plank texture `assets/housefloor.jpg`, 2 tiles a repeat, anchored to the
       house, darkened 28 %, over the footprint at the floor's height, drawn with the ground after the house's cast shadow (so the shadow

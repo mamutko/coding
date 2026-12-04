@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 215;
+const VERSION = 216;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2539,7 +2539,7 @@ const HOUSE_LOOKS = {
       dark: [[[262.5, 513.8], [282.5, 513.8], [290, 527.5], [360, 526], [368.8, 530], [368.8, 558.8], [347.5, 558.8], [345, 546], [292.5, 547.5], [277.5, 535], [262.5, 533.8]]] },
     shadow: { wall: 215, grow: 0.06, apex: 520 } },
 };
-const HOUSE = { cap: 0.13, beamLen: 2.5, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0, panel: [24, 22] };   // panel: assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
+const HOUSE = { cap: 0.17, beamLen: 2.5, doorT: 0.45, doorR: 1.35, roofT: 0.35, roofMin: 0, panel: [24, 22] };   // panel: assets/housewall.jpg's top beam and bottom sill (px), kept whole when the panel is shortened
 const houseLook = o => HOUSE_LOOKS[o.look || 'cottage'];
 const doorH = (v, t) => Array.isArray(v) ? v[0] + (v[1] - v[0]) * t : v;   // a door height (h0, h1) a share t from its west end
 // the floor's height (screen px): the doorway's sill, door.h0 picture px above the walls' base (the middle's)
@@ -2617,53 +2617,83 @@ function drawHousePiece(d) {
     if (o.doorRef) G.pick.push({ kind: 'obj', r: o.doorRef, x: Math.min(ax, bx), y: top, w: Math.abs(bx - ax), h: Math.max(ay, by) - top });
     return;
   }
-  ctx.save(); ctx.beginPath(); ctx.rect(-1e5, -1e5, f.ox + L.east * f.k + 1e5, 2e5); ctx.clip();   // (see HOUSE_LOOKS: east)
-  houseWallPiece(d, o, A, f); ctx.restore();
+  houseWallPiece(d, o, A, f, f.ox + L.east * f.k);   // (nothing east of the painted east corner, HOUSE_LOOKS: east)
 }
-function houseWallPiece(d, o, A, f) {
-  const i = d.i, H = f.H, NX = o.nx, NY = o.ny;
-  if (d.side === 'sw' || d.side === 'se') {   // a strip of the painted front walls: the screen columns over this tile edge
-    const a = d.side === 'sw' ? iso(o.x + i, o.y + NY) : iso(o.x + NX, o.y + i), b = d.side === 'sw' ? iso(o.x + i + 1, o.y + NY) : iso(o.x + NX, o.y + i + 1);
-    let xl = Math.min(a[0], b[0]), xr = Math.max(a[0], b[0]);
-    if (d.side === 'sw' && i === 0) xl -= 200; if (d.side === 'se' && i === 0) xr += 200;   // the west and east ends take the overhanging corners too
-    const u0 = Math.max(0, Math.floor((xl - f.ox) / f.k)), u1 = Math.min(f.pw, Math.ceil((xr - f.ox) / f.k));   // (only those columns of the picture)
-    houseCap(d.side, o, i, H);   // (first: a sign hanging above the walls' line hangs in front of it)
-    ctx.save(); ctx.beginPath(); ctx.rect(xl, -1e5, xr - xl, 2e5); ctx.clip();
-    if (u1 > u0) ctx.drawImage(A.walls, u0, 0, u1 - u0, f.ph, f.ox + u0 * f.k, f.oy, (u1 - u0) * f.k, f.ph * f.k); ctx.restore();
-    return;
+// A wall piece: the screen columns over its tile edge, one upright draw of a picture painted ahead.
+//  - The front walls (south-west, south-east): of the house's picture (houseArt: walls); while the roof is not
+//    whole, their tops (houseLayer 'top') first, at the roof's fade. The west and east ends take the overhanging
+//    corners too.
+//  - The back walls' inner faces (north-east, north-west) with their tops (houseLayer 'back'): only while the roof
+//    is not whole (under it they can't be seen), at the roof's fade.
+function houseWallPiece(d, o, A, f, east) {
+  const i = d.i, NX = o.nx, NY = o.ny, ra = o.roofA == null ? 1 : o.roofA, top = 1 - ra;
+  const front = d.side === 'sw' || d.side === 'se';
+  if (!front && top <= 0.01) return;
+  const a = d.side === 'sw' ? iso(o.x + i, o.y + NY) : d.side === 'se' ? iso(o.x + NX, o.y + i) : d.side === 'ne' ? iso(o.x + i, o.y) : iso(o.x, o.y + i);
+  const b = d.side === 'sw' ? iso(o.x + i + 1, o.y + NY) : d.side === 'se' ? iso(o.x + NX, o.y + i + 1) : d.side === 'ne' ? iso(o.x + i + 1, o.y) : iso(o.x, o.y + i + 1);
+  let xl = Math.min(a[0], b[0]), xr = Math.max(a[0], b[0]);
+  if (d.side === 'sw' && i === 0) xl -= 200; if (d.side === 'se' && i === 0) xr += 200;
+  if (d.side === 'ne' && i === NX - 1) xr += 20; if (d.side === 'nw' && i === NY - 1) xl -= 20;   // (the back walls' tops reach a little beyond their ends)
+  xr = Math.min(xr, east); if (xr <= xl) return;
+  const strip = (cv, X0, Y0, s) => { const u0 = Math.max(0, (xl - X0) * s), u1 = Math.min(cv.width, (xr - X0) * s); if (u1 > u0) ctx.drawImage(cv, u0, 0, u1 - u0, cv.height, X0 + u0 / s, Y0, (u1 - u0) / s, cv.height / s); };
+  const [bx, by] = iso(o.x, o.y), layer = which => { const B = houseLayer(o, A, which); if (top < 0.99) ctx.globalAlpha = top; strip(B.cv, bx + B.X0, by + B.Y0, B.s); ctx.globalAlpha = 1; };
+  if (front) { if (top > 0.01) layer('top'); strip(A.walls, f.ox, f.oy, 1 / f.k); }   // (the top first: a sign hanging above the walls' line is in front of it)
+  else layer('back');
+}
+// The walls' tops, seen when the roof is gone: an oak beam HOUSE.cap tiles wide at the walls' height along each wall,
+// the front walls' inside their outer faces, the back walls' outside their inner faces. Each runs whole from corner to
+// corner, its top face painted with assets/beam.webp (grain along its length, HOUSE.beamLen tiles a picture),
+// rounded off by a shade across it (lit on its outer edge, darker toward the inside), a fine light line along the
+// outer edge and a dark one along each edge; scarf joints (a slanted seam with two pegs) every few tiles, and at
+// the corners the beams lap over each other, the later one's end a seam with a peg. Painted at house tiles from
+// (0, 0) onto g (whose transform maps that house's screen px); sides: which beams, in order.
+function paintBeams(g, NX, NY, H, sides) {
+  const c = HOUSE.cap, pat = g.createPattern(IMG.beam, 'repeat'), k = HOUSE.beamLen / IMG.beam.width, kv = c / IMG.beam.height;
+  const B = { ne: [true, -c, NX, -c, 0], nw: [false, -c, NY, -c, 0], sw: [true, 0, NX, NY - c, 1], se: [false, 0, NY, NX - c, 1] };   // [along x, from, to, lo, outer edge at lo + c]
+  for (const side of sides) {
+    const [alongX, u0, u1, lo, outHi] = B[side], P = (u, v) => alongX ? [u, v] : [v, u];
+    g.save(); g.translate(0, -H); g.transform(HW, HH, -HW, HH, 0, 0);
+    const quad = (a, b, v0, v1) => { g.beginPath(); g.moveTo(...P(a, v0)); g.lineTo(...P(b, v0)); g.lineTo(...P(b, v1)); g.lineTo(...P(a, v1)); g.closePath(); };
+    pat.setTransform(alongX ? new DOMMatrix([k, 0, 0, kv, 0, lo]) : new DOMMatrix([0, k, kv, 0, lo, 0]));
+    quad(u0, u1, lo, lo + c); g.fillStyle = pat; g.fill();
+    const vo = outHi ? lo + c : lo, vi = outHi ? lo : lo + c, gr = g.createLinearGradient(...P(0, vo), ...P(0, vi));   // rounded: lit outside, shaded inside
+    gr.addColorStop(0, 'rgba(255,232,196,0.16)'); gr.addColorStop(0.35, 'rgba(255,232,196,0)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.32)');
+    g.fillStyle = gr; g.fill();
+    const line = (a0, v0, a1, v1, w, col) => { g.beginPath(); g.moveTo(...P(a0, v0)); g.lineTo(...P(a1, v1)); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
+    const peg = (u, v) => { g.beginPath(); const [x, y] = P(u, v); g.ellipse(x, y, 0.014, 0.014, 0, 0, 7); g.fillStyle = 'rgba(28,14,6,0.85)'; g.fill();
+      g.beginPath(); g.ellipse(x - 0.004, y - 0.004, 0.006, 0.006, 0, 0, 7); g.fillStyle = 'rgba(255,225,180,0.25)'; g.fill(); };
+    const L = u1 - u0, n = Math.max(0, Math.round(L / 3.2) - 1);   // scarf joints, evenly between the ends
+    for (let j = 1; j <= n; j++) { const u = u0 + L * j / (n + 1); line(u - c * 0.9, lo, u + c * 0.9, lo + c, 0.012, 'rgba(24,12,5,0.8)'); peg(u - c * 0.9, lo + c * 0.5); peg(u + c * 0.9, lo + c * 0.5); }
+    for (const u of [u0, u1]) { line(u, lo, u, lo + c, 0.014, 'rgba(24,12,5,0.8)'); peg(u + (u === u0 ? 1 : -1) * c * 0.5, lo + c * 0.5); }   // the ends: lapped over the beam they meet
+    line(u0, vo + (outHi ? -0.012 : 0.012), u1, vo + (outHi ? -0.012 : 0.012), 0.008, 'rgba(255,228,190,0.22)');
+    line(u0, lo, u1, lo, 0.016, 'rgba(20,10,4,0.8)'); line(u0, lo + c, u1, lo + c, 0.016, 'rgba(20,10,4,0.8)');
+    g.restore();
   }
-  // a back wall's inner face (one plaster panel per tile), shaded like the dungeon's faces, and its top
-  const A0 = d.side === 'ne' ? iso(o.x + i, o.y) : iso(o.x, o.y + i), B0 = d.side === 'ne' ? iso(o.x + i + 1, o.y) : iso(o.x, o.y + i + 1);
-  // from the raised floor up: the top beam and the bottom sill whole, the plaster between cut to fit
-  const img = IMG.housewall, sw = img.width, shh = img.height, [T, B] = HOUSE.panel;
-  const s = 171 / shh;   // screen px per panel px up: the panel's scale on the cottage's walls, kept on taller ones
-  const yF = (H - houseFloorE(o)) / s, mid = yF - B - T;   // panel px from the walls' top down to the floor
-  ctx.save(); ctx.transform((B0[0] - A0[0]) / sw, (B0[1] - A0[1]) / sw, 0, s, A0[0], A0[1] - H);
-  ctx.drawImage(img, 0, 0, sw, T, 0, 0, sw * 1.02, T);
-  for (let y = T; y < T + mid; y += shh - T - B) { const hh = Math.min(shh - T - B, T + mid - y); ctx.drawImage(img, 0, T, sw, hh, 0, y, sw * 1.02, hh); }
-  ctx.drawImage(img, 0, shh - B, sw, B, 0, yF - B, sw * 1.02, B);
-  ctx.fillStyle = `rgba(0,0,0,${d.side === 'ne' ? SHADE_Y : SHADE_X})`; ctx.fillRect(0, 0, sw * 1.02, yF); ctx.restore();
-  houseCap(d.side, o, i, H);
 }
-// A wall's top, seen when the roof is gone: a beam HOUSE.cap tiles wide at the walls' height H along tile i of the
-// wall, its top face painted with assets/beam.webp (an oak beam's top, grain along its length, HOUSE.beamLen tiles
-// a picture), running on unbroken from tile to tile and round the corners; a dark line along each long edge. The
-// front walls' beams lie inside their outer faces, the back walls' outside their inner faces (the north corner's
-// square: the north-east wall's first tile).
-let beamPat = null;
-function houseCap(side, o, i, H) {
-  const c = HOUSE.cap, X = o.x, Y = o.y, NX = o.nx, NY = o.ny, alongX = side === 'sw' || side === 'ne';
-  const lo = side === 'sw' ? Y + NY - c : side === 'ne' ? Y - c : side === 'se' ? X + NX - c : X - c;   // the band across: lo .. lo + c
-  const a = (alongX ? X : Y) + i - (side === 'ne' && i === 0 ? c : 0), b = (alongX ? X : Y) + i + 1;   // along
-  if (!beamPat) { beamPat = ctx.createPattern(IMG.beam, 'repeat'); }
-  const k = HOUSE.beamLen / IMG.beam.width, kv = c / IMG.beam.height;
-  beamPat.setTransform(alongX ? new DOMMatrix([k, 0, 0, kv, 0, lo]) : new DOMMatrix([0, k, kv, 0, lo, 0]));
-  ctx.save(); ctx.translate(0, -H); ctx.transform(HW, HH, -HW, HH, 0, 0);
-  const P = (u, v) => alongX ? [u, v] : [v, u];
-  ctx.beginPath(); ctx.moveTo(...P(a, lo)); ctx.lineTo(...P(b, lo)); ctx.lineTo(...P(b, lo + c)); ctx.lineTo(...P(a, lo + c)); ctx.closePath();
-  ctx.fillStyle = beamPat; ctx.fill();
-  ctx.lineWidth = 0.016; ctx.strokeStyle = 'rgba(20,10,4,0.75)'; ctx.beginPath();
-  ctx.moveTo(...P(a, lo)); ctx.lineTo(...P(b, lo)); ctx.moveTo(...P(a, lo + c)); ctx.lineTo(...P(b, lo + c)); ctx.stroke(); ctx.restore();
+// Painted ahead, once per look and render scale (the screen's px a world px, at most 2), in house px from its north
+// corner: the front walls' tops (houseLayer(o, A, 'top')), and the back walls' inner faces (one plaster panel per
+// tile, from the raised floor up: the top beam and the bottom sill whole, the plaster between cut to fit; shaded
+// like the dungeon's faces) with their tops ('back')
+function houseLayer(o, A, which) {
+  const s = Math.min(2, Math.ceil(DPR * zoomNow() * 2) / 2), key = 'layer_' + which;
+  if (A[key] && A[key].s === s) return A[key];
+  const L = houseLook(o), NX = o.nx, NY = o.ny, H = L.wallH * L.k, e = houseFloorE(o);
+  const X0 = Math.floor(iso(0, NY)[0] - 30), X1 = Math.ceil(iso(NX, 0)[0] + 30), Y0 = Math.floor(-H - 20), Y1 = Math.ceil(Math.max(iso(NX, 0)[1], iso(0, NY)[1]) - e + 10);
+  const cv = document.createElement('canvas'); cv.width = Math.ceil((X1 - X0) * s); cv.height = Math.ceil((Y1 - Y0) * s); const g = cv.getContext('2d');
+  const img = IMG.housewall, sw = img.width, shh = img.height, [T, Bm] = HOUSE.panel, sc = 171 / shh;   // screen px per panel px up: the panel's scale on the cottage's walls, kept on taller ones
+  const yF = (H - e) / sc, mid = yF - Bm - T;   // panel px from the walls' top down to the floor
+  const base = new DOMMatrix([s, 0, 0, s, -X0 * s, -Y0 * s]);
+  if (which === 'top') { g.setTransform(base); paintBeams(g, NX, NY, H, ['sw', 'se']); return (A[key] = { cv, s, X0, Y0 }); }
+  for (const [side, n] of [['ne', NX], ['nw', NY]]) for (let i = 0; i < n; i++) {
+    const A0 = side === 'ne' ? iso(i, 0) : iso(0, i), B0 = side === 'ne' ? iso(i + 1, 0) : iso(0, i + 1);
+    g.setTransform(base); g.transform((B0[0] - A0[0]) / sw, (B0[1] - A0[1]) / sw, 0, sc, A0[0], A0[1] - H);
+    g.drawImage(img, 0, 0, sw, T, 0, 0, sw * 1.02, T);
+    for (let y = T; y < T + mid; y += shh - T - Bm) { const hh = Math.min(shh - T - Bm, T + mid - y); g.drawImage(img, 0, T, sw, hh, 0, y, sw * 1.02, hh); }
+    g.drawImage(img, 0, shh - Bm, sw, Bm, 0, yF - Bm, sw * 1.02, Bm);
+    g.fillStyle = `rgba(0,0,0,${side === 'ne' ? SHADE_Y : SHADE_X})`; g.fillRect(0, 0, sw * 1.02, yF);
+  }
+  g.setTransform(base); paintBeams(g, NX, NY, H, ['nw', 'ne']);
+  return (A[key] = { cv, s, X0, Y0 });
 }
 function drawHouseFloor(o) {   // the plank floor (2 tiles a texture), flat, at the floor's height (houseFloorE)
   const A = houseArt(o); A.floor.setTransform(new DOMMatrix().translate(o.x, o.y).scale(2 / 256));
@@ -7826,7 +7856,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=215'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=216'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
