@@ -498,6 +498,7 @@
 <div id="debug" class="hidden"><h4>Debug (Ctrl+D) <span id="dbgVer"></span></h4>
     <label><input type="checkbox" id="dbgPursuit"> Pursuit indicator</label>
     <label><input type="checkbox" id="dbgAutoRes"> Auto resolution</label>
+    <label><input type="checkbox" id="dbgShade"> Night shade and the hero's light</label>
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
     <button id="dbgProf" title="Stand still where it is slow: each layer of the picture is left out in turn for a moment and the frames timed (about 30 s)">Profile rendering</button>
@@ -527,7 +528,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 209;
+const VERSION = 210;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -5084,10 +5085,12 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { try { return Object.assign({ pursuit: false, autoRes: true }, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return { pursuit: false, autoRes: true }; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
+$('dbgShade').checked = DEBUG.shade;   // off: no darkness layer (render: the lighting pass's shade and its light pools)
+$('dbgShade').addEventListener('change', e => { DEBUG.shade = e.target.checked; saveDebug(); e.target.blur(); });
 $('dbgAutoRes').checked = DEBUG.autoRes;
 $('dbgAutoRes').addEventListener('change', e => {   // off: back to the full render scale at once, and it stays there
   DEBUG.autoRes = e.target.checked; saveDebug();
@@ -6305,7 +6308,7 @@ function render() {
   // lighting
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.setTransform(LIGHT_S, 0, 0, LIGHT_S, 0, 0); lctx.globalCompositeOperation = 'source-over';
-  const noLight = RPROF.off.has('light');   // (the render profiler: lighting left out)
+  const noLight = RPROF.off.has('light') || !DEBUG.shade;   // (the render profiler: lighting left out; the debug switch Night shade off)
   if (!noLight) { lctx.clearRect(0, 0, cv.width, cv.height); lctx.fillStyle = m.surface ? 'rgba(6,10,26,0.62)' : 'rgba(3,1,5,0.93)'; lctx.fillRect(0, 0, cv.width, cv.height); }   // the surface: a moonlit night
   lctx.globalCompositeOperation = 'destination-out';
   const toDev = (wx, wy, lift = 0) => { const [X, Y] = isoE(wx, wy); return [((X - G.camX) * z + W / 2) * DPR, ((Y - lift - G.camY) * z + H / 2) * DPR]; };   // (on the raised floor there: elevAt)
@@ -7601,7 +7604,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=209'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=210'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

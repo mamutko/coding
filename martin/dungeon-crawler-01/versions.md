@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v210 — night shade switch (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 210`)*
+
+- The debug overlay (Ctrl+D) has **Night shade and the hero's light**: off, no darkness layer and no light
+  pools; the picture in full light.
+
 ## v209 — render profiler (2026-12-03)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 209`)*
+Commit: 4c134a5
 
 - The debug overlay (Ctrl+D) has **Profile rendering**: on the player's own machine it leaves each layer of the
   picture out in turn, times the frames, and shows a pie and table of where the frame time goes, the canvas size
