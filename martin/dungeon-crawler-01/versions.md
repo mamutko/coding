@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v219 — solid reflections of characters (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 219`)*
+
+- Fix: a character's reflection faded toward the top by turning transparent, so on the surface lake a tree's
+  reflection behind the hero showed through the hero's. It now fades toward the water's colour and stays solid,
+  as the walls' reflections do.
+
 ## v218 — fence sections no longer disappear (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 218`)*
+Commit: bf999c8
 
 - Fix: after the hero walked into another super tile with the cottage in view, sections of its plot fence could
   vanish (or show the wrong piece), depending on where the hero stood. The fence's painted-ahead chunks (since

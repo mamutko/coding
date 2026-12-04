@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 218;
+const VERSION = 219;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -5655,7 +5655,7 @@ const WATER_LOOKS = {
   ink:  { deep: '#030407', deepRGB: '3,4,7', tint: 'rgba(4,8,14,0.42)', ring: '205,212,228' },
   teal: { deep: '#061419', deepRGB: '6,20,25', tint: 'rgba(12,52,62,0.36)', ring: '190,226,240' },
   moss: { deep: '#0a1309', deepRGB: '10,19,9', tint: 'rgba(32,54,26,0.38)', ring: '205,230,190' },
-  night: { deep: '#0a131d', deepRGB: '10,19,29', tint: 'rgba(22,38,56,0.32)', ring: '200,216,236' } };   // the surface's lake under the moon
+  night: { deep: '#0a131d', deepRGB: '10,19,29', skyRGB: '22,37,57', tint: 'rgba(22,38,56,0.32)', ring: '200,216,236' } };   // the surface's lake under the moon
 // Ripple refraction: on, unless the automatic adjustments (debug: Auto resolution) found the game under 28 fps
 // (SLOW_REFRACT, see adaptRes); then it stays off for the session and only the rings are drawn.
 let REFRACT = true;
@@ -5767,9 +5767,12 @@ function mirSprite(img, sx, sy, sw, sh, dx, dy, dw, dh, gy, flipX = null) {
   mtctx.globalCompositeOperation = 'source-over'; mtctx.clearRect(0, 0, mtmp.width, mtmp.height);
   mtctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
   if (LAKE.fade > 0) {
+    // faded toward the water's colour, kept opaque (as the walls' reflections): faded by transparency, a still
+    // reflection behind it (the surface's trees) would show through the hero's
     const s = dh / sh, y0 = (gy - dy) / s, g = mtctx.createLinearGradient(0, y0, 0, y0 - LAKE.fadeH / s);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${LAKE.fade})`);
-    mtctx.globalCompositeOperation = 'destination-out'; mtctx.fillStyle = g; mtctx.fillRect(0, 0, sw, sh);
+    const d = G.map && G.map.lake && G.map.lake.surface ? WATER_LOOKS.night.skyRGB : WATER_LOOKS[LAKE.look].deepRGB;
+    g.addColorStop(0, `rgba(${d},0)`); g.addColorStop(1, `rgba(${d},${LAKE.fade})`);
+    mtctx.globalCompositeOperation = 'source-atop'; mtctx.fillStyle = g; mtctx.fillRect(0, 0, sw, sh);
   }
   ctx.save(); ctx.translate(0, 2 * (gy + LAKE.drop)); ctx.scale(1, -1);
   if (flipX !== null) { ctx.translate(flipX, 0); ctx.scale(-1, 1); ctx.translate(-flipX, 0); }
@@ -7963,7 +7966,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=218'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=219'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

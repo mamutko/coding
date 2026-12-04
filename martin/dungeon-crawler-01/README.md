@@ -827,7 +827,10 @@ reflects at 70 % (`refl`), and a reflection fades by 45 % (`fade`) over 120 px o
      visible water (`x + y` from 10 below to 1 above its range) are drawn again as mirror images about the water
      plane: a point `h` px above the floor at screen y appears at `y + h + 2·drop`. For it `ctx` is switched to that
      canvas and `MIR` is set: `face` then mirrors a wall face (wall tops are not drawn); a sprite (`mirSprite`,
-     via `mirrorProp`, `mirrorChar`) is first faded with height on a scratch canvas (`destination-out` gradient),
+     via `mirrorProp`, `mirrorChar`) is first faded with height on a scratch canvas, toward the water's deep colour
+     (on the surface the mirrored sky's, `WATER_LOOKS.night.skyRGB`) painted over it (`source-atop`), so it stays
+     opaque like the walls' (until v218 it was faded by transparency, and on the surface a tree's still reflection
+     showed through the hero's),
      then flipped about its ground point (a flipped prop also horizontally). Projectiles are mirrored too (`mirrorProj`): an arrow
      or a wraith bolt at its flight height of 44 px, a fire bomb at its arc's height (upside down, its rag's flame
      pointing down), each faded with height like the sprites (alpha `1 − fade · min(1, h / fadeH)`); a bolt's light
