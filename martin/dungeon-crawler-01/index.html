@@ -499,7 +499,6 @@
     <label><input type="checkbox" id="dbgPursuit"> Pursuit indicator</label>
     <label><input type="checkbox" id="dbgAutoRes"> Auto resolution</label>
     <label><input type="checkbox" id="dbgShade"> Night shade and the hero's light</label>
-    <label><input type="checkbox" id="dbgBmp"> Draw prepared images as bitmaps</label>
     <label>Look <select id="dbgLook"></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
  <button id="dbgDraw" title="How long one draw of each kind takes on this machine: 150 extra draws a frame of each, faint, for 2 s each (about 15 s)">Draw test</button>
@@ -530,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 212;
+const VERSION = 213;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -541,22 +540,6 @@ const ROMAN = n => { const r = [[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; let
 
 const cv = $('game'); let ctx = cv.getContext('2d');   // let: the lake's reflection pass draws into its own canvas (see drawLake)
 const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
-// Prepared pictures as bitmaps (README, Drawing: Bitmaps): a canvas the game paints once and then only draws from
-// (a tree's part, a shaded fence atlas, a cast shadow, a house's walls and roof, a ground piece...) is handed to
-// freezeCanvas when finished; it gets an ImageBitmap copy (made in the background) that every drawImage of it uses
-// from then on. On some machines (an Intel Arc laptop in Edge, 2026-12) each draw from a canvas cost about a
-// millisecond while a picture file's cost next to nothing: a few hundred such draws a frame took it to 4 fps.
-// thawCanvas drops the copy (the canvas is about to change). The debug switch Bitmaps (DEBUG.bitmaps) turns it off.
-function freezeCanvas(c) {
-  if (!c || c._bmp !== undefined || typeof createImageBitmap !== 'function') return c;
-  c._bmp = null; const gen = c._gen = (c._gen || 0) + 1;
-  createImageBitmap(c).then(b => { if (c._gen === gen && c._bmp === null) c._bmp = b; else b.close(); }).catch(() => {});
-  return c;
-}
-function thawCanvas(c) { if (!c) return; if (c._bmp) c._bmp.close(); c._bmp = undefined; c._gen = (c._gen || 0) + 1; }
-{ const DI = CanvasRenderingContext2D.prototype.drawImage;
-  CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { return DI.call(this, src && src._bmp && BMP_ON.on ? src._bmp : src, ...a); }; }
-const BMP_ON = { on: true };   // (DEBUG.bitmaps, set once DEBUG is read)
 let W = 0, H = 0, DPR = 1;
 // Render scale: canvas pixels per CSS pixel, at most 2 (and the screen's own ratio). When frames are slow it
 // steps down by 0.25 (to at least 1, see adaptRes), so slow phones draw fewer pixels instead of dropping frames.
@@ -2173,8 +2156,7 @@ function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world sc
   else if (pathsNear(x0, x1, y0, y1)) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
     let steps = null;
     c.paths = (all) => { steps = steps || pathSteps(g, T, x0, x1, y0, y1); do { const f = steps.shift(); if (f) f(); } while (all && steps.length);
-      if (!steps.length) { c.paths = null; freezeCanvas(c); } }; }
-  if (!c.paths) freezeCanvas(c);   // (finished: a bitmap copy; one still to get its paths, when they are done)
+      if (!steps.length) c.paths = null; }; }
   return c;
 }
 function drawSurfaceGround() {
@@ -2324,7 +2306,7 @@ function castShadow(key, flip) {
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#000'; f.fillRect(0, 0, W, H);
   const sm = document.createElement('canvas'); sm.width = Math.max(1, Math.round(W / CAST.soft)); sm.height = Math.max(1, Math.round(H / CAST.soft));
   const s = sm.getContext('2d'); s.imageSmoothingEnabled = true; s.drawImage(full, 0, 0, sm.width, sm.height);
-  c = { img: freezeCanvas(sm), W, H, ox: pad + pw / 2, oy: pad }; castCache.set(ck, c); return c;   // (ox, oy): the foot in the canvas
+  c = { img: sm, W, H, ox: pad + pw / 2, oy: pad }; castCache.set(ck, c); return c;   // (ox, oy): the foot in the canvas
 }
 function drawSurfShadow(o) {
   const key = o.type === 'bush' ? 'bush' + o.look : o.look, k = o.type === 'bush' ? o.scale : o.scale * 0.85;
@@ -2360,7 +2342,7 @@ const treeParts = new Map();
 function treePart(look, part, img, px, py, pw, ph) {
   const key = look + '|' + part; let c = treeParts.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(img, px, py, pw, ph, 0, 0, pw, ph);
-  treeParts.set(key, freezeCanvas(c)); return c;
+  treeParts.set(key, c); return c;
 }
 const BIGTREE_TINT = { roots: '#e05a3a', trunk: '#4a8ce0', crown: '#5ad05a' };
 function drawBigTree(o, part) {
@@ -2416,7 +2398,7 @@ function buildingCast(key, S, NX, NY) {   // S: the shadow's shape (BUILD_SHADOW
   const [fx, fy] = L(mx, cy, S.apex), gr = x.createLinearGradient(mx, cy, fx, fy);
   gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.4, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)');
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = gr; x.fillRect(x0, y0, W, H);
-  c = { img: freezeCanvas(cv), x0, y0, W, H }; buildCastCache.set(ck, c); return c;
+  c = { img: cv, x0, y0, W, H }; buildCastCache.set(ck, c); return c;
 }
 function drawBuildingShadow(o) {
   const cr = o.type === 'crypt', NX = cr ? SURF.cryptN : o.nx, NY = cr ? SURF.cryptN : o.ny;
@@ -2499,7 +2481,6 @@ function houseArt(o) {
   g.globalCompositeOperation = 'destination-out'; g.beginPath();   // the doorway
   g.moveTo(xa, base(xa) - doorH(D.h1, 0)); g.lineTo(xb, base(xb) - doorH(D.h1, 1)); g.lineTo(xb, base(xb) - doorH(D.h0, 1)); g.lineTo(xa, base(xa) - doorH(D.h0, 0)); g.fill();
   const floor = ctx.createPattern(IMG.housefloor, 'repeat');
-  [walls, roof, leaf, floor].forEach(c => c instanceof HTMLCanvasElement && freezeCanvas(c));
   return HOUSE_IMG[key] = { walls, roof, leaf, tw, floor };
 }
 // where the picture goes on screen for house o: its top-left (ox, oy) and screen px per picture px (k)
@@ -2736,7 +2717,7 @@ function fenceImg(b) {
   b = Math.round(b * 20) / 20; if (b >= 1) return IMG.fence;
   let c = FENCE_SHADED.get(b); if (c) return c;
   c = document.createElement('canvas'); c.width = IMG.fence.width; c.height = IMG.fence.height;
-  const g = c.getContext('2d'); g.filter = `brightness(${b})`; g.drawImage(IMG.fence, 0, 0); FENCE_SHADED.set(b, freezeCanvas(c)); return c;
+  const g = c.getContext('2d'); g.filter = `brightness(${b})`; g.drawImage(IMG.fence, 0, 0); FENCE_SHADED.set(b, c); return c;
 }
 function drawFencePiece(d) {
   const F = FENCE_ART, k = F.k, img = IMG.fence;
@@ -5150,12 +5131,10 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, bitmaps: true }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
-BMP_ON.on = DEBUG.bitmaps; $('dbgBmp').checked = DEBUG.bitmaps;
-$('dbgBmp').addEventListener('change', e => { DEBUG.bitmaps = BMP_ON.on = e.target.checked; saveDebug(); e.target.blur(); });
 $('dbgShade').checked = DEBUG.shade;   // off: no darkness layer (render: the lighting pass's shade and its light pools)
 $('dbgShade').addEventListener('change', e => { DEBUG.shade = e.target.checked; saveDebug(); e.target.blur(); });
 $('dbgAutoRes').checked = DEBUG.autoRes;
@@ -6677,7 +6656,7 @@ function tinted(img, sx, sy, sw, sh, color) {
     t.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
     t.globalCompositeOperation = 'color'; t.fillStyle = color; t.fillRect(0, 0, sw, sh);
     t.globalCompositeOperation = 'destination-in'; t.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-    tintCache.set(key, freezeCanvas(c));
+    tintCache.set(key, c);
   }
   return c;
 }
@@ -7714,7 +7693,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=212'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=213'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

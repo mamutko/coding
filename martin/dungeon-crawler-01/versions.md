@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v213 — bitmaps taken out again (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 213`)*
+
+- The ImageBitmap copies of v212 and their debug switch are gone: they made no difference on the laptop they were
+  for. The Draw test stays.
+
 ## v212 — prepared images drawn as bitmaps; draw test (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 212`)*
+Commit: e2a64bd
 
 - The canvases the game paints once (tree parts, shaded fences, shadows, house walls and roofs, ground pieces) are
   drawn from ImageBitmap copies: on an Intel Arc laptop each draw from a canvas was very slow (fences 123 ms a frame).
