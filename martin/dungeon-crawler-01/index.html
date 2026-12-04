@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 217;
+const VERSION = 218;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2905,7 +2905,8 @@ function fenceChunk(o, a, b) {
   const s = Math.min(2, Math.ceil(DPR * zoomNow() * 2) / 2), F = FENCE_ART, k = F.k, P = plotBox(o);
   const fb = o.fenceBake && o.fenceBake.s === s ? o.fenceBake : (o.fenceBake = { s, m: new Map() });
   const dir = a[1] === b[1] ? 'x' : 'y', line = dir === 'x' ? a[1] : a[0], at = dir === 'x' ? a[0] : a[1], from = dir === 'x' ? P.x0 : P.y0;
-  const ci = Math.floor((at - from) / FENCE_CHUNK), key = dir + line + ':' + ci;
+  // keyed and placed relative to the house: the window moving keeps the house object (CHUNKS) with new o.x, o.y
+  const ci = Math.floor((at - from) / FENCE_CHUNK), key = dir + (line - (dir === 'x' ? o.y : o.x)) + ':' + ci;
   let c = fb.m.get(key); if (c) return c;
   const t0 = from + ci * FENCE_CHUNK, t1 = Math.min(t0 + FENCE_CHUNK, dir === 'x' ? P.x1 : P.y1);
   const pt = t => dir === 'x' ? [t, line] : [line, t];
@@ -2918,7 +2919,7 @@ function fenceChunk(o, a, b) {
   const b0 = 1 - (dir === 'x' ? SHADE_Y : SHADE_X) * FENCE.shade;   // faces toward +y (down-left) darker, as the walls
   for (const [x0, y0, x1, y1] of spans) {
     const [ax, ay] = iso(x0, y0), [bx, by] = iso(x1, y1);
-    const u0 = Math.floor(srand(x0 + o.x, y0 + o.y, 31)() * (rw - uw));   // (where in the span: fixed per edge)
+    const u0 = Math.floor(srand(x0 - o.x + o.wx, y0 - o.y + o.wy, 31)() * (rw - uw));   // (where in the span: fixed per edge, by world tile)
     g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s); g.transform((bx - ax) / uw, (by - ay) / uw, 0, k, ax, ay - F.railTop * k);
     g.drawImage(fenceImg(b0), rx + u0, ry, uw, rh, 0, 0, uw, rh);
   }
@@ -2928,7 +2929,7 @@ function fenceChunk(o, a, b) {
   g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
   for (let t = t0; t <= t1; t++) { if (!(all.has(t - 1) && all.has(t))) continue;   // (a span on both sides)
     const [sx, sy] = iso(...pt(t)), w = pw * k, h = ph * k; g.drawImage(IMG.fence, px, py, pw, ph, sx - w / 2, sy - h + 2, w, h); }
-  c = { cv, x: X0, y: Y0, s }; fb.m.set(key, c); return c;
+  const [hx, hy] = iso(o.x, o.y); c = { cv, x: X0 - hx, y: Y0 - hy, s }; fb.m.set(key, c); return c;
 }
 function drawFencePiece(d) {
   const F = FENCE_ART, k = F.k, img = IMG.fence;
@@ -2938,7 +2939,8 @@ function drawFencePiece(d) {
   }
   if (d.t === 13) {   // a span of rails: its screen columns of its chunk (fenceChunk), one upright draw
     const c = fenceChunk(d.o, d.a, d.b), [ax] = iso(...d.a), [bx] = iso(...d.b), x0 = Math.min(ax, bx), x1 = Math.max(ax, bx);
-    ctx.drawImage(c.cv, (x0 - c.x) * c.s, 0, (x1 - x0) * c.s, c.cv.height, x0, c.y, x1 - x0, c.cv.height / c.s);
+    const [hx, hy] = iso(d.o.x, d.o.y), cx = c.x + hx;   // (the chunk's box is kept relative to the house)
+    ctx.drawImage(c.cv, (x0 - cx) * c.s, 0, (x1 - x0) * c.s, c.cv.height, x0, c.y + hy, x1 - x0, c.cv.height / c.s);
     return;
   }
   const g = d.g, [[hx, hy], [ex, ey]] = gateLeaf(d.o, g), [gx, gy, gw, gh] = F[g.kind];   // a gate leaf, on its hinge
@@ -7961,7 +7963,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=217'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=218'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

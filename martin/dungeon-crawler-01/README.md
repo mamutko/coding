@@ -1158,7 +1158,11 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
         columns of its chunk (the rails plus half of each end post), so its depth stays per tile edge; the plot's corner
         posts and the gates' posts stay pieces of their own. By the cottage that is 71 draws a frame instead of 126
         (a sheared draw and a post's per tile), which on an Intel laptop cost about 0.4 ms each. The chunks are kept on
-        the house object (made again with it) and painted again when the scale changes;
+        the house object and painted again when the scale changes. The house object outlives a move of the window (the
+        super tiles' things are kept, `CHUNKS`, with new window coordinates), so a chunk is keyed by its line's offset
+        from the house and keeps its screen box relative to the house's corner (`iso(o.x, o.y)`); before v218 they were
+        in window coordinates, and after the window moved, sections of the fence went missing or were cut from the
+        wrong chunk. Where a span's grain starts is picked from its world tile;
       - **gate leaves**, the gate's picture sheared from its hinge to its free end (`gateLeaf`, 0.1 tile short of the
         gap), turned by its swing and darkened up to 30 % as it turns. Darkened pictures are made once per shade
         (`fenceImg`): a canvas filter on every draw cost several times the whole frame.

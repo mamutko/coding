@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v218 — fence sections no longer disappear (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 218`)*
+
+- Fix: after the hero walked into another super tile with the cottage in view, sections of its plot fence could
+  vanish (or show the wrong piece), depending on where the hero stood. The fence's painted-ahead chunks (since
+  v214) were kept in the old window's coordinates; they are now kept relative to the house.
+
 ## v217 — a lake on the surface (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 217`)*
+Commit: a75620e
 
 - A pond about 20 × 15 tiles on the big road's west side, west of the village, with a smooth, irregular shore
   (traced from a shape, not the tiles), six trees around it and tall grass along the water's edge.
