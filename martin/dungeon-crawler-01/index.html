@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 216;
+const VERSION = 217;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -1946,6 +1946,9 @@ const SURF = { chunk: 32, n: 3, seed: 7919, crypt: [13, 12], cryptN: 5,
     { wear: 'mid', w: 2, pts: [[6, 64], [5, 58], [3.6, 51], [4.2, 46], [3.8, 42], [2.4, 40], [-0.2, 40]] },
     { wear: 'mid', w: 1, pts: [[-3.5, 39.3], [-3.5, 43], [-3, 46], [-1, 48.6], [3.7, 50]] },
     { wear: 'light', w: 1, pts: [[15.5, 17.4], [15.2, 22], [13, 28], [9.5, 34], [6.2, 40], [4.1, 44.5]] }],
+  // the lake (README, The surface: The lake): a pond south of the road, west of the village (left of the tavern on
+  // screen): its middle (world tile) and radii (tiles); see lakeWet
+  lake: { at: [-14, 80], rx: 10, ry: 7.5, trees: [[-24, 70, 'birch'], [-17, 69, 'oak2'], [-28, 76, 'pine2'], [-4, 71, 'maple'], [3, 76, 'birch3'], [-29, 83, 'oak']] },
   bigTreeAt: null };   // big trees at fixed world tiles, [x, y, look] (the sandbox's Big trees scenario; none in the game)
 // The trees' kinds (see README, The surface, Trees) and how often each grows overall. Kinds grow in groves: each
 // kind has its own smooth noise over the world (cells TREE_GROVE tiles across), and a tree's kind is drawn with each
@@ -1984,11 +1987,43 @@ function houseSquare(nx, ny, p = { x0: 0, y0: 0, x1: nx, y1: ny }) {
 const nearHouse = (wx, wy) => SURF.houses.some(({ at: [hx, hy], nx, ny, plot }) => { const q = houseSquare(nx, ny, plot);
   return wx >= hx + q.x0 - 3 && wx < hx + q.x1 + 3 && wy >= hy + q.y0 - 3 && wy < hy + q.y1 + 3; });
 const nearCrypt = (wx, wy, m) => wx >= SURF.crypt[0] - m && wx < SURF.crypt[0] + SURF.cryptN + m && wy >= SURF.crypt[1] - m && wy < SURF.crypt[1] + SURF.cryptN + m + 7;
+// The surface's lake (README, The surface: The lake): its water tiles (T_WATER), in world tiles, are those inside a
+// rounded shape, a superellipse (power 2.3) of radii SURF.lake.rx, ry around SURF.lake.at, its radius made irregular
+// by four waves round it (bays and points). surfLake: its outline (the shape's own edge, traced) in world tiles, as a
+// path and segments in world px (lakeShape), and its boxes; made once. Along its edge (the dry tiles next to it) grow
+// grass tufts and a few rocks; nothing else grows within a tile of it, nor a big tree within 4, but for its own trees
+// (SURF.lake.trees, fixed, mostly on the far shores, so their reflections show): chunkThings.
+function lakeField(x, y) {   // < 0 inside the lake, at a point in world tiles: a superellipse's radius against a wavy one
+  const L = SURF.lake, dx = (x - L.at[0]) / L.rx, dy = (y - L.at[1]) / L.ry; if (Math.abs(dx) > 1.6 || Math.abs(dy) > 1.6) return 1;
+  const a = Math.atan2(dy, dx), r = 1 + 0.16 * Math.sin(2 * a + 0.6) + 0.13 * Math.sin(3 * a + 2.1) + 0.07 * Math.sin(5 * a + 0.3) + 0.04 * Math.sin(7 * a + 1.7);
+  return Math.pow(Math.pow(Math.abs(dx), 2.3) + Math.pow(Math.abs(dy), 2.3), 1 / 2.3) - r;
+}
+const lakeWet = (x, y) => !!SURF.lake && lakeField(x + 0.5, y + 0.5) < 0;   // a tile is water when its middle is in the lake
+let SLAKE = null;
+function surfLake() {
+  if (SLAKE !== null) return SLAKE || null;
+  const L = SURF.lake; if (!L) { SLAKE = false; return null; }
+  const x0 = Math.floor(L.at[0] - L.rx * 1.6) - 1, x1 = Math.ceil(L.at[0] + L.rx * 1.6) + 1, y0 = Math.floor(L.at[1] - L.ry * 1.6) - 1, y1 = Math.ceil(L.at[1] + L.ry * 1.6) + 1;
+  // the outline: the shape's own edge (not the tiles'), found along 240 rays from the middle (by bisection)
+  const N = 240, pts = [];
+  for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI, ux = Math.cos(a) * L.rx, uy = Math.sin(a) * L.ry; let lo = 0, hi = 1.6;
+    for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (lakeField(L.at[0] + ux * mid, L.at[1] + uy * mid) < 0) lo = mid; else hi = mid; }
+    pts.push([L.at[0] + ux * lo, L.at[1] + uy * lo]); }
+  const loops = [{ pts, w: pts.map(() => false) }];
+  const world = lakeShape(loops, 0, 0), xs = world.segs.flatMap(g => [g.A[0], g.B[0]]), ys = world.segs.flatMap(g => [g.A[1], g.B[1]]);
+  SLAKE = { loops, world, box: [x0, y0, x1, y1], px: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys) + LAKE.drop], refl: null };
+  return SLAKE;
+}
+function nearLake(x, y, r) {   // any lake tile within r tiles (a square) of world tile (x, y)
+  const SL = surfLake(); if (!SL || x < SL.box[0] - r || x > SL.box[2] + r || y < SL.box[1] - r || y > SL.box[3] + r) return false;
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (lakeWet(x + dx, y + dy)) return true;
+  return false;
+}
 // One super tile's things, in world tiles: trees where the forest noise is high (dense woods and open glades),
 // bushes, and flat ground details (flowers, rocks, mushrooms, tufts of tall grass). One thing per tile.
 function chunkThings(cx, cy) {
   const C = SURF.chunk, R = srand(cx, cy, 11), out = [], taken = new Set();
-  const free = (x, y) => !taken.has(x + ',' + y) && !nearCrypt(x, y, 4) && !nearHouse(x, y) && !onPath(x, y, 0.6) && Math.hypot(x + 0.5 - RIFT.at[0], y + 0.5 - RIFT.at[1]) > RIFT.clear
+  const free = (x, y) => !taken.has(x + ',' + y) && !nearCrypt(x, y, 4) && !nearHouse(x, y) && !onPath(x, y, 0.6) && !nearLake(x, y, 1) && Math.hypot(x + 0.5 - RIFT.at[0], y + 0.5 - RIFT.at[1]) > RIFT.clear
     && Math.hypot(x + 0.5 - RIFT.dial[0], y + 0.5 - RIFT.dial[1]) > META.portal.dialR + 4
     && Math.hypot(x + 0.5 - SURF.satchel[0], y + 0.5 - SURF.satchel[1]) > 3.5   // a small clearing round the satchel
     && !(x + y - RIFT.dial[0] - RIFT.dial[1] > -2 && x + y - RIFT.dial[0] - RIFT.dial[1] < 18 && Math.abs(x - y - RIFT.dial[0] + RIFT.dial[1]) < 9);   // the portal's clearing, and a lawn in front of the dial (tree crowns reach far up the screen)
@@ -1997,6 +2032,9 @@ function chunkThings(cx, cy) {
   for (let y = cy * C; y < cy * C + C; y++) for (let x = cx * C; x < cx * C + C; x++) {
     // woods and meadows: a large noise (cells 24 tiles) for the lie of the land, a small one (9) for ragged edges
     const forest = vnoise(x, y, 24, 4) * 0.65 + vnoise(x, y, 9, 1) * 0.35, r = R();
+    if (!taken.has(x + ',' + y) && !lakeWet(x, y) && nearLake(x, y, 1) && !onPath(x, y, 0.6)) {   // the lake's edge: tufts, a few rocks
+      if (r < 0.42) { const rock = r < 0.05; out.push({ type: 'decal', look: rock ? 'rocks' : 'tuft', scale: 0.8 + R() * 0.5, flip: R() < 0.5, block: false, wx: x, wy: y, fx: R() * 0.3 - 0.15, fy: R() * 0.3 - 0.15 }); taken.add(x + ',' + y); }
+      continue; }
     if (!free(x, y)) continue;
     let o = null;
     if (r < Math.max(0, forest - 0.45) * 0.55) {   // a big tree, where the 7 x 7 tiles around it are free
@@ -2010,7 +2048,7 @@ function chunkThings(cx, cy) {
     for (let dy = -keep; dy <= keep; dy++) for (let dx = -keep; dx <= keep; dx++) taken.add((x + dx) + ',' + (y + dy));
     out.push(Object.assign(o, { wx: x, wy: y, fx: R() * 0.4 - 0.2, fy: R() * 0.4 - 0.2 }));
   }
-  for (const [bx, by, look] of SURF.bigTreeAt || []) if (Math.floor(bx / C) === cx && Math.floor(by / C) === cy) {   // fixed big trees
+  for (const [bx, by, look] of (SURF.bigTreeAt || []).concat(SURF.lake && SURF.lake.trees || [])) if (Math.floor(bx / C) === cx && Math.floor(by / C) === cy) {   // fixed big trees (the sandbox's, the lake's)
     for (let i = out.length - 1; i >= 0; i--) if (Math.abs(out[i].wx - bx) <= 2 && Math.abs(out[i].wy - by) <= 2) out.splice(i, 1);
     out.push({ type: 'bigtree', look: look || 'oak', scale: 1, flip: false, block: true, wx: bx, wy: by, fx: 0, fy: 0 });
   }
@@ -2060,6 +2098,12 @@ function buildSurfaceWindow() {
     else if (o.block) map.block[o.y * w + o.x] = 1;
     objects.push(o);
   }
+  const SL = surfLake();   // the lake's tiles in the window, and its outline in the window's tiles
+  if (SL) { let any = false;
+    for (let y = Math.max(0, SL.box[1] - sv.oy); y <= Math.min(h - 1, SL.box[3] - sv.oy); y++) for (let x = Math.max(0, SL.box[0] - sv.ox); x <= Math.min(w - 1, SL.box[2] - sv.ox); x++)
+      if (lakeWet(x + sv.ox, y + sv.oy)) { t[y * w + x] = T_WATER; any = true; }
+    if (any) { map.lake = lakeShape(SL.loops, -sv.ox, -sv.oy); map.lake.surface = true; } }
+  G.lakeFx = null;
   G.map = map; G.objects = objects;
   // items left on the ground come back when their place is in the window again
   G.items = sv.items.filter(fi => fi.wx >= sv.ox && fi.wy >= sv.oy && fi.wx < sv.ox + w && fi.wy < sv.oy + h)
@@ -2172,7 +2216,7 @@ function bakeInto(g, s, X0, Y0, f) {   // f's draws (in world px) onto g, a canv
   const main = ctx; ctx = g; g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
   try { f(); } finally { ctx = main; g.setTransform(1, 0, 0, 1, 0, 0); }
 }
-function surfaceBakeReset() { groundCache.m.clear(); crownCache.m.clear(); crownCache.S = 0; }   // (a new surface; the sandbox's tinted tree layers; after the render profiler)
+function surfaceBakeReset() { groundCache.m.clear(); crownCache.m.clear(); crownCache.S = 0; if (SLAKE) SLAKE.refl = null; }   // (a new surface; the sandbox's tinted tree layers; after the render profiler)
 function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
   // (later: the paths are left for afterwards, the returned canvas's .paths(), when the piece has any: a ring piece)
   if (!grassPatA) { grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
@@ -2202,6 +2246,7 @@ function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world sc
   const PX = [X0, Y0, X0 + cw + 2 * pad, Y0 + ch + 2 * pad], flat = worldThings(x0, x1, y0, y1).flatMap(flatParts)
     .filter(([, r]) => r[0] < PX[2] && r[2] > PX[0] && r[1] < PX[3] && r[3] > PX[1]).sort((a, b) => a[0] - b[0] || a[3] - b[3]);
   const bake = []; for (let k = 0; k < flat.length; k += BAKE.step) { const part = flat.slice(k, k + BAKE.step); bake.push(() => bakeInto(g, s, X0, Y0, () => part.forEach(q => q[2]()))); }
+  const SL = surfLake(); if (SL && SL.px[0] - 30 < PX[2] && SL.px[2] + 30 > PX[0] && SL.px[1] - 30 < PX[3] && SL.px[3] + 30 > PX[1]) bake.push(() => bakeInto(g, s, X0, Y0, () => paintShore(SL)));
   const near = pathsNear(x0, x1, y0, y1);
   if (!later) { if (near) drawPaths(g, T, x0, x1, y0, y1); bake.forEach(f => f()); }
   else if (near || bake.length) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
@@ -5603,11 +5648,12 @@ function updateMonster(m, dt) {
 // The look: drop (px below the floor), refl (reflection strength), fade (how much a reflection fades over fadeH px of
 // height), look (the water's colour, WATER_LOOKS), drips per minute, and the ripples' speed (px/s), life (s) and
 // wavelength (px). The other two colours are kept for future lakes.
-const LAKE = { drop: 8, refl: 0.7, fade: 0.45, fadeH: 120, look: 'ink', drips: 12, rspeed: 24, rlife: 3.8, lambda: 7.5 };
+const LAKE = { drop: 8, refl: 0.7, fade: 0.45, fadeH: 120, look: 'ink', drips: 12, rises: 10, rspeed: 24, rlife: 3.8, lambda: 7.5 };
 const WATER_LOOKS = {
   ink:  { deep: '#030407', deepRGB: '3,4,7', tint: 'rgba(4,8,14,0.42)', ring: '205,212,228' },
   teal: { deep: '#061419', deepRGB: '6,20,25', tint: 'rgba(12,52,62,0.36)', ring: '190,226,240' },
-  moss: { deep: '#0a1309', deepRGB: '10,19,9', tint: 'rgba(32,54,26,0.38)', ring: '205,230,190' } };
+  moss: { deep: '#0a1309', deepRGB: '10,19,9', tint: 'rgba(32,54,26,0.38)', ring: '205,230,190' },
+  night: { deep: '#0a131d', deepRGB: '10,19,29', tint: 'rgba(22,38,56,0.32)', ring: '200,216,236' } };   // the surface's lake under the moon
 // Ripple refraction: on, unless the automatic adjustments (debug: Auto resolution) found the game under 28 fps
 // (SLOW_REFRACT, see adaptRes); then it stays off for the session and only the rings are drawn.
 let REFRACT = true;
@@ -5622,13 +5668,16 @@ function lakePats(c) {   // per context: the floor texture in screen space (the 
   let p = LAKE_PATS.get(c); if (p) return p;
   const bed = c.createPattern(IMG.floor, 'repeat'); bed.setTransform(new DOMMatrix([HW, HH, -HW, HH, 0, 0]).scale(3 / 512));
   const rock = c.createPattern(IMG.wall, 'repeat'); rock.setTransform(new DOMMatrix().scale(0.75));
-  p = { bed, rock }; LAKE_PATS.set(c, p); return p;
+  const mud = c.createPattern(IMG.dirt, 'repeat'); mud.setTransform(new DOMMatrix([HW, HH, -HW, HH, 0, 0]).scale(2 / 512));   // (the surface's lake: its bed, its banks)
+  const earth = c.createPattern(IMG.dirt, 'repeat'); earth.setTransform(new DOMMatrix().scale(0.5));
+  p = { bed, rock, mud, earth }; LAKE_PATS.set(c, p); return p;
 }
 // The lake's outline: the water tiles' boundary edges chained into loops (the outward normal of an edge a -> b is
 // (dy, -dx)), each edge marked when a wall is beyond it; then rounded by 3 rounds of Chaikin corner cutting, except
 // along walls (the wall stands in the water there). Segments are "far" where the dry floor beyond them is farther
 // from the camera (a rock bank shows there) and "near" where it is nearer (the floor's lip overhangs the water).
-function lakeGeom(m) {
+function lakeGeom(m) { const loops = lakeLoops(m); return loops ? lakeShape(loops, 0, 0) : null; }
+function lakeLoops(m) {   // the outline's loops, in the map's tiles: [{ pts, w }]
   const at = (x, y) => m.at(x, y), wet = (x, y) => at(x, y) === T_WATER, wall = (x, y) => at(x, y) === T_WALL;
   const edges = [];
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
@@ -5658,9 +5707,12 @@ function lakeGeom(m) {
     }
     loops.push({ pts, w });
   }
+  return loops;
+}
+function lakeShape(loops, ox, oy) {   // the outline as a path and segments (screen px), its loops moved by (ox, oy) tiles
   const path = new Path2D(), segs = [];
-  for (const L of loops) {
-    const n = L.pts.length;
+  for (const L0 of loops) {
+    const L = { pts: L0.pts.map(([x, y]) => [x + ox, y + oy]), w: L0.w }, n = L.pts.length;
     L.pts.forEach((p, i) => { const [X, Y] = iso(p[0], p[1]); i ? path.lineTo(X, Y) : path.moveTo(X, Y); }); path.closePath();
     for (let i = 0; i < n; i++) {
       const a = L.pts[i], b = L.pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = dy / l, ny = -dx / l;
@@ -5684,7 +5736,11 @@ const rippleAmp = r => r.t < 0 ? 0 : r.a * Math.min(1, r.t / 0.08) * Math.pow(Ma
 function updateLake(dt) {
   const m = G.map; if (!m.lake) return;
   const F = lakeFx(), h = G.hero;
-  if ((F.next -= dt) <= 0) {
+  if (m.surface) { if ((F.next -= dt) <= 0) {   // the surface: no drips; now and then a fish rises (a soft ring, no sound)
+    F.next = -Math.log(1 - rnd()) * 60 / LAKE.rises;
+    for (let k = 0; k < 30; k++) { const x = h.x + (rnd() - 0.5) * 24, y = h.y + (rnd() - 0.5) * 24;
+      if (m.at(Math.floor(x), Math.floor(y)) === T_WATER && inLake(x, y)) { F.ripples.push({ x, y, t: 0, a: 0.5 + rnd() * 0.3 }); break; } } } }
+  else if ((F.next -= dt) <= 0) {
     F.next = -Math.log(1 - rnd()) * 60 / LAKE.drips;
     for (let k = 0; k < 30; k++) {
       const x = h.x + (rnd() - 0.5) * 20, y = h.y + (rnd() - 0.5) * 20, tx = Math.floor(x), ty = Math.floor(y);
@@ -5769,14 +5825,58 @@ function mirrorProj(p) {
 // The rock bank between the floor and the lower water where the floor is on the far side (and, when MIR, its
 // mirror image right below it). Shaded like a wall face by the direction it faces, a little darker (wet).
 function drawBanks(lk) {
-  const D = LAKE.drop; if (D <= 0) return;
-  for (const g of G.map.lake.segs) {
-    if (!g.far || g.wall || g.k < lk.kmin - 2 || g.k > lk.kmax + 2) continue;
-    const { A, B } = g, f = [-g.n[0], -g.n[1]], shade = Math.min(0.85, 0.25 + (f[1] > 0 ? f[1] * f[1] * SHADE_Y : 0) + (f[0] > 0 ? f[0] * f[0] * SHADE_X : 0) + (MIR ? 0.25 : 0));
-    const y0 = MIR ? D : 0, y1 = MIR ? 2 * D : D, ex = (B[0] - A[0]) * 0.04, ey = (B[1] - A[1]) * 0.04;
+  if (LAKE.drop <= 0) return;
+  paintBanks(G.map.lake.segs.filter(g => g.k >= lk.kmin - 2 && g.k <= lk.kmax + 2), 'rock', MIR);
+}
+function paintBanks(segs, pat, mir) {   // pat: lakePats' texture (rock underground, earth on the surface); mir: the mirror image
+  const D = LAKE.drop;
+  for (const g of segs) {
+    if (!g.far || g.wall) continue;
+    const { A, B } = g, f = [-g.n[0], -g.n[1]], shade = Math.min(0.85, 0.25 + (f[1] > 0 ? f[1] * f[1] * SHADE_Y : 0) + (f[0] > 0 ? f[0] * f[0] * SHADE_X : 0) + (mir ? 0.25 : 0));
+    const y0 = mir ? D : 0, y1 = mir ? 2 * D : D, ex = (B[0] - A[0]) * 0.04, ey = (B[1] - A[1]) * 0.04;
     ctx.beginPath(); ctx.moveTo(A[0] - ex, A[1] - ey + y0); ctx.lineTo(B[0] + ex, B[1] + ey + y0); ctx.lineTo(B[0] + ex, B[1] + ey + y1); ctx.lineTo(A[0] - ex, A[1] - ey + y1); ctx.closePath();
-    ctx.fillStyle = lakePats(ctx).rock; ctx.fill(); ctx.fillStyle = `rgba(0,0,0,${shade})`; ctx.fill();
+    ctx.fillStyle = lakePats(ctx)[pat]; ctx.fill(); ctx.fillStyle = `rgba(0,0,0,${shade})`; ctx.fill();
   }
+}
+// The surface's lake, painted ahead (BAKE): into the ground's pieces, the wet earth along its shore, the lake cut out
+// of the grass (the water shows through: drawLake draws it first), the earth banks on its far side and a faint lip
+// on its near side (paintShore); and its reflection of what stands still around it, the trees (trunk and crown),
+// bushes and tufts and the banks' mirror image, at half the render scale like the reflection pass
+// (lakeReflection), so each frame only the moving things are mirrored.
+function paintShore(SL) {
+  const P = SL.world.path;
+  ctx.save(); ctx.lineJoin = 'round';
+  for (const [lw, a] of [[24, 0.14], [13, 0.2], [6, 0.28]]) { ctx.strokeStyle = `rgba(24,17,10,${a})`; ctx.lineWidth = lw; ctx.stroke(P); }
+  ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.fill(P); ctx.globalCompositeOperation = 'source-over';
+  paintBanks(SL.world.segs, 'earth', false);
+  ctx.beginPath(); for (const g of SL.world.segs) if (g.near) { ctx.moveTo(g.A[0], g.A[1]); ctx.lineTo(g.B[0], g.B[1]); }
+  ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,236,210,0.12)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+}
+function mirrorSurf(o) {   // a tree (trunk and crown), bush or tuft, mirrored about the water plane below its foot
+  const [sx, sy] = iso(o.x + 0.5 + (o.fx || 0), o.y + 0.5 + (o.fy || 0));
+  if (o.type === 'bigtree') { const B = META.bigtrees[o.look]; if (!B || !IMG.bigtrees) return; const k = B.s * (o.scale || 1);
+    for (const part of ['trunk', 'crown']) { const [px, py, pw, ph, ox, oy] = B[part]; mirSprite(treePart(o.look, part, IMG.bigtrees, px, py, pw, ph), 0, 0, pw, ph, sx + ox * k, sy + oy * k, pw * k, ph * k, sy); }
+    return; }
+  const key = o.type === 'bush' ? 'bush' + o.look : o.look, k = o.type === 'bush' ? o.scale : o.scale * 0.85, fy = sy + 6 * (o.type === 'bush' ? k : 1);
+  const [px, py, pw, ph] = META.surface[key], w = pw * k, h = ph * k;
+  mirSprite(IMG.surface, px, py, pw, ph, sx - w / 2, fy - h, w, h, fy, o.flip ? sx : null);
+}
+function lakeReflection() {
+  const SL = surfLake(), s = Math.min(1, Math.ceil(DPR * zoomNow() * 2) / 4);
+  if (SL.refl && SL.refl.s === s) return SL.refl;
+  const [X0, Y0, X1, Y1] = SL.px.map((v, i) => i < 2 ? Math.floor(v) - 4 : Math.ceil(v) + 4), D = LAKE.drop;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil((X1 - X0) * s); cv.height = Math.ceil((Y1 - Y0) * s);
+  const [bx0, by0, bx1, by1] = SL.box, list = worldThings(bx0, bx1, by0, by1).filter(o => o.type === 'bigtree' || o.type === 'bush' || (o.type === 'decal' && o.look === 'tuft'))
+    .map(o => Object.assign({}, o, { x: o.wx, y: o.wy })).filter(o => {   // whose mirror image reaches the lake's box
+      const [sx, sy] = iso(o.x + 0.5 + (o.fx || 0), o.y + 0.5 + (o.fy || 0)), B = o.type === 'bigtree' && META.bigtrees[o.look], hgt = B ? -B.crown[5] * B.s * (o.scale || 1) : 120;
+      return sx + 320 > X0 && sx - 320 < X1 && sy + 2 * D < Y1 && sy + 2 * D + hgt > Y0; })
+    .sort((a, b) => a.wx + a.wy - b.wx - b.wy);
+  bakeInto(cv.getContext('2d'), s, X0, Y0, () => { MIR = true; try {
+    const sky = ctx.createLinearGradient(0, Y0, 0, Y1); sky.addColorStop(0, 'rgba(14,26,42,1)'); sky.addColorStop(1, 'rgba(30,48,72,1)');   // the night sky it mirrors: lighter toward the near shore (seen at a lower angle)
+    ctx.fillStyle = sky; ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    for (const o of list) mirrorSurf(o); paintBanks(SL.world.segs, 'earth', true); } finally { MIR = false; } });
+  return (SL.refl = { cv, s, X0, Y0 });
 }
 // The visible part of the lake: water tiles, and tiles next to water (a rounded shore reaches into them), that are
 // seen or near the hero. Returns { vis: a Path2D of their diamonds, kmin, kmax (their x + y range) } or null.
@@ -5796,7 +5896,7 @@ function lakeView(x0, x1, y0, y1, vis) {
 // reflection (the scene drawn again, mirrored, into rc at half resolution: soft), a tint, the shore lines, then the
 // ripples (refraction, when on, then rings). Everything is clipped to the visible lake, LAKE.drop px below the floor.
 function drawLake(lk, baseT, dl) {
-  const L = G.map.lake, look = WATER_LOOKS[LAKE.look], D = LAKE.drop, cw = cv.width, ch = cv.height;
+  const L = G.map.lake, look = WATER_LOOKS[L.surface ? 'night' : LAKE.look], D = LAKE.drop, cw = cv.width, ch = cv.height;
   if (wc.width !== cw || wc.height !== ch) { wc.width = cw; wc.height = ch; }
   const rw = Math.max(1, Math.round(cw / 2)), rh = Math.max(1, Math.round(ch / 2));
   if (rc.width !== rw || rc.height !== rh) { rc.width = rw; rc.height = rh; }
@@ -5806,33 +5906,36 @@ function drawLake(lk, baseT, dl) {
   try {
     rctx.setTransform(1, 0, 0, 1, 0, 0); rctx.clearRect(0, 0, rw, rh);
     rctx.setTransform(baseT[0] / 2, 0, 0, baseT[3] / 2, baseT[4] / 2, baseT[5] / 2);
-    for (const d of dl) {
-      if (d.k < lk.kmin - 10 || d.k > lk.kmax + 1) continue;
-      if (d.t === 0) drawWall(d.x, d.y); else if (d.t === 1) mirrorProp(d.o); else if (d.t === 2) mirrorChar(d.e, false); else if (d.t === 3) mirrorChar(d.e, true);
+    if (L.surface) { const R = lakeReflection(), [ox, oy] = iso(G.surf.ox, G.surf.oy); rctx.drawImage(R.cv, R.X0 - ox, R.Y0 - oy, R.cv.width / R.s, R.cv.height / R.s); }   // (what stands still: painted ahead)
+    const mir = d => {
+      if (d.t === 0) drawWall(d.x, d.y); else if (d.t === 1) { if (!d.o.surf) mirrorProp(d.o); } else if (d.t === 2) mirrorChar(d.e, false); else if (d.t === 3) mirrorChar(d.e, true);
       else if (d.t === 4) mirrorProj(d.p);
       else if (d.t === 6) mirrorFirePart(d.q, d.f);
-    }
-    drawBanks(lk);
+      else if (d.t === 10) { for (const e of d.list) if (e.t >= 2 && e.t <= 6) mir(e); }   // (a house's group: the characters near it)
+    };
+    for (const d of dl) if (d.t === 10 || (d.k >= lk.kmin - 10 && d.k <= lk.kmax + 1)) mir(d);
+    if (!L.surface) drawBanks(lk);
   } finally { ctx = main; MIR = false; }
   // 2. the water layer
   wctx.setTransform(1, 0, 0, 1, 0, 0); wctx.clearRect(0, 0, cw, ch);
   wctx.setTransform(...baseT); wctx.save(); clip(wctx);
   wctx.fillStyle = look.deep; wctx.fillRect(-1e5, -1e5, 2e5, 2e5);
-  wctx.save(); wctx.translate(0, D + 5); wctx.lineJoin = 'round'; wctx.strokeStyle = lakePats(wctx).bed;   // the lake bed near the shore
+  wctx.save(); wctx.translate(0, D + 5); wctx.lineJoin = 'round'; wctx.strokeStyle = lakePats(wctx)[L.surface ? 'mud' : 'bed'];   // the lake bed near the shore
   for (const [lw, a] of [[46, 0.12], [28, 0.16], [12, 0.2]]) { wctx.globalAlpha = a; wctx.lineWidth = lw; wctx.stroke(L.path); }
   wctx.restore();
   wctx.save(); wctx.setTransform(1, 0, 0, 1, 0, 0); wctx.globalAlpha = LAKE.refl; wctx.drawImage(rc, 0, 0, cw, ch); wctx.restore();
   wctx.fillStyle = look.tint; wctx.fillRect(-1e5, -1e5, 2e5, 2e5);
-  wctx.lineCap = 'round';
+  wctx.lineCap = 'round';   // the shore lines: the near side's shade, the far side's dark line and faint light line (each one path)
+  const near = new Path2D(), far = new Path2D(), lit = new Path2D();
   for (const g of L.segs) {
     if (g.k < lk.kmin - 2 || g.k > lk.kmax + 2) continue;
     const { A, B } = g;
-    if (g.near) { wctx.strokeStyle = 'rgba(0,0,0,0.45)'; wctx.lineWidth = 7; wctx.beginPath(); wctx.moveTo(A[0], A[1]); wctx.lineTo(B[0], B[1]); wctx.stroke(); }
-    else if (g.far) {
-      wctx.strokeStyle = 'rgba(0,0,0,0.5)'; wctx.lineWidth = 3; wctx.beginPath(); wctx.moveTo(A[0], A[1] + D); wctx.lineTo(B[0], B[1] + D); wctx.stroke();
-      wctx.strokeStyle = `rgba(${look.ring},0.14)`; wctx.lineWidth = 1; wctx.beginPath(); wctx.moveTo(A[0], A[1] + D + 1.5); wctx.lineTo(B[0], B[1] + D + 1.5); wctx.stroke();
-    }
+    if (g.near) { near.moveTo(A[0], A[1]); near.lineTo(B[0], B[1]); }
+    else if (g.far) { far.moveTo(A[0], A[1] + D); far.lineTo(B[0], B[1] + D); lit.moveTo(A[0], A[1] + D + 1.5); lit.lineTo(B[0], B[1] + D + 1.5); }
   }
+  wctx.strokeStyle = 'rgba(0,0,0,0.45)'; wctx.lineWidth = 7; wctx.stroke(near);
+  wctx.strokeStyle = 'rgba(0,0,0,0.5)'; wctx.lineWidth = 3; wctx.stroke(far);
+  wctx.strokeStyle = `rgba(${look.ring},0.14)`; wctx.lineWidth = 1; wctx.stroke(lit);
   wctx.restore();
   const F = lakeFx();
   if (REFRACT && F.ripples.length) refract(baseT, cw, ch);
@@ -6465,7 +6568,7 @@ function render() {
   dl.sort((a, b) => a.k - b.k);
   // a lake in view: its water layer first (reflections of the depth-sorted things above), then the floor around it
   const vis = (x, y) => m.seen[y * m.w + x] || nearHero(x, y);
-  const lk = !m.surface && m.lake ? lakeView(x0, x1, y0, y1, vis) : null;
+  const lk = m.lake ? lakeView(x0, x1, y0, y1, vis) : null;   // (on the surface its shore is painted into the ground: paintShore)
   if (lk) drawLake(lk, baseT, dl);
   // floor (affine iso transform + texture pattern); the surface has grass instead. Beside a lake the floor is
   // drawn on the water tiles too (a rounded shore leaves dry corners on them), minus the lake's outline
@@ -7209,6 +7312,8 @@ function updateMinimap() {
     mctx.fillStyle = '#1f2a1b'; mctx.fillRect(0, 0, m.w, m.h);
     mctx.lineCap = mctx.lineJoin = 'round'; mctx.strokeStyle = '#4a3d29';   // the paths
     for (const p of pathsReady()) { mctx.lineWidth = p.w; mctx.beginPath(); for (const [x, y] of p.pts) mctx.lineTo(x - G.surf.ox, y - G.surf.oy); mctx.stroke(); }
+    const SL = surfLake(); if (SL) { mctx.fillStyle = '#1b2b36';   // the lake
+      for (let y = Math.max(0, SL.box[1] - G.surf.oy); y <= Math.min(m.h - 1, SL.box[3] - G.surf.oy); y++) for (let x = Math.max(0, SL.box[0] - G.surf.ox); x <= Math.min(m.w - 1, SL.box[2] - G.surf.ox); x++) if (m.t[y * m.w + x] === T_WATER) mctx.fillRect(x, y, 1, 1); }
     for (const o of G.objects) { if (o.type === 'bigtree' || o.type === 'bush') { mctx.fillStyle = o.type === 'bush' ? '#2c3a24' : '#0d160b'; mctx.fillRect(o.x, o.y, 1, 1); }
       else if (o.type === 'crypt') { mctx.fillStyle = '#8a8378'; mctx.fillRect(o.x, o.y, SURF.cryptN, SURF.cryptN); }
       else if (o.type === 'house') { mctx.fillStyle = '#9a7a4e'; mctx.fillRect(o.x, o.y, o.nx, o.ny);
@@ -7856,7 +7961,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=216'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=217'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

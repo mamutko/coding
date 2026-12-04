@@ -159,6 +159,8 @@ The picker (*Crypt Sandbox*) groups the scenarios:
   the Hunter calls out and walks over (the game's story, voiced; see [Dialogue](#dialogue)). The bar shows
     the world tile and super tile the hero is on, then the level's name once below, and the music track and play
     number. **Next loop** starts the next play at once (the other surface track).
+  - **By the lake** (`sbPond`): a new level-1 hero on the surface, on the first dry tile north of the middle of the
+    surface lake (`SURF.lake`), facing it. See [The surface](#the-surface-depth-0), The lake.
 - **Fire bombs** (the hero's longsword goes to the pack on key 1; the bombs are equipped, on key 2):
   - **Fire bombs: pack fight** (depth 3, 15 bombs): monsters within 18 tiles are removed, and four skeletons and
     three ghouls (no champions) are placed 5–8 tiles away in sight, already pursuing.
@@ -804,8 +806,9 @@ are stored row by row: `map.t[y * map.w + x]`.
 
 ## Lakes
 
-Still, dark, mirror-like underground water (`T_WATER`), so far only in the lake room, on depth 8 and every 4th depth after it (see
-[Dungeon generation](#dungeon-generation)). The settings are `LAKE`: the water lies `drop` 8 px below the floor,
+Still, dark, mirror-like underground water (`T_WATER`), in the lake room on depth 8 and every 4th depth after it (see
+[Dungeon generation](#dungeon-generation)), and one lake on the surface (see [The surface](#the-surface-depth-0),
+The lake: the same water, drawn with a few differences listed there). The settings are `LAKE`: the water lies `drop` 8 px below the floor,
 reflects at 70 % (`refl`), and a reflection fades by 45 % (`fade`) over 120 px of height (`fadeH`). Its colour is
 *ink* (`WATER_LOOKS.ink`: deep `#030407`, tint `rgba(4,8,14,0.42)`); two more looks are kept for future lakes,
 *teal* and *moss*. The way it is drawn was tried out first in the standalone `lake-prototype.html` (see Files).
@@ -935,6 +938,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     Its variant (1–3) is picked evenly. 0.9–1.1 × size, never mirrored. A tree blocks only its own tile.
   - **Bushes** (2.5–4.5 %, four kinds, 0.8–1.2 ×) block their tile.
   - **Ground details** (about 3.5 %: flowers, rocks, mushrooms, tufts of tall grass) don't block.
+  - Nothing of the above grows on the lake or within 1 tile of its water (`nearLake`); instead each dry tile next
+    to the water (not on a path) has a 42 % chance of a tuft of tall grass (5 % rocks): reeds along the shore. The
+    lake's own trees (`SURF.lake.trees`) are placed like the fixed big trees.
   - **The crypt** in super tile (0, 0): a 5 × 5-tile building (`SURF.crypt`, `cryptN`) that blocks its footprint.
     Its doorway tile (`cryptdoor`) is in the middle of its south-west wall, outside it, on the entrance steps.
     Nothing grows within 4 tiles of it, nor on the lawn 11 tiles deep in front of its door.
@@ -1220,6 +1226,31 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   front and three on its side). While a house's roof is off: the hearth's flickering light by the chimney (the
   look's `hearth`: the cottage's house tile (3.6, 0.35), the tavern's (5, 0.6), at its hearth), a softer light in the middle of the room, and
   warm firelight added over the room (an orange glow, `lighter`, 16 % at most), all fading with the roof.
+- **The lake** (`SURF.lake`, since v217): a pond about 20 × 15 tiles centred on world tile (−14, 80), on the big
+  road's west side (the road runs along y ≈ 64; the lake lies below it on screen, south-west of the tavern), with six
+  fixed big trees on its shores (birches, oaks, a pine, a maple), so it has something to mirror.
+  - **Its shape** (`lakeField`): a superellipse (power 2.3) with radii `rx` 10 and `ry` 7.5 tiles, its radius
+    rippled by four sine waves round the angle, so the shore has bays and points. A tile is water (`lakeWet`) where
+    the field is below 0 at its middle. `surfLake` makes it once (`SLAKE`): its outline traced along 240 rays from
+    the middle (bisection, so it is a smooth curve, not the tiles' staircase), turned into the same shape as an
+    underground lake's (`lakeShape`: the path and the shore segments, far or near), in world pixels, with its
+    bounding box in tiles and pixels.
+  - **In the window** (`buildSurfaceWindow`): its tiles become `T_WATER` (so it blocks walking, as in the crypt),
+    and `map.lake` is the outline moved to window pixels (`surface: true`); the lake code then works as underground
+    (see [Lakes](#lakes)).
+  - **Painted ahead:** the shore is painted into the ground pieces that touch the lake (`paintShore`): dark wet
+    earth fading out over about 24 px around the water, the water's area cleared, earth banks (the `earth` dirt
+    pattern) on the far shores and a thin lip on the near ones. The still reflection is painted once into its own
+    canvas over the lake's box (`lakeReflection`, at most at screen resolution, again when the zoom changes or
+    `surfaceBakeReset` clears it): a night sky, lighter toward the near shore, then the mirror images of the trees
+    (trunk and crown), bushes and grass tufts whose images reach the lake, back to front, and the far banks.
+  - **Each frame:** the reflection canvas is drawn into the mirror layer, then the moving things are mirrored over
+    it (the hero and anyone else; the still surface things are skipped, they are in the canvas), and the water
+    layer is drawn as underground: the deep colour (look `WATER_LOOKS.night`: deep `#0a131d`, a blue tint), the
+    lake bed near the shore in the `mud` pattern, the reflection, the shore lines and the ripples.
+  - **Fish rise:** no drips under the sky; instead about 10 times a minute (`LAKE.rises`) a ring spreads from a
+    random spot of the lake near the hero, without a sound.
+  - The minimap shows its tiles in dark blue (`#1b2b36`).
 - **The minimap** shows the grass, trees and bushes as dots, the crypt (grey) and the houses (thatch brown) with their plots' fences (a darker brown outline).
 - **The doorway** shows *Crypt Entrance — Depth 1* on hover.
 

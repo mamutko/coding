@@ -9,9 +9,21 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v217 — a lake on the surface (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 217`)*
+
+- A pond about 20 × 15 tiles on the big road's west side, west of the village, with a smooth, irregular shore
+  (traced from a shape, not the tiles), six trees around it and tall grass along the water's edge.
+- Night water: a dark blue lake mirroring the moonlit sky, the trees, bushes, grass and the hero, with earth banks
+  on its far shores and a lake bed of mud near the edge. Now and then a fish rises (a ring, no sound).
+- Painted ahead: the wet earth round the water and the banks are in the ground pieces, and the still reflection is
+  one picture painted once; only the water, the moving reflections and the ripples are drawn each frame.
+- Sandbox: *By the lake*.
+
 ## v216 — walls' tops painted ahead and nicer (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 216`)*
+Commit: 92c9179
 
 - The houses' wall tops (the oak beams) are painted once into layers at screen resolution, no longer filled and
   stroked every frame. They show only while the roof is off, at the roof's fade.
