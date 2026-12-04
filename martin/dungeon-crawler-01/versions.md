@@ -9,9 +9,21 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v215 — roots, ground shadows and crowns painted ahead (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 215`)*
+
+- On the surface, what never moves is painted once instead of drawn every frame. The ground's pieces now also
+  hold the big trees' roots and cast shadows, the shadows of bushes, ground details and buildings, flowers, rocks
+  and mushrooms, the houses' floors and rugs, and the soft shadows under furniture and garden beds.
+- The tree crowns are painted into a layer of 512 px tiles at screen resolution, drawn after everything as before.
+  In the forest a frame now takes about 56 draws instead of 134; by the house about 320 instead of 450.
+- Profile rendering's layers changed to match (no separate house floors; shadows are only those still drawn each
+  frame).
+
 ## v214 — the fence painted ahead (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 214`)*
+Commit: 156a8b0
 
 - The plot fence's rails and plain posts are painted ahead in chunks of up to 8 tiles; each tile edge of fence is
   one upright draw of its chunk instead of a sheared rail plus a post. By the cottage 71 draws a frame instead of

@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 214;
+const VERSION = 215;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2038,7 +2038,7 @@ const CHUNKS = new Map();
 function chunkThingsKept(cx, cy) {
   const k = cx + ',' + cy; let a = CHUNKS.get(k);
   if (a) CHUNKS.delete(k); else a = chunkThings(cx, cy);
-  CHUNKS.set(k, a); if (CHUNKS.size > 25) CHUNKS.delete(CHUNKS.keys().next().value);
+  CHUNKS.set(k, a); if (CHUNKS.size > 36) CHUNKS.delete(CHUNKS.keys().next().value);
   return a;
 }
 function buildSurfaceWindow() {
@@ -2073,7 +2073,7 @@ function buildSurface(at = G.hero.surfAt) {   // at 'portal': the hero arrives b
   G.surf = { cx, cy, ox: (cx - 1) * C, oy: (cy - 1) * C, items: [] };
   restoreDial(G.surf);   // the items the hero left on the dial (hero.dial)
   G.monsters = []; G.proj = []; G.fx = []; G.texts = []; stopFireSounds(); G.fires = [];
-  CHUNKS.clear(); buildSurfaceWindow();
+  CHUNKS.clear(); surfaceBakeReset(); buildSurfaceWindow();
   const hero = G.hero;
   hero.x = hx - G.surf.ox; hero.y = hy - G.surf.oy; hero.dir = at === 'portal' ? 0 : 4;   // a few steps from the doorway (or the portal), facing it
   hero.path = []; hero.intent = null; hero.attackTarget = null; hero.swing = null;
@@ -2128,6 +2128,51 @@ function pickCryptDoor(o) {   // the doorway's hover / click box: over the dark 
 const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5, every: 3 };
 const groundCache = { s: 0, tick: 0, m: new Map() };
 let grassPatA = null, grassPatB = null; const GMASK = document.createElement('canvas'), GLAYER = document.createElement('canvas');
+// Painted ahead (README, The surface: Painted ahead): what never moves and lies flat (the big trees' roots with their
+// cast shadows, the bushes' and ground details' cast shadows, flowers, rocks and mushrooms, the buildings' cast
+// shadows, the houses' floors and rugs) is painted into the ground's pieces (groundPiece) once, and the big trees'
+// crowns into a layer of tiles of their own (drawCrowns), instead of being drawn again every frame: on an Intel
+// laptop each draw cost a few tenths of a ms. Both take the things from the super tiles by world tile (worldThings),
+// not from the window's objects, so a piece is whole wherever the window is.
+const BAKE = { M: 22, step: 24, crownT: 512, settle: 20 };
+function worldThings(x0, x1, y0, y1) {   // the things within BAKE.M world tiles of [x0, x1] x [y0, y1]
+  const C = SURF.chunk, M = BAKE.M, out = [];
+  for (let cy = Math.floor((y0 - M) / C); cy <= Math.floor((y1 + M) / C); cy++) for (let cx = Math.floor((x0 - M) / C); cx <= Math.floor((x1 + M) / C); cx++)
+    for (const o of chunkThingsKept(cx, cy)) if (o.wx >= x0 - M && o.wx <= x1 + M && o.wy >= y0 - M && o.wy <= y1 + M) out.push(o);
+  return out;
+}
+// What a thing lays on the ground: [order, its box (world px: x0, y0, x1, y1), draw (at world tiles), depth], kept on
+// it. In order: the buildings' cast shadows, the houses' floors, their rugs, the soft shadows of their furniture and
+// gardens, the cast shadows of bushes and ground details, the big trees' roots, flowers, rocks and mushrooms (a tuft stands up: only its shadow is here)
+function flatParts(o) {
+  if (o.flat) return o.flat;
+  const P = Object.assign({}, o, { x: o.wx, y: o.wy }), out = [], d = o.wx + o.wy;
+  const [sx, sy] = iso(o.wx + 0.5 + (o.fx || 0), o.wy + 0.5 + (o.fy || 0));
+  const box = (ord, x, y, w, h, f) => out.push([ord, [x, y, x + w, y + h], f, d]);
+  const cast = (key, NX, NY, S) => { const c = buildingCast(key, S, NX, NY), [bx, by] = iso(o.wx + NX, o.wy + NY); box(0, bx + c.x0, by + c.y0, c.W, c.H, () => drawBuildingShadow(P)); };
+  if (o.type === 'bigtree') { const B = META.bigtrees[o.look]; if (B) { const [, , pw, ph, ox, oy] = B.roots, k = B.s * (o.scale || 1); box(4, sx + ox * k, sy + oy * k, pw * k, ph * k, () => drawBigTree(P, 'roots')); } }
+  else if (o.type === 'bush' || o.type === 'decal') {
+    const key = o.type === 'bush' ? 'bush' + o.look : o.look, k = o.type === 'bush' ? o.scale : o.scale * 0.85, c = castShadow(key, o.flip), fy = sy + 6 * (o.type === 'bush' ? k : 1);
+    box(3, sx - c.ox * k - 40, fy - CAST.tuck * k - c.oy * k - 40, c.W * k + 80, c.H * k + 80, () => drawSurfShadow(P));
+    if (o.type === 'decal' && o.look !== 'tuft') box(5, sx - 70, sy - 80, 140, 100, () => drawSurf(P));
+  }
+  else if (o.type === 'crypt') cast('crypt', SURF.cryptN, SURF.cryptN, BUILD_SHADOW.crypt);
+  else if (o.type === 'house') {
+    const L = houseLook(o); cast(o.look, o.nx, o.ny, L.shadow);
+    const xs = [iso(o.wx, o.wy + o.ny)[0], iso(o.wx + o.nx, o.wy)[0]], ys = [iso(o.wx, o.wy)[1] - houseFloorE(o) - 4, iso(o.wx + o.nx, o.wy + o.ny)[1] + 4];
+    box(1, xs[0] - 4, ys[0], xs[1] - xs[0] + 8, ys[1] - ys[0], () => drawHouseFloor(P));
+    for (const [type, fx, fy] of L.furniture.concat(o.plot && o.plot.props || [])) {   // its rugs, then the soft shadows of its furniture and garden
+      const R = { type, x: o.wx + fx, y: o.wy + fy, used: false, block: false, decor: true, house: P };
+      const b = FURN[type] ? furnBox(R) : { x0: R.x, x1: R.x + 1, y0: R.y, y1: R.y + 1 }, X = [iso(b.x0, b.y1)[0], iso(b.x1, b.y0)[0]], Y = [iso(b.x0, b.y0)[1], iso(b.x1, b.y1)[1]];
+      box(type === 'mrug' ? 2 : 2.5, X[0] - 100, Y[0] - 100, X[1] - X[0] + 200, Y[1] - Y[0] + 200, type === 'mrug' ? () => drawProp(R) : () => drawProp(R, 'shadow')); }
+  }
+  return (o.flat = out);
+}
+function bakeInto(g, s, X0, Y0, f) {   // f's draws (in world px) onto g, a canvas of world px from (X0, Y0) at scale s
+  const main = ctx; ctx = g; g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
+  try { f(); } finally { ctx = main; g.setTransform(1, 0, 0, 1, 0, 0); }
+}
+function surfaceBakeReset() { groundCache.m.clear(); crownCache.m.clear(); crownCache.S = 0; }   // (a new surface; the sandbox's tinted tree layers; after the render profiler)
 function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
   // (later: the paths are left for afterwards, the returned canvas's .paths(), when the piece has any: a ring piece)
   if (!grassPatA) { grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
@@ -2152,10 +2197,16 @@ function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world sc
   lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
   lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
-  if (!later) drawPaths(g, T, x0, x1, y0, y1);
-  else if (pathsNear(x0, x1, y0, y1)) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
+  // then what lies flat on it (flatParts: roots, ground shadows, flowers, rocks, house floors and rugs), in steps of
+  // BAKE.step draws
+  const PX = [X0, Y0, X0 + cw + 2 * pad, Y0 + ch + 2 * pad], flat = worldThings(x0, x1, y0, y1).flatMap(flatParts)
+    .filter(([, r]) => r[0] < PX[2] && r[2] > PX[0] && r[1] < PX[3] && r[3] > PX[1]).sort((a, b) => a[0] - b[0] || a[3] - b[3]);
+  const bake = []; for (let k = 0; k < flat.length; k += BAKE.step) { const part = flat.slice(k, k + BAKE.step); bake.push(() => bakeInto(g, s, X0, Y0, () => part.forEach(q => q[2]()))); }
+  const near = pathsNear(x0, x1, y0, y1);
+  if (!later) { if (near) drawPaths(g, T, x0, x1, y0, y1); bake.forEach(f => f()); }
+  else if (near || bake.length) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
     let steps = null;
-    c.paths = (all) => { steps = steps || pathSteps(g, T, x0, x1, y0, y1); do { const f = steps.shift(); if (f) f(); } while (all && steps.length);
+    c.paths = (all) => { steps = steps || [...(near ? pathSteps(g, T, x0, x1, y0, y1) : []), ...bake]; do { const f = steps.shift(); if (f) f(); } while (all && steps.length);
       if (!steps.length) c.paths = null; }; }
   return c;
 }
@@ -2355,9 +2406,54 @@ function drawBigTree(o, part) {
 }
 // The trees' crowns, drawn after everything on the ground, so a hero under a tree is under its leaves: back to
 // front, never faded (they are sparse enough to see through)
-function drawCrowns(x0, x1, y0, y1) {
+// The crowns' layer (BAKE): tiles of BAKE.crownT x BAKE.crownT screen (device) px at the screen's own scale, each
+// holding the crowns that reach into it, back to front; drawn at whole pixels, unscaled, so they meet without seams
+// and as sharp as before. Like the ground's pieces: the ring just outside the view is painted ahead, one tile at most
+// every GROUND.every frames (not on a frame the ground painted one), the nearest to where the view is heading first.
+// While the zoom changes (a pinch, the dragon's fight) the crowns are drawn one by one as before (crownsDirect); once
+// it has been still for BAKE.settle frames the tiles are painted again at the new scale.
+const crownCache = { S: 0, m: new Map(), tick: 0, last: 0, seen: 0, still: 0 };
+function crownTile(i, j, S) {
+  const T = BAKE.crownT, X0 = i * T / S, Y0 = j * T / S, X1 = (i + 1) * T / S, Y1 = (j + 1) * T / S;
+  const cs = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]].map(([X, Y]) => isoToWorld(X, Y)), xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);
+  const parts = worldThings(Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))).filter(o => o.type === 'bigtree').map(o => {
+    if (o.crown !== undefined) return o.crown; const B = META.bigtrees[o.look]; if (!B) return (o.crown = null);
+    const [, , pw, ph, ox, oy] = B.crown, k = B.s * (o.scale || 1), [sx, sy] = iso(o.wx + 0.5 + (o.fx || 0), o.wy + 0.5 + (o.fy || 0)), P = Object.assign({}, o, { x: o.wx, y: o.wy });
+    return (o.crown = [[sx + ox * k, sy + oy * k, sx + (ox + pw) * k, sy + (oy + ph) * k], o.wx + o.wy, () => drawBigTree(P, 'crown')]); })
+    .filter(q => q && q[0][0] < X1 && q[0][2] > X0 && q[0][1] < Y1 && q[0][3] > Y0).sort((a, b) => a[1] - b[1]);
+  if (!parts.length) return { c: null };
+  const c = document.createElement('canvas'); c.width = c.height = T;
+  bakeInto(c.getContext('2d'), S, X0, Y0, () => parts.forEach(q => q[2]()));
+  return { c };
+}
+function crownsDirect(x0, x1, y0, y1) {
   const big = G.objects.filter(o => o.type === 'bigtree' && o.x >= x0 - 6 && o.x <= x1 + 16 && o.y >= y0 - 6 && o.y <= y1 + 16);   // (a pine's crown reaches 24 rows up)
   big.sort((a, b) => a.x + a.y - b.x - b.y); for (const o of big) drawBigTree(o, 'crown');
+}
+function drawCrowns(x0, x1, y0, y1, T0) {   // T0: the frame's transform (render's baseT)
+  const C = crownCache, S = DPR * zoomNow(), sv = G.surf, [ox, oy] = iso(sv.ox, sv.oy), T = BAKE.crownT;
+  if (S !== C.seen) { C.seen = S; C.still = 0; } C.still++;
+  if (C.S !== S) { if (C.still < BAKE.settle) return crownsDirect(x0, x1, y0, y1); C.m.clear(); C.S = S; }
+  const offX = Math.round(T0[4] - ox * S), offY = Math.round(T0[5] - oy * S);   // where world px (0, 0) is, in device px
+  const t = ++C.tick, i0 = Math.floor(-offX / T), i1 = Math.floor((cv.width - 1 - offX) / T), j0 = Math.floor(-offY / T), j1 = Math.floor((cv.height - 1 - offY) / T);
+  const miss = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!C.m.has(i + ',' + j)) miss.push([i, j]);
+  if (miss.length > 2) {   // (many at once, after a zoom: two this frame, the crowns drawn one by one meanwhile)
+    for (const [i, j] of miss.slice(0, 2)) C.m.set(i + ',' + j, Object.assign(crownTile(i, j, S), { t }));
+    return crownsDirect(x0, x1, y0, y1); }
+  for (const [i, j] of miss) C.m.set(i + ',' + j, Object.assign(crownTile(i, j, S), { t }));
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const e = C.m.get(i + ',' + j); e.t = t; if (e.c) ctx.drawImage(e.c, i * T + offX, j * T + offY); }
+  ctx.restore();
+  // the ring
+  const mv = groundCache.mv || { vx: 0, vy: 0 }, ax = (G.camX + ox + mv.vx * 60) * S, ay = (G.camY + oy + mv.vy * 60) * S;
+  if (t - C.last >= GROUND.every && groundCache.last !== groundCache.tick) {
+    let best = null, bd = Infinity;
+    for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const e = C.m.get(i + ',' + j);
+      if (e) { e.t = t; continue; } const d = Math.hypot((i + 0.5) * T - ax, (j + 0.5) * T - ay); if (d < bd) { bd = d; best = [i, j]; } }
+    if (best) { C.m.set(best[0] + ',' + best[1], Object.assign(crownTile(best[0], best[1], S), { t })); C.last = t; }
+  }
+  const max = (i1 - i0 + 3) * (j1 - j0 + 3) + 6;
+  if (C.m.size > max) [...C.m].sort((a, b) => a[1].t - b[1].t).slice(0, C.m.size - max).forEach(([k]) => C.m.delete(k));
 }
 // The crypt: its picture spans its SURF.cryptN-tile footprint, its front (south) corner on the footprint's south
 // corner. CRYPT_FIT: the picture's front corner (share of its width and height) and its width per tile.
@@ -6369,23 +6465,22 @@ function render() {
   for (const f of G.fires) if (f.x > x0 - 3 && f.x < x1 + 3 && f.y > y0 - 3 && f.y < y1 + 3) drawFireGround(f);
   for (const o of G.objects) if ((o.type === 'portal' || o.type === 'dial') && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) {   // on the ground
     drawPortal(o, o.type === 'dial' ? 'dial' : 'base'); if (o.type === 'portal') pickPortal(o); }
-  if (m.surface) for (const o of G.objects) if (o.type === 'house' && o.x + o.nx >= x0 - 12 && o.x <= x1 + 12 && o.y + o.ny >= y0 - 12 && o.y <= y1 + 12) {
-    drawBuildingShadow(o); drawHouseFloor(o); }   // first: its furniture's rug lies on the floor
+  // (on the surface the buildings' shadows, the houses' floors and rugs, roots, ground details and their shadows are
+  // painted into the ground: flatParts)
   for (const o of G.objects) {
     if (o.type === 'portal' || o.type === 'dial') continue;
     const mg = o.type === 'bigtree' ? 8 : o.type === 'crypt' || o.type === 'house' ? 12 : 1;   // a big tree's roots and cast shadow reach about 8 tiles, a building's shadow farther
     if (o.x < x0 - mg || o.x > x1 + mg || o.y < y0 - mg || o.y > y1 + mg) continue;
-    if (o.surf) { if (o.type === 'decal' || o.type === 'bush') drawSurfShadow(o);   // cast shadows lie on the ground
-      else if (o.type === 'crypt') drawBuildingShadow(o);   // (a house's: below)
-      if (o.type === 'decal' && o.look !== 'tuft') drawSurf(o); else if (o.type === 'cryptdoor') pickCryptDoor(o); else if (o.type === 'bigtree') drawBigTree(o, 'roots'); continue; }
+    if (o.surf) { if (o.type === 'cryptdoor') pickCryptDoor(o); continue; }
     if (o.type !== 'stairs' && o.type !== 'bones' && o.type !== 'gold' && o.type !== 'mrug') continue;
+    if (o.type === 'mrug' && o.house) continue;   // (a house's rug: painted into the ground)
     if (o.x < x0 || o.x > x1 || o.y < y0 || o.y > y1) continue;
     drawProp(o);
   }
 
   for (const d of dl) drawDl(d);
   for (const mo of G.monsters) if (mo.parts) dragonFire(mo);
-  if (m.surface) { for (const o of G.objects) if (o.type === 'house' && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) drawRoof(o); drawCrowns(x0, x1, y0, y1); }
+  if (m.surface) { for (const o of G.objects) if (o.type === 'house' && Math.abs(o.x - h.x) < 30 && Math.abs(o.y - h.y) < 30) drawRoof(o); drawCrowns(x0, x1, y0, y1, baseT); }
   drawFx();
 
   // lighting
@@ -6772,10 +6867,11 @@ function furnBox(o) {
   const F = FURN[o.type], y0 = F.back ? o.y : o.y + 0.5 - F.D / 2;
   return { x0: o.x, x1: o.x + F.L, y0, y1: y0 + F.D };
 }
-function drawFurn(o) {
+function drawFurn(o, only) {   // only 'shadow': its shadow alone (a house's furniture: painted into the ground, flatParts)
   const F = FURN[o.type], b = furnBox(o), [px, py, pw, ph] = F.a, s = F.s || 2, w = pw / s, hh = ph / s;
   const [, by] = iso(b.x1, b.y1), lx = F.c ? (iso(b.x0, b.y1)[0] + iso(b.x1, b.y0)[0] - w) / 2 : iso(b.x0, b.y1)[0];   // (c: centred, wider than its tile)
-  for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15 * Math.min(2, F.D / 0.8), 0.4, 0.5); }
+  if (only === 'shadow' || !o.house) for (let i = 0; i < F.L; i++) { const [sx, sy] = iso(b.x0 + i + 0.5, (b.y0 + b.y1) / 2); softShadow(sx, sy, 34, 15 * Math.min(2, F.D / 0.8), 0.4, 0.5); }
+  if (only === 'shadow') return;
   ctx.drawImage(IMG[F.img || 'tavernprops'], px, py, pw, ph, lx, by - hh + 2, w, hh);
   if (o.type === 'thearth') {   // the fire: flickering sparks rising from the logs
     const [fx, fy] = iso(b.x0 + F.L / 2, b.y0 + F.D * 0.55);
@@ -6784,9 +6880,9 @@ function drawFurn(o) {
       ctx.fillRect(fx - 10 + i * 5 + Math.sin(t * 9 + i * 2) * 4, fy - 22 - t * 36, 2, 2); }
   }
 }
-function drawProp(o) {
+function drawProp(o, only) {   // only 'shadow': as drawFurn
   if (o.type === 'portal') return drawPortal(o, 'arch');
-  if (FURN[o.type]) return drawFurn(o);
+  if (FURN[o.type]) return drawFurn(o, only);
   if (o.surf) return drawSurf(o);
   if (o.type === 'keeper' || o.type === 'npc') return drawKeeper(o);
   let key = o.type === 'chest' && o.used ? 'chestopen' : o.type === 'satchel' && o.used ? 'satchelopen' : o.type === 'bones' && o.used ? 'bonesused' : o.type === 'keeper' ? 'keeper' + o.look : o.type;
@@ -6798,11 +6894,12 @@ function drawProp(o) {
   // shadow under the prop's base: the sprite's bottom is its front-most ground point, so a box (whose base is
   // a diamond about w wide and w/2 deep) has its base centre w/4 above that; posts stand on a small base
   const shape = G.map.at(o.x, o.y) === T_WATER ? null : PROP_SHADOW[key];   // none on water (the lake's pillars)
-  if (shape) {
+  if (shape && (only === 'shadow' || !o.house)) {   // (a house's furniture: painted into the ground, flatParts)
     const bottom = top + hh, [k, rxF, ryF, sa, sm] = shape === 'box' ? [0.25, 0.62, 0.32, 0.5] : shape === 'mound' ? [0.2, 0.58, 0.28, 0.5]
       : shape === 'tripod' ? [0.2, 0.44, 0.2, 0.75, 0.7] : [0.08, 0.46, 0.21, 0.5];   // tripod: centred between the feet, darker
     softShadow(sx, bottom - w * k, w * rxF, w * ryF, sa, sm);
   }
+  if (only === 'shadow') return;
   const glow = o.boss && !o.used ? 'drop-shadow(0 0 6px rgba(70,235,110,0.9))' : '';
   const fire = o.green ? GREEN_FIRE : o.grey ? GREY_BANNER : '';
   const fx = { filter: [hov ? 'brightness(1.45)' : '', glow, fire].filter(Boolean).join(' '), bright: hov ? 1.45 : 1,
@@ -7562,16 +7659,15 @@ $('startBtn').addEventListener('click', startGame);
 // same as text in the console.
 const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
   LAYERS: [
-    ['ground', 'Ground: grass and paths', ['drawSurfaceGround'], '#7a9a4a'],
+    ['ground', 'Ground: grass, paths and what lies on it (painted ahead)', ['drawSurfaceGround'], '#7a9a4a'],
     ['light', 'Lighting (night, lights)', [], '#4a5a9a'],
     ['walls', 'House walls', ['drawHousePiece'], '#c08a50'],
-    ['floor', 'House floors', ['drawHouseFloor'], '#8a6a40'],
     ['roof', 'Roofs', ['drawRoof'], '#b0a060'],
     ['fence', 'Fences and gates', ['drawFencePiece'], '#9a7a5a'],
     ['furn', 'Garden beds, well, furniture', ['drawFurn'], '#5aa070'],
-    ['shadows', 'Shadows', ['drawBuildingShadow', 'drawSurfShadow', 'softShadow'], '#555'],
-    ['trees', 'Trees', ['drawBigTree', 'drawCrowns'], '#3a7a3a'],
-    ['props', 'Bushes, rocks, flowers', ['drawSurf'], '#6ab0c0'],
+    ['shadows', 'Shadows of characters, bushes, things', ['softShadow'], '#555'],
+    ['trees', 'Trees: trunks and the crowns\' layer', ['drawBigTree', 'drawCrowns'], '#3a7a3a'],
+    ['props', 'Bushes, tufts, the crypt', ['drawSurf'], '#6ab0c0'],
     ['chars', 'Hero and characters', ['drawChar'], '#c05050'],
     ['hud', 'HUD, minimap, portrait', ['updateHud', 'drawPortrait'], '#a070c0'],
   ],
@@ -7600,7 +7696,7 @@ const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
     this.next();
   },
   done() {
-    this.on = false; $('dbgProf').disabled = false;
+    this.on = false; $('dbgProf').disabled = false; surfaceBakeReset();   // (pieces painted while a layer was left out)
     const bases = Object.keys(this.res).filter(k => k.startsWith('base')).map(k => this.res[k]), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     const base = avg(bases.map(b => b.ms)), js = avg(bases.map(b => b.js));
     const around = r => (this.res['base' + (r.i - 1)].ms + this.res['base' + (r.i + 1)].ms) / 2;
@@ -7730,7 +7826,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=214'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=215'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

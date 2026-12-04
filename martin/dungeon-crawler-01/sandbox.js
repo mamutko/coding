@@ -184,7 +184,7 @@
     newGame(null); G.hero.name = 'Tester'; G.hero.saveId = 'sandbox'; refreshUI();
     start('trees'); $('sbLayers').classList.toggle('on', BIGTREE_LAYERS); log('Test: big oaks on the surface.', '#c9a45c');
   };
-  $('sbLayers').onclick = e => { BIGTREE_LAYERS = !BIGTREE_LAYERS; e.target.classList.toggle('on', BIGTREE_LAYERS); e.target.blur(); };
+  $('sbLayers').onclick = e => { BIGTREE_LAYERS = !BIGTREE_LAYERS; surfaceBakeReset(); e.target.classList.toggle('on', BIGTREE_LAYERS); e.target.blur(); };   // (the tinted layers: painted again)
   const toHouse = (i, msg) => {   // a new hero outside house i's door (outside its plot's fence, if it has one)
     newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox'; refreshUI();
     const H0 = SURF.houses[i], { at: [hx, hy] } = H0, D = HOUSE_LOOKS[H0.look].door;

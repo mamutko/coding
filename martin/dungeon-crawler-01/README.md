@@ -1038,6 +1038,28 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     time (`groundPiece`'s `later`, the canvas's `paths()`, `pathSteps`; `pathsNear`), each a few ms; one that comes into view before its paths are
     painted gets them at once. The pieces in view and the ring are kept, plus 12 more (the least recently drawn go first);
     a new render scale paints them again.
+  - **Painted ahead** (`BAKE`, `flatParts`, `worldThings`, `crownTile`; v215): what never moves is painted once
+    instead of drawn every frame (on an Intel laptop each draw cost a few tenths of a ms; the forest took about 100
+    draws a frame for roots, shadows and crowns):
+    - **into the ground's pieces**, after the paths and in this order: the buildings' cast shadows (crypt, houses),
+      the houses' floors, their rugs, the soft shadows under their furniture and the garden's beds, well and
+      scarecrow, the cast shadows of bushes and ground details (and their contact shades), the big trees' roots (with
+      the trees' cast shadows), and the flat ground details (flowers, rocks, mushrooms); each group back to front. A
+      ring piece paints them in steps of `BAKE.step` = 24 draws, one step a turn like its paths. The things come from
+      the super tiles by world tile (`worldThings`: all within `BAKE.M` = 22 tiles, through `chunkThingsKept`, which
+      keeps up to 36 super tiles), each thing's parts with their boxes in world px kept on it (`flatParts`), so a
+      piece is the same wherever the 96-tile window is. Upright things stay depth-sorted each frame: trunks, bushes,
+      grass tufts, furniture and garden beds (without their soft shadows), the crypt, walls, fences, characters.
+    - **the crowns' layer** (`crownCache`, `drawCrowns`, after the roofs as before): tiles of `BAKE.crownT` = 512 ×
+      512 device px at the screen's own scale (canvas scale × zoom), each holding the crowns that reach into it,
+      back to front, drawn unscaled at whole pixels, so they meet without seams and are as sharp as before. Tiles
+      with no crown are kept empty and not drawn. The ring just outside the view is painted ahead like the
+      ground's (one tile at most every 3 frames, not on a frame the ground painted one); a few in view missing at
+      once (after a zoom) are painted two a frame while the crowns are drawn one by one as before
+      (`crownsDirect`); so are they while the zoom is changing (a pinch, the dragon's fight), until it has been
+      still for `BAKE.settle` = 20 frames.
+    - Both are painted again for a new surface (`surfaceBakeReset`, from `buildSurface`), for the sandbox's tinted
+      tree layers, and after the render profiler (which may have left a layer out while one was painted).
   - **Paths** (`SURF.paths`, `drawPaths`): the village's dirt paths, each a line of world tiles (rounded off by
     three rounds of corner cutting, `pathSmooth`), `w` tiles wide, with a wear:
     - a **road** (`'worn'`, 3 tiles) from far west to far east along y ≈ 64, past the tavern's door;
@@ -1067,7 +1089,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     (`castShadow`, cached), and laid tucked 4 px up under its object at 40 % (bushes) or 34 % (ground details). Each
     also has a faint round contact shade under it (bushes 22 × 9 px at 30 %, ground details at least 16 × 6 px at
     22 %, × scale). Ground details lie flat, except the grass tuft, which is
-    sorted like a bush.
+    sorted like a bush. The shadows, and the flat details, are painted into the ground (Painted ahead).
   - **The crypt** (`drawCrypt`): its picture (98 px per tile of its width, `CRYPT_FIT`) is placed with its front
     corner on the footprint's south corner. It is sorted by its west–east diagonal, `x + y + cryptN` (see
     [Rendering](#rendering), Depth sorting), so the hero is drawn in front of it anywhere along its front walls.
@@ -1176,7 +1198,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     and in front of it when south of it. It reaches up to where the crown starts, higher than the hero's head when
     the hero stands right in front of it.
   - **Crown**: drawn after everything (`drawCrowns`, back to front), always whole: it never fades. It is sparse, so
-    the hero (and anything under it) shows through its gaps.
+    the hero (and anything under it) shows through its gaps. Roots (with the cast shadow) and crowns are painted
+    ahead, into the ground and into the crowns' layer (Painted ahead); only the trunk is drawn each frame.
   - **Size:** every kind's crown is about 4.5 tiles wide (scale 0.9–1.1 in the forest, 1 for fixed ones); the pine
     is the tallest (its crown reaches about 24 rows up the screen). Fixed trees (`SURF.bigTreeAt`, the sandbox)
     clear things within 2 tiles.
@@ -2970,8 +2993,9 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   no difference to the frame rate, so v213 took it out again.)
 - **Profile rendering** (button; `RPROF`) — measures where the frame time goes on this machine, where the graphics
   card does most of the drawing (its work is not in the script's own timings, only in the time between frames).
-  Stand still where it is slow and press it: for about 40 s each layer of the picture (`RPROF.LAYERS`: ground,
-  lighting, house walls, floors, roofs, fences, garden and furniture, shadows, trees, bushes and rocks,
+  Stand still where it is slow and press it: for about 40 s each layer of the picture (`RPROF.LAYERS`: ground with
+  what is painted into it, lighting, house walls, roofs, fences, garden and furniture, the shadows still drawn each
+  frame (characters', bushes', props'), trees (trunks and the crowns' layer), bushes, tufts and the crypt,
   characters, HUD) is left out in turn for 1.6 s (its drawing functions swapped for nothing; the ground for a
   plain fill, the lighting by a flag in `render`), with the full picture before and after every layer. A layer's
   cost is how much shorter the frames were without it than the full-picture frames around it (the mean frame
