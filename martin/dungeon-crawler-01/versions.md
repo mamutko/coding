@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v212 — prepared images drawn as bitmaps; draw test (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 212`)*
+
+- The canvases the game paints once (tree parts, shaded fences, shadows, house walls and roofs, ground pieces) are
+  drawn from ImageBitmap copies: on an Intel Arc laptop each draw from a canvas was very slow (fences 123 ms a frame).
+  Debug switch **Draw prepared images as bitmaps** (on) to compare.
+- Debug overlay **Draw test**: the cost of one draw of each kind (picture file, canvas, bitmap, sheared canvas,
+  gradient) on this machine.
+
 ## v211 — smooth walking on the surface (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 211`)*
+Commit: 4237dd6
 
 - No more stutter every few tiles: the ground's pieces ahead of the view are painted one at most every 3 frames
   (the one the view is heading for first), and a piece near a path in small steps (its grass, the path's mask,

@@ -2955,6 +2955,18 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   not drawn (on the surface the moonlit night, below the dark), and with it the pools of light cut into it: the
   hero's glow, the windows', the crypt door's, fires', braziers'. The added warm and coloured glows (the hearth's
   through a lifted roof, portals, braziers, fires) still show. For looking at the art in full light.
+- **Draw prepared images as bitmaps** (on by default; `DEBUG.bitmaps`, `BMP_ON`) — every canvas the game paints
+  once and then only draws from (a big tree's parts, the shaded fence atlases, cast shadows, a house's walls, roof,
+  door leaf and floor, the ground's pieces once their paths are done, tinted sprites) is handed to `freezeCanvas`,
+  which makes an ImageBitmap copy of it in the background; `CanvasRenderingContext2D.prototype.drawImage` is wrapped
+  to draw that copy instead (`src._bmp`) while the switch is on. On an Intel Arc laptop in Edge (hardware
+  accelerated) the profiler found the layers drawn from such canvases (fences 123 ms, house walls 53, trees 40,
+  shadows 26) far slower than those drawn from picture files: a draw from a canvas, not the pixels, was the cost.
+  `thawCanvas` drops a copy (before a canvas changes). Off, the canvases are drawn as before (to compare).
+- **Draw test** (button; `DTEST`) — what one draw of each kind costs on this machine, from the frame times: for 2 s
+  each, 150 faint extra draws a frame (after the picture) of a picture file (the fence atlas), a prepared canvas (a
+  copy of it), the same as an ImageBitmap, that canvas sheared like a fence rail, and a round gradient made and
+  filled (as `softShadow`), between frames with none; shown as microseconds a draw (and in the console).
 - **Profile rendering** (button; `RPROF`) — measures where the frame time goes on this machine, where the graphics
   card does most of the drawing (its work is not in the script's own timings, only in the time between frames).
   Stand still where it is slow and press it: for about 40 s each layer of the picture (`RPROF.LAYERS`: ground,
