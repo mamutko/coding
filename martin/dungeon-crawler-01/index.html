@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 219;
+const VERSION = 220;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -4564,7 +4564,8 @@ function act0(ref, other = false) {
       o.used = true; if (G.surf) G.surf.satchel = true; sfx('pick', { x: o.x, y: o.y });
       const sword = genItem(1, 0, 'shortsword', 'common', 1); sword.name = 'Rusty Short Sword';
       dropItem(sword, o.x + 0.5, o.y + 0.5); dropItem(genItem(1, 0, 'leathergloves', 'common', 1), o.x + 0.5, o.y + 0.5);
-      log('You open the satchel. Someone left their gear behind: a rusty short sword and a pair of leather gloves.', '#c9a45c');
+      dropItem(makePotion('frost', 2), o.x + 0.5, o.y + 0.5);
+      log('You open the satchel. Someone left their gear behind: a rusty short sword, a pair of leather gloves and two scrolls, cold to the touch.', '#c9a45c');
       break;
     }
     case 'chest': {
@@ -7966,7 +7967,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=219'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=220'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

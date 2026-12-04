@@ -909,8 +909,9 @@ depth 1 (`descend`). It has its own music (see [Music](#music)). One person live
 the lawn by the crypt's door (a story NPC: see [Dialogue](#dialogue)); no monsters, loot or keepers. About 50 tiles
 north of the crypt stands the **portal to the Rift** with its dial (see [The Rift](#the-rift)). 40 tiles west of the
 portal (due west on screen: `SURF.satchel`, 28 tiles less x and 28 more y) a **satchel** lies in a small clearing,
-an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Rusty Short Sword* and a pair of
-*Leather Gloves*, dropped beside it (no experience), and lies open for the rest of the visit (`G.surf.satchel`).
+an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Rusty Short Sword*, a pair of
+*Leather Gloves* and two *Scrolls of Frost* (one bundle, since v220; read one by the surface lake to walk on it),
+dropped beside it (no experience), and lies open for the rest of the visit (`G.surf.satchel`).
 Like the surface's dropped items it isn't saved: back on the surface later, it is full again. (The only thing kept
 of the surface between visits is what lies on the portal's dial, `hero.dial`, besides where the hero stands when
 saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at depth 1 or deeper never comes back up: going up is todo #11.)
@@ -2403,7 +2404,7 @@ its depth (`stackOf(pot, depth)`; `makePotion('return', n, depth)` names it "Scr
   whenever asked while the hero carries none (see [Dialogue](#dialogue)); every keeper sells them, one at a time,
   never sold out (see [Keepers of the Crypt](#keepers-of-the-crypt-the-market)). Value 60 gold each (both kinds).
 
-Scrolls of frost are found in two places: the guardian's chest in a dragon's lair holds 3–5 scrolls of frost besides its loot (see [The dragon](#the-dragon)), and the chest on the lake room's shore holds 4 scrolls of frost (see
+Scrolls of frost are found in three places: the satchel on the surface holds 2 (see [The surface](#the-surface-depth-0)), the guardian's chest in a dragon's lair holds 3–5 scrolls of frost besides its loot (see [The dragon](#the-dragon)), and the chest on the lake room's shore holds 4 scrolls of frost (see
 [Dungeon generation](#dungeon-generation)). Nothing else drops them.
 
 **The scroll of frost** (`POTIONS.frost`, icon `frostscroll`: a frosted rolled parchment tied with a pale blue

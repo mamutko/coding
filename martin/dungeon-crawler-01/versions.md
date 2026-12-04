@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v220 — scrolls of frost in the satchel (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 220`)*
+
+- The satchel west of the Rift's portal now also holds two scrolls of frost, besides the rusty short sword and the
+  leather gloves. One read by the surface lake freezes it, so it can be walked on.
+
 ## v219 — solid reflections of characters (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 219`)*
+Commit: 8b84b8c
 
 - Fix: a character's reflection faded toward the top by turning transparent, so on the surface lake a tree's
   reflection behind the hero showed through the hero's. It now fades toward the water's colour and stays solid,
