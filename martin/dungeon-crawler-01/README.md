@@ -1116,6 +1116,13 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
         place fixed per edge, so the grain doesn't repeat) sheared onto the edge like the back walls' panels, the rails'
         top 48 px above the ground, darkened half as much as the walls' faces (21 % along x, 9 % along y);
       - **posts**, upright, one on every tile corner along the lines, a gate's two posts 15 % stouter;
+      - **painted ahead** (`fenceChunk`, `FENCE_CHUNK` = 8): each straight line of the fence is painted in chunks of up
+        to 8 tiles, each a canvas of its screen box at the screen's scale (at most 2): its spans' rails sheared as
+        above, then the plain posts (between two spans) on top. A span is then one upright draw of its own screen
+        columns of its chunk (the rails plus half of each end post), so its depth stays per tile edge; the plot's corner
+        posts and the gates' posts stay pieces of their own. By the cottage that is 71 draws a frame instead of 126
+        (a sheared draw and a post's per tile), which on an Intel laptop cost about 0.4 ms each. The chunks are kept on
+        the house object (made again with it) and painted again when the scale changes;
       - **gate leaves**, the gate's picture sheared from its hinge to its free end (`gateLeaf`, 0.1 tile short of the
         gap), turned by its swing and darkened up to 30 % as it turns. Darkened pictures are made once per shade
         (`fenceImg`): a canvas filter on every draw cost several times the whole frame.

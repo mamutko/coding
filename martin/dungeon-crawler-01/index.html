@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 213;
+const VERSION = 214;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2700,9 +2700,12 @@ function plotPieces(o) {
   if (!o.plot) return [];
   const out = [], posts = new Map(), P = plotBox(o);
   const post = (x, y, big) => { const k = x + ',' + y; if (!posts.has(k) || big) posts.set(k, { t: 14, o, x, y, big, box: { x0: x - 0.06, x1: x + 0.06, y0: y - 0.06, y1: y + 0.06 } }); };
+  // (posts between two spans are painted into the rails' chunks, fenceChunk: only the plot's corners and the gates'
+  // posts stand alone)
+  const corner = (x, y) => (x === P.x0 || x === P.x1) && (y === P.y0 || y === P.y1);
   for (const [x0, y0, x1, y1] of fenceSpans(o)) {
     out.push({ t: 13, o, a: [x0, y0], b: [x1, y1], box: { x0, x1, y0, y1 } });
-    post(x0, y0, false); post(x1, y1, false);
+    if (corner(x0, y0)) post(x0, y0, false); if (corner(x1, y1)) post(x1, y1, false);
   }
   for (const g of o.gates || []) {
     const { hx, hy, d0 } = gateAxes(o, g); post(hx, hy, true); post(hx + d0[0] * g.w, hy + d0[1] * g.w, true);
@@ -2719,18 +2722,52 @@ function fenceImg(b) {
   c = document.createElement('canvas'); c.width = IMG.fence.width; c.height = IMG.fence.height;
   const g = c.getContext('2d'); g.filter = `brightness(${b})`; g.drawImage(IMG.fence, 0, 0); FENCE_SHADED.set(b, c); return c;
 }
+// The fence's rails, painted ahead (fenceChunk): each straight line of the plot's fence in chunks of up to
+// FENCE_CHUNK tiles, each a canvas of its screen box at scale s (the screen's px a world px, at most 2): the rails of
+// its spans, each the rails' picture sheared onto its tile edge (shaded by the side it faces), then the plain posts
+// between two spans on top. A span is then one upright draw of its screen columns of its chunk (they hold only it
+// and half of each post at its ends), where it used to be a sheared draw plus a post's draw: 126 draws by the
+// cottage, which on an Intel laptop cost about 0.4 ms each. The corners' and the gates' posts are drawn on their
+// own. Kept on the house object (made again with it), and made again for a new scale.
+const FENCE_CHUNK = 8;
+function fenceChunk(o, a, b) {
+  const s = Math.min(2, Math.ceil(DPR * zoomNow() * 2) / 2), F = FENCE_ART, k = F.k, P = plotBox(o);
+  const fb = o.fenceBake && o.fenceBake.s === s ? o.fenceBake : (o.fenceBake = { s, m: new Map() });
+  const dir = a[1] === b[1] ? 'x' : 'y', line = dir === 'x' ? a[1] : a[0], at = dir === 'x' ? a[0] : a[1], from = dir === 'x' ? P.x0 : P.y0;
+  const ci = Math.floor((at - from) / FENCE_CHUNK), key = dir + line + ':' + ci;
+  let c = fb.m.get(key); if (c) return c;
+  const t0 = from + ci * FENCE_CHUNK, t1 = Math.min(t0 + FENCE_CHUNK, dir === 'x' ? P.x1 : P.y1);
+  const pt = t => dir === 'x' ? [t, line] : [line, t];
+  const spans = fenceSpans(o).filter(([x0, y0, x1, y1]) => (dir === 'x' ? y0 === y1 && y0 === line && x0 >= t0 && x1 <= t1 : x0 === x1 && x0 === line && y0 >= t0 && y1 <= t1));
+  const [px, py, pw, ph] = F.post, ends = [iso(...pt(t0)), iso(...pt(t1))];
+  const X0 = Math.floor(Math.min(ends[0][0], ends[1][0]) - pw * k), X1 = Math.ceil(Math.max(ends[0][0], ends[1][0]) + pw * k);
+  const Y0 = Math.floor(Math.min(ends[0][1], ends[1][1]) - Math.max(ph * k, F.railTop * k) - 4), Y1 = Math.ceil(Math.max(ends[0][1], ends[1][1]) + 6);
+  const cv = document.createElement('canvas'); cv.width = Math.ceil((X1 - X0) * s); cv.height = Math.ceil((Y1 - Y0) * s);
+  const g = cv.getContext('2d'), [rx, ry, rw, rh] = F.rails, uw = F.railW;
+  const b0 = 1 - (dir === 'x' ? SHADE_Y : SHADE_X) * FENCE.shade;   // faces toward +y (down-left) darker, as the walls
+  for (const [x0, y0, x1, y1] of spans) {
+    const [ax, ay] = iso(x0, y0), [bx, by] = iso(x1, y1);
+    const u0 = Math.floor(srand(x0 + o.x, y0 + o.y, 31)() * (rw - uw));   // (where in the span: fixed per edge)
+    g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s); g.transform((bx - ax) / uw, (by - ay) / uw, 0, k, ax, ay - F.railTop * k);
+    g.drawImage(fenceImg(b0), rx + u0, ry, uw, rh, 0, 0, uw, rh);
+  }
+  // the plain posts: between two spans of this line (the corners' and the gates' are pieces of their own)
+  const has = new Set(spans.map(q => (dir === 'x' ? q[0] : q[1])));
+  const all = new Set(fenceSpans(o).filter(q => dir === 'x' ? q[1] === line && q[3] === line : q[0] === line && q[2] === line).map(q => dir === 'x' ? q[0] : q[1]));
+  g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
+  for (let t = t0; t <= t1; t++) { if (!(all.has(t - 1) && all.has(t))) continue;   // (a span on both sides)
+    const [sx, sy] = iso(...pt(t)), w = pw * k, h = ph * k; g.drawImage(IMG.fence, px, py, pw, ph, sx - w / 2, sy - h + 2, w, h); }
+  c = { cv, x: X0, y: Y0, s }; fb.m.set(key, c); return c;
+}
 function drawFencePiece(d) {
   const F = FENCE_ART, k = F.k, img = IMG.fence;
   if (d.t === 14) {   // a post, upright, its foot on the corner
     const [px, py, pw, ph] = F.post, s = d.big ? 1.15 : 1, [sx, sy] = iso(d.x, d.y), w = pw * k * s, h = ph * k * s;
     ctx.drawImage(img, px, py, pw, ph, sx - w / 2, sy - h + 2, w, h); return;
   }
-  if (d.t === 13) {   // a span of rails, the picture sheared onto the tile edge
-    const [rx, ry, rw, rh] = F.rails, [ax, ay] = iso(...d.a), [bx, by] = iso(...d.b), uw = F.railW;
-    const u0 = Math.floor(srand(d.a[0] + d.o.x, d.a[1] + d.o.y, 31)() * (rw - uw));   // (where in the span: fixed per edge)
-    ctx.save(); ctx.transform((bx - ax) / uw, (by - ay) / uw, 0, k, ax, ay - F.railTop * k);
-    const b = 1 - (d.a[1] === d.b[1] ? SHADE_Y : SHADE_X) * FENCE.shade;   // faces toward +y (down-left) darker, as the walls
-    ctx.drawImage(fenceImg(b), rx + u0, ry, uw, rh, 0, 0, uw, rh); ctx.restore();
+  if (d.t === 13) {   // a span of rails: its screen columns of its chunk (fenceChunk), one upright draw
+    const c = fenceChunk(d.o, d.a, d.b), [ax] = iso(...d.a), [bx] = iso(...d.b), x0 = Math.min(ax, bx), x1 = Math.max(ax, bx);
+    ctx.drawImage(c.cv, (x0 - c.x) * c.s, 0, (x1 - x0) * c.s, c.cv.height, x0, c.y, x1 - x0, c.cv.height / c.s);
     return;
   }
   const g = d.g, [[hx, hy], [ex, ey]] = gateLeaf(d.o, g), [gx, gy, gw, gh] = F[g.kind];   // a gate leaf, on its hinge
@@ -7693,7 +7730,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=213'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=214'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v214 — the fence painted ahead (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 214`)*
+
+- The plot fence's rails and plain posts are painted ahead in chunks of up to 8 tiles; each tile edge of fence is
+  one upright draw of its chunk instead of a sheared rail plus a post. By the cottage 71 draws a frame instead of
+  126. Corner and gate posts and the gates' leaves are drawn as before.
+
 ## v213 — bitmaps taken out again (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 213`)*
+Commit: 6ee22d3
 
 - The ImageBitmap copies of v212 and their debug switch are gone: they made no difference on the laptop they were
   for. The Draw test stays.
