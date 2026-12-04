@@ -917,7 +917,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - When the hero walks into another super tile (`shiftSurface`, checked every step), the window moves by whole
     super tiles: everything's coordinates shift by the same amount (hero and path, items, projectiles, fires,
     effects, floating text and the camera, so nothing jumps on screen), and the new super tiles are generated
-    (about 3 ms). What the hero is walking to use (`h.intent`) is kept: an item is the same object, a thing on
+    (about 3 ms). Each super tile's things (`chunkThings`) are kept once made (`CHUNKS`, `chunkThingsKept`: the
+    latest 25, the same objects coming back; cleared by `buildSurface`), so a move makes only the super tiles new to
+    the window (making all 9 took about 15 ms, a hitch every 32 tiles walked). What the hero is walking to use (`h.intent`) is kept: an item is the same object, a thing on
     the ground is made again and found at the same world tile (a door or gate by its house's world tile).
   - World tile = window tile + `G.surf.ox`, `oy`.
   - Items on the ground keep their world position and come back when their place is in the window again.
@@ -1027,9 +1029,14 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     larger all round so no seam shows where they meet), at the render scale (screen px per world px: the canvas
     scale × zoom, rounded up to a step of 0.25, at most 1.5), and each frame draws only the pieces in view (a few
     image draws, where it used to fill a path of every tile in view with grass A, then grass B into a full-screen
-    layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). One piece a
-    frame is painted ahead in the ring just outside the view, so walking seldom waits for one (a piece with a path
-    takes several ms). The pieces in view and the ring are kept, plus 12 more (the least recently drawn go first);
+    layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). The ring just
+    outside the view is painted ahead, so walking seldom waits for a piece: one piece at most every
+    `GROUND.every` = 3 frames (a piece takes several ms, more with a path; walking straight a new row or column of
+    the ring, 5-7 pieces, comes every ~5 tiles, and painting them in back-to-back frames showed as a stutter),
+    the missing piece nearest to where the view will be in about a second first (the view's smoothed motion in
+    world px). A ring piece near a path is painted in two such turns, its grass and then its paths a texture at a
+    time (`groundPiece`'s `later`, the canvas's `paths()`, `pathSteps`; `pathsNear`), each a few ms; one that comes into view before its paths are
+    painted gets them at once. The pieces in view and the ring are kept, plus 12 more (the least recently drawn go first);
     a new render scale paints them again.
   - **Paths** (`SURF.paths`, `drawPaths`): the village's dirt paths, each a line of world tiles (rounded off by
     three rounds of corner cutting, `pathSmooth`), `w` tiles wide, with a wear:

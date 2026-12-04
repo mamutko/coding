@@ -528,7 +528,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 210;
+const VERSION = 211;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2029,13 +2029,24 @@ function chunkThings(cx, cy) {
   }
   return out;
 }
+// The super tiles' things, kept once made (made again they come out the same: srand by the super tile), so a
+// window move (shiftSurface) makes only the 3 (or 5) super tiles new to it: making all 9 took about 15 ms, a hitch
+// every 32 tiles walked. The same objects come back (their state set again below); the latest 25 are kept, and
+// none across visits (buildSurface clears them: the sandbox changes the surface between visits).
+const CHUNKS = new Map();
+function chunkThingsKept(cx, cy) {
+  const k = cx + ',' + cy; let a = CHUNKS.get(k);
+  if (a) CHUNKS.delete(k); else a = chunkThings(cx, cy);
+  CHUNKS.set(k, a); if (CHUNKS.size > 25) CHUNKS.delete(CHUNKS.keys().next().value);
+  return a;
+}
 function buildSurfaceWindow() {
   const C = SURF.chunk, n = SURF.n, w = C * n, h = w, sv = G.surf;
   const t = new Uint8Array(w * h).fill(T_FLOOR);
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? T_VOID : t[y * w + x];
   const map = { w, h, t, at, seen: new Uint8Array(w * h).fill(1), block: new Uint8Array(w * h), rooms: [], surface: true };
   const objects = [];
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const o of chunkThings(sv.cx - 1 + i, sv.cy - 1 + j)) {
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const o of chunkThingsKept(sv.cx - 1 + i, sv.cy - 1 + j)) {
     o.x = o.wx - sv.ox; o.y = o.wy - sv.oy; o.used = false;
     if (o.type === 'npc') { o.fx = o.x + 0.5; o.fy = o.y + 0.5; loadCast(o.sheet); }   // a character: drawn and talked to like one
     else if (o.type === 'satchel') o.used = !!sv.satchel;   // a prop like a chest (drawProp), not a surface thing; open for this visit only
@@ -2061,7 +2072,7 @@ function buildSurface(at = G.hero.surfAt) {   // at 'portal': the hero arrives b
   G.surf = { cx, cy, ox: (cx - 1) * C, oy: (cy - 1) * C, items: [] };
   restoreDial(G.surf);   // the items the hero left on the dial (hero.dial)
   G.monsters = []; G.proj = []; G.fx = []; G.texts = []; stopFireSounds(); G.fires = [];
-  buildSurfaceWindow();
+  CHUNKS.clear(); buildSurfaceWindow();
   const hero = G.hero;
   hero.x = hx - G.surf.ox; hero.y = hy - G.surf.oy; hero.dir = at === 'portal' ? 0 : 4;   // a few steps from the doorway (or the portal), facing it
   hero.path = []; hero.intent = null; hero.attackTarget = null; hero.swing = null;
@@ -2113,10 +2124,11 @@ function pickCryptDoor(o) {   // the doorway's hover / click box: over the dark 
 // pieces in view: a few image draws instead of filling the screen three times. The ring of pieces just outside the
 // view is painted ahead, one a frame, so walking seldom waits for one. The pieces in view and that ring are kept,
 // plus GROUND.spare more (the least recently drawn go first); a new render scale paints them again.
-const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5 };
+const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5, every: 3 };
 const groundCache = { s: 0, tick: 0, m: new Map() };
 let grassPatA = null, grassPatB = null; const GMASK = document.createElement('canvas'), GLAYER = document.createElement('canvas');
-function groundPiece(i, j, s) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
+function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
+  // (later: the paths are left for afterwards, the returned canvas's .paths(), when the piece has any: a ring piece)
   if (!grassPatA) { grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
     for (const p of [grassPatA, grassPatB]) p.setTransform(new DOMMatrix().scale(4 / 512)); }
   const { cw, ch, pad } = GROUND, X0 = i * cw - pad, Y0 = j * ch - pad, w = Math.ceil((cw + 2 * pad) * s), h = Math.ceil((ch + 2 * pad) * s);
@@ -2139,7 +2151,11 @@ function groundPiece(i, j, s) {   // the piece of ground (i, j): world screen px
   lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
   lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
-  drawPaths(g, T, x0, x1, y0, y1);
+  if (!later) drawPaths(g, T, x0, x1, y0, y1);
+  else if (pathsNear(x0, x1, y0, y1)) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
+    let steps = null;
+    c.paths = (all) => { steps = steps || pathSteps(g, T, x0, x1, y0, y1); do { const f = steps.shift(); if (f) f(); } while (all && steps.length);
+      if (!steps.length) c.paths = null; }; }
   return c;
 }
 function drawSurfaceGround() {
@@ -2150,11 +2166,24 @@ function drawSurfaceGround() {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const key = i + ',' + j; let e = groundCache.m.get(key);
     if (!e) { e = { c: groundPiece(i, j, s) }; groundCache.m.set(key, e); }
+    else if (e.c.paths) e.c.paths(true);   // (a ring piece whose paths were not all painted yet: now, it is in view)
     e.t = t; ctx.drawImage(e.c, i * cw - pad - ox, j * ch - pad - oy, cw + 2 * pad, ch + 2 * pad);
   }
-  // one piece a frame in the ring just outside the view, painted ahead (a piece with a path takes several ms)
-  ring: for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const key = i + ',' + j, e = groundCache.m.get(key);
-    if (e) { e.t = t; continue; } groundCache.m.set(key, { c: groundPiece(i, j, s), t }); break ring; }
+  // the ring just outside the view is painted ahead (a piece takes several ms, more with a path): one piece at most
+  // every GROUND.every frames, so a new row or column of the ring (5-7 pieces, every ~5 tiles walked) is spread over
+  // many frames instead of slowing several in a row (a hitch); the piece nearest to where the view is heading first
+  const cx = G.camX + ox, cy = G.camY + oy, mv = groundCache.mv || (groundCache.mv = { x: cx, y: cy, vx: 0, vy: 0 });   // (world px: a window move doesn't jump it)
+  if (Math.abs(cx - mv.x) + Math.abs(cy - mv.y) < 200) { mv.vx = mv.vx * 0.9 + (cx - mv.x) * 0.1; mv.vy = mv.vy * 0.9 + (cy - mv.y) * 0.1; }
+  mv.x = cx; mv.y = cy;
+  const ax = cx + mv.vx * 60, ay = cy + mv.vy * 60;   // where the view is in about a second
+  // (a piece near a path is painted in two goes, its grass and then, in a later turn, its paths: each go a few ms)
+  let best = null, bd = Infinity, fin = null;
+  for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const key = i + ',' + j, e = groundCache.m.get(key);
+    if (e) { e.t = t; if (e.c.paths && !fin) fin = e.c; continue; }
+    const d = Math.hypot((i + 0.5) * cw - ax, ((j + 0.5) * ch - ay) * 2); if (d < bd) { bd = d; best = [i, j, key]; } }
+  if ((fin || best) && t - (groundCache.last || 0) >= GROUND.every) {
+    if (fin) fin.paths(); else groundCache.m.set(best[2], { c: groundPiece(best[0], best[1], s, true), t });
+    groundCache.last = t; }
   const max = (i1 - i0 + 3) * (j1 - j0 + 3) + GROUND.spare;
   if (groundCache.m.size > max) [...groundCache.m].sort((a, b) => a[1].t - b[1].t).slice(0, groundCache.m.size - max).forEach(([k]) => groundCache.m.delete(k));
 }
@@ -2200,27 +2229,43 @@ function pathNoise(x, y) {   // smooth value noise over world tiles, 0-1: cells 
     return (v(0, 0) * (1 - sx) + v(1, 0) * sx) * (1 - sy) + (v(0, 1) * (1 - sx) + v(1, 1) * sx) * sy; };
   return (one(x / 1.3, y / 1.3) * 0.75 + one(x / 0.4 + 57, y / 0.4 + 31) * 0.25);
 }
-function drawPaths(g, T, x0, x1, y0, y1) {
+function pathsNear(x0, x1, y0, y1) {   // (cheap) any path's box near the tiles [x0, x1] x [y0, y1]
+  return pathsReady().some(p => { const m = p.w / 2 + 2.5; return p.box[0] - m < x1 && p.box[2] + m > x0 && p.box[1] - m < y1 && p.box[3] + m > y0; });
+}
+function drawPaths(g, T, x0, x1, y0, y1) { for (const f of pathSteps(g, T, x0, x1, y0, y1)) f(); }
+// drawPaths in steps (a ring piece's: one a turn): the first works out the mask's distances and noise, each further
+// one paints a texture's layer
+function pathSteps(g, T, x0, x1, y0, y1) {
   // the paths near this piece, each cut down to its segments near it (with a margin for the widest layer)
   const near = pathsReady().map(p => { const m = p.w / 2 + 2.5, q = p.pts, pts = [];
     for (let i = 0; i < q.length - 1; i++) { const [ax, ay] = q[i], [bx, by] = q[i + 1];
       if (Math.max(ax, bx) + m > x0 && Math.min(ax, bx) - m < x1 && Math.max(ay, by) + m > y0 && Math.min(ay, by) - m < y1) pts.push([q[i], q[i + 1]]); }
     return pts.length ? Object.assign({}, p, { segs: pts }) : null; }).filter(Boolean);
-  if (!near.length) return;
-  const W = g.canvas.width, H = g.canvas.height, grid = PATH_GRID * T.a / HW, mw = Math.ceil(W / grid), mh = Math.ceil(H / grid);   // (grid: PATH_GRID world px, whatever the scale)
-  const inv = T.inverse(), mask = PMASK; if (mask.width !== mw || mask.height !== mh) { mask.width = mw; mask.height = mh; }
-  const mc = mask.getContext('2d'), lay = GLAYER, lc2 = lay.getContext('2d');   // (GLAYER: groundPiece's, at least W x H)
-  // the world tile under each mask px, its noise and its distance to each path
-  const wx = new Float32Array(mw * mh), wy = new Float32Array(mw * mh), nz = new Float32Array(mw * mh), hz = new Float32Array(mw * mh);
+  if (!near.length) return [];
+  let W, H, grid, mw, mh, inv, mask, mc, lay, lc2, wx, wy, nz, hz, dist;
+  const prep = () => {
+  W = g.canvas.width; H = g.canvas.height; grid = PATH_GRID * T.a / HW; mw = Math.ceil(W / grid); mh = Math.ceil(H / grid);   // (grid: PATH_GRID world px, whatever the scale)
+  inv = T.inverse(); mask = PMASK; mc = mask.getContext('2d'); lay = GLAYER; lc2 = lay.getContext('2d');   // (GLAYER: groundPiece's, at least W x H)
+  // the world tile under each mask px, its distance to each path and (only where a path's layers can reach) its noise
+  wx = new Float32Array(mw * mh); wy = new Float32Array(mw * mh); nz = new Float32Array(mw * mh); hz = new Float32Array(mw * mh);
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
-    wx[k] = inv.a * X + inv.c * Y + inv.e; wy[k] = inv.b * X + inv.d * Y + inv.f; nz[k] = pathNoise(wx[k], wy[k]); hz[k] = pathNoise(wx[k] * 2.1 + 13, wy[k] * 2.1 + 7); }
-  const dist = near.map(p => { const d = new Float32Array(mw * mh).fill(1e9);   // squared first
+    wx[k] = inv.a * X + inv.c * Y + inv.e; wy[k] = inv.b * X + inv.d * Y + inv.f; }
+  const reach = p => Math.max(...PATH_WEAR[p.wear].map(([, dw, rag, soft]) => (p.w + dw) / 2 + rag + soft));
+  const need = new Uint8Array(mw * mh);
+  dist = near.map(p => { const d = new Float32Array(mw * mh).fill(1e9), r = reach(p);   // squared first
     for (const [[ax, ay], [bx, by]] of p.segs) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
-      for (let k = 0; k < d.length; k++) { const t = Math.max(0, Math.min(1, ((wx[k] - ax) * dx + (wy[k] - ay) * dy) / l)), ex = ax + t * dx - wx[k], ey = ay + t * dy - wy[k], v = ex * ex + ey * ey;
+      const lx = Math.min(ax, bx) - r, hx = Math.max(ax, bx) + r, ly = Math.min(ay, by) - r, hy = Math.max(ay, by) + r;   // (cells outside the segment's box + reach: skipped)
+      for (let k = 0; k < d.length; k++) { const x = wx[k], y = wy[k]; if (x < lx || x > hx || y < ly || y > hy) continue;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)), ex = ax + t * dx - x, ey = ay + t * dy - y, v = ex * ex + ey * ey;
         if (v < d[k]) d[k] = v; } }
-    for (let k = 0; k < d.length; k++) d[k] = Math.sqrt(d[k]);
+    for (let k = 0; k < d.length; k++) if (d[k] < 1e9) { d[k] = Math.sqrt(d[k]); if (d[k] <= r) need[k] = 1; }
     return d; });
-  for (const tex of ['light', 'mid', 'worn']) {
+  for (let k = 0; k < need.length; k++) if (need[k]) { nz[k] = pathNoise(wx[k], wy[k]); hz[k] = pathNoise(wx[k] * 2.1 + 13, wy[k] * 2.1 + 7); }
+  };
+  const texs = ['light', 'mid', 'worn'].filter(tex => near.some(p => PATH_WEAR[p.wear].some(l => l[0] === tex)));
+  return [prep, ...texs.map(tex => () => {
+    // (the mask: PMASK and GLAYER are shared by every piece, so a step sizes PMASK again: another piece may have used it between)
+    if (mask.width !== mw || mask.height !== mh) { mask.width = mw; mask.height = mh; }
     const img = mc.createImageData(mw, mh), A = img.data; let i0 = mw, i1 = -1, j0 = mh, j1 = -1;   // (the box of what it covers)
     near.forEach((p, pi) => { for (const [t, dw, rag, soft, holes] of PATH_WEAR[p.wear]) { if (t !== tex) continue;
       const half = (p.w + dw) / 2, d = dist[pi];
@@ -2230,7 +2275,7 @@ function drawPaths(g, T, x0, x1, y0, y1) {
         if (holes) a *= Math.max(0, Math.min(1, (hz[k] - holes) / 0.18 + 0.5));
         const v = Math.round(a * 255); if (v > A[k * 4 + 3]) { A[k * 4 + 3] = v; const i = k % mw, j = (k - i) / mw;
           if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; } } } });
-    if (i1 < 0) continue;
+    if (i1 < 0) return;
     mc.clearRect(0, 0, mw, mh); mc.putImageData(img, 0, 0);
     const rx = Math.max(0, Math.floor((i0 - 1) * grid)), ry = Math.max(0, Math.floor((j0 - 1) * grid)), rw = Math.min(W, Math.ceil((i1 + 2) * grid)) - rx, rh = Math.min(H, Math.ceil((j1 + 2) * grid)) - ry;
     if (!pathPats[tex]) { pathPats[tex] = ctx.createPattern(IMG['path_' + tex], 'repeat'); pathPats[tex].setTransform(new DOMMatrix().scale(4 / 512)); }
@@ -2239,7 +2284,7 @@ function drawPaths(g, T, x0, x1, y0, y1) {
     lc2.globalCompositeOperation = 'destination-in'; lc2.imageSmoothingEnabled = true;
     lc2.drawImage(mask, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lay, rx, ry, rw, rh, rx, ry, rw, rh);
-  }
+  })];
 }
 const SURF_SHADOW = { bush: [22, 9, 0.3] };   // a bush's small contact shadow (its cast shadow: drawSurfShadow)
 // Cast shadows of the surface's small things (bushes, flowers, rocks, mushrooms, grass tufts), falling to the lower
@@ -7604,7 +7649,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=210'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=211'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

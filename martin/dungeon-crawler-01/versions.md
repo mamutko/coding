@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v211 — smooth walking on the surface (2026-12-04)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 211`)*
+
+- No more stutter every few tiles: the ground's pieces ahead of the view are painted one at most every 3 frames
+  (the one the view is heading for first), and a piece near a path in small steps (its grass, the path's mask,
+  then each texture), where a new row of pieces used to be painted in back-to-back frames (each 5-80 ms).
+- The hitch every 32 tiles is gone too: the surface's super tiles keep their things once made, so moving the
+  window makes only the new ones (about 5 ms, was about 30).
+- Paths paint faster: the noise is worked out only near a path, and each segment looks only at the cells near it.
+
 ## v210 — night shade switch (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 210`)*
+Commit: 001e568
 
 - The debug overlay (Ctrl+D) has **Night shade and the hero's light**: off, no darkness layer and no light
   pools; the picture in full light.
