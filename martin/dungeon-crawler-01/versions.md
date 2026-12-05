@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v221 — more time to get off cracking ice (2026-12-05)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 221`)*
+
+- The ice from a scroll of frost cracks at half the speed: the cracks spread for 10 s instead of 5 s, so the hero
+  has twice the time to get off it. The solid time before is the same 13 s, so the ice now lasts 23 s.
+
 ## v220 — scrolls of frost in the satchel (2026-12-04)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 220`)*
+Commit: 0cad14d
 
 - The satchel west of the Rift's portal now also holds two scrolls of frost, besides the rusty short sword and the
   leather gloves. One read by the surface lake freezes it, so it can be walked on.

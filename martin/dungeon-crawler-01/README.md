@@ -871,7 +871,7 @@ reflects at 70 % (`refl`), and a reflection fades by 45 % (`fade`) over 120 px o
 - **Loot over water.** A drop where a wraith dies over the lake washes ashore: `dropSpot` keeps searching, ring by
   ring up to 40 tiles, until it finds a free dry tile (the nearest ring with one, picked at random on it).
 - **The minimap** shows explored water dark blue.
-- **Ice.** A scroll of frost freezes the lake within 11 tiles of the hero for 18 s; while it lasts it can be walked
+- **Ice.** A scroll of frost freezes the lake within 11 tiles of the hero for 23 s; while it lasts it can be walked
   on, and it cracks and thaws. See [Scrolls](#scrolls).
 
 ## Main loop
@@ -2432,7 +2432,7 @@ bind all things!": *gelu* frost, *cuncta* all things, *liga* bind), an AI voice 
   front reaches it: 5 s (`FROST.monDur`) up to one level above the hero (a monster's level is its depth), 12 % less
   for each level beyond that (at least half); a champion 60 % of that, a guardian 40 %; then a fixed 1 s more for
   every monster (`FROST.monPlus`): 6 s, a champion 4 s, a guardian 3 s. The hero is never frozen.
-- **Water within 11 tiles** freezes over for 18 s (`FROST.iceDur`). The ice is a patch (`map.iceS.patches`, at most
+- **Water within 11 tiles** freezes over for 23 s (`FROST.iceDur`; 18 s until v221, the extra 5 s all cracking). The ice is a patch (`map.iceS.patches`, at most
   3): a disc of radius 11 around where the hero stood, with a slightly wavy edge (sines of 5, 8, 13 and 29 cycles),
   clipped to the lake, at the water's level. It was worked out in `ice-prototype.html` (see Files), whose
   *frost front* freeze and *thaw* melt were picked.
@@ -2450,13 +2450,14 @@ bind all things!": *gelu* frost, *cuncta* all things, *liga* bind), an AI voice 
     level, 8 px lower (eased), with a shadow. Drops that land on the ice make no splash and no ripple: a tiny
     tick (`icetick`) and four beads skittering off. A fire bomb that lands on the ice shatters and its oil burns
     there (it sinks only in open water); fire does not melt the ice.
-  - **Cracks** (the last 5 s, `FROST.warn`). They start under whoever stands on the ice (the hero or a monster that
+  - **Cracks** (the last 10 s, `FROST.warn`; 5 s until v221: they now spread at half the speed, to give the hero
+    twice the time to get off the ice). They start under whoever stands on the ice (the hero or a monster that
     walks; not a wraith, which floats), else at the edge nearest the hero, with a loud crack. The network
     (`buildCracks`) is a Voronoi diagram of seeds set in rings around the start (about 0.75 tiles apart, jittered;
     only seeds near water), each cell clipped from its neighbours' half-planes; its edges are jagged polylines. The
     cracks run out along it as a branching tree (the shortest-path tree from the start, `crackTimes`: Dijkstra at
-    a speed that cracks the far edge 0.9 s before the melt; the spokes from the start pop at once); 30 % of the
-    other edges crack 0.6–2.4 s later, the rest open only in the thaw. Someone stepping onto the cracking ice more
+    a speed that cracks the far edge 1.8 s, `0.18 · warn`, before the melt; the spokes from the start pop at once); 30 % of the
+    other edges crack 1.2–4.8 s later (`(0.6–2.4) · warn / 5`), the rest open only in the thaw. Someone stepping onto the cracking ice more
     than 1.1 tiles from every start starts new cracks under their feet (up to 12 starts). Each crack is a light
     line with a dark one beside it, thickening toward the melt, while the ice darkens (wetter) by up to 28 %.
     Clicks sound as cracks open (on 20 % of the frames that open any), now and then a deep ringing ping.

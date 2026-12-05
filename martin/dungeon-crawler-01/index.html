@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 220;
+const VERSION = 221;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -1144,7 +1144,7 @@ const POTIONS = {
               filter: 'hue-rotate(195deg) saturate(0.55) brightness(1.2)', desc: 'Armor ×3 + 60 for 20 seconds.' },
   frost:    { name: 'Scroll of Frost', plural: 'scrolls of frost', color: '#9fd4ef', glow: '150,205,240', filter: '', icon: 'frostscroll',
               scroll: true, time: 1.6, words: 'Gelu, cuncta liga!',
-              desc: 'Read it aloud (1.6 seconds) to loose a blast of frost around you: monsters within 5 tiles freeze solid for up to 6 seconds (less for stronger ones, champions and guardians), and water within 11 tiles freezes over for 18 seconds. Walk on the ice while it lasts: it cracks for its last 5 seconds, and whoever is still on it when it melts drowns.' },
+              desc: 'Read it aloud (1.6 seconds) to loose a blast of frost around you: monsters within 5 tiles freeze solid for up to 6 seconds (less for stronger ones, champions and guardians), and water within 11 tiles freezes over for 23 seconds. Walk on the ice while it lasts: it cracks for its last 10 seconds, and whoever is still on it when it melts drowns.' },
   // the way out of the crypt and back (see README, Scrolls): root: the hero stands still while reading; clip: its
   // incantation's voice clips (assets/sfx/<clip><voice>1.mp3); cast: the castrise sound's version; the words are
   // shown over the hero's head phrase by phrase. A scroll of return carries its depth (it.depth).
@@ -6031,7 +6031,9 @@ function drawLakeLights(lk, baseT) {
 // mon: monsters within this many tiles freeze, for monDur s at most plus monPlus s (see frostDur); water: lake
 // water within this many tiles freezes, for iceDur s, cracking for its last warn s, then melting over melt s. The
 // blast's visible wave, its shards and the frost on the stones reach exactly `mon` tiles: they show the spell's reach.
-const FROST = { mon: 5, monDur: 5, monPlus: 1, water: 11, iceDur: 18, warn: 5, melt: 2.4 };
+// (warn was 5 s until v221, iceDur 18: the cracks now spread at half the speed, the solid time is the same 13 s;
+// the cracks' timings below scale with warn / 5)
+const FROST = { mon: 5, monDur: 5, monPlus: 1, water: 11, iceDur: 23, warn: 10, melt: 2.4 };
 const ICE_P = HW * Math.SQRT2;   // px per tile in the ground plane (a world circle is an ellipse ICE_P by ICE_P / 2)
 const ICE_TINT = '#a9dcf7';
 const c01 = v => clamp(v, 0, 1), easeOut3 = u => 1 - (1 - u) ** 3;
@@ -6273,7 +6275,7 @@ function buildCracks(p, o) {
   net.srcs.push({ v: O0, t: p.t });
   crackTimes(net);
   let dmax = 0; net.vt.forEach((t, i) => { if (t < Infinity && inPatch(p, verts[i][0], verts[i][1], 1)) dmax = Math.max(dmax, t - p.t); });
-  net.V = Math.max(0.5, dmax) / (FROST.warn - 0.9); crackTimes(net);
+  net.V = Math.max(0.5, dmax) / (FROST.warn - 0.18 * FROST.warn); crackTimes(net);   // (the farthest ice cracks 0.18 warn before the thaw)
   return net;
 }
 function crackTimes(net) {   // when each vertex cracks: from every start at net.V tiles a second (Dijkstra, binary heap)
@@ -6287,7 +6289,7 @@ function crackTimes(net) {   // when each vertex cracks: from every start at net
   net.vt = vt;
   for (const e of net.edges.values()) {   // tree edges crack in turn; 30 % of the others later; the rest wait for the thaw
     const tree = Math.abs(Math.abs(vt[e.a] - vt[e.b]) - e.w / net.V) < 1e-6;
-    if (e.spoke || tree) e.delay = 0; else if (e.delay === undefined) e.delay = net.rnd() < 0.3 ? 0.6 + net.rnd() * 1.8 : 99;
+    if (e.spoke || tree) e.delay = 0; else if (e.delay === undefined) e.delay = net.rnd() < 0.3 ? (0.6 + net.rnd() * 1.8) * FROST.warn / 5 : 99;
   }
 }
 function addCrackStart(p, x, y) {   // someone stepped onto the cracking ice: cracks from under their feet too
@@ -7967,7 +7969,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=220'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=221'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
