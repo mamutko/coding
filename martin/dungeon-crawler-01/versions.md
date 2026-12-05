@@ -9,12 +9,13 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v221 — more time to get off cracking ice (2026-12-05)
+## v221–v222 — more time to get off cracking ice (2026-12-05)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 221`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 222`)*
 
 - The ice from a scroll of frost cracks at half the speed: the cracks spread for 10 s instead of 5 s, so the hero
   has twice the time to get off it. The solid time before is the same 13 s, so the ice now lasts 23 s.
+- Sandbox: *By the lake* gives the hero 8 scrolls of frost on key 6.
 
 ## v220 — scrolls of frost in the satchel (2026-12-04)
 

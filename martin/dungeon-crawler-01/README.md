@@ -160,7 +160,7 @@ The picker (*Crypt Sandbox*) groups the scenarios:
     the world tile and super tile the hero is on, then the level's name once below, and the music track and play
     number. **Next loop** starts the next play at once (the other surface track).
   - **By the lake** (`sbPond`): a new level-1 hero on the surface, on the first dry tile north of the middle of the
-    surface lake (`SURF.lake`), facing it. See [The surface](#the-surface-depth-0), The lake.
+    surface lake (`SURF.lake`), facing it, with 8 scrolls of frost on key 6 (`hotkeys[5]`) to freeze it. See [The surface](#the-surface-depth-0), The lake.
 - **Fire bombs** (the hero's longsword goes to the pack on key 1; the bombs are equipped, on key 2):
   - **Fire bombs: pack fight** (depth 3, 15 bombs): monsters within 18 tiles are removed, and four skeletons and
     three ghouls (no champions) are placed 5–8 tiles away in sight, already pursuing.

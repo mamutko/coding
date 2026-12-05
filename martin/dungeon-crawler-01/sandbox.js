@@ -49,7 +49,7 @@
     <button class="sc" id="sbHouse"><b>Into the house</b>A new level-1 hero on the surface, outside the garden gate of the village's cottage's fenced plot (a livestock gate on its east side). West of the house, inside the fence, the vegetable garden and the well; dirt paths lead out of the gates. Click the gate, then the door, to open them (or tick <i>Doors and gates open by themselves</i> under Options in the equipment overlay). Walk in: while you are inside the roof fades away to show the room: plank floor, plastered back walls, furniture, the hearth's glow. The front walls stay up. The bar shows whether you are inside, the roof's fade and the door's swing.</button>
     <button class="sc" id="sbTavern"><b>Into the tavern</b>A new level-1 hero on the surface, a step in front of the village tavern's door (10 × 8 tiles, 30 tiles south of the cottage). The road runs past its door. Click the door to open it and walk in: the roof fades, the sign over the door stays up with the walls, and the room inside has the bar counter, the stone hearth with its fire, tables with tankards and benches. The bar shows inside or outside, the roof's fade and the door's swing.</button>
     <button class="sc" id="sbSurface"><b>The surface</b>A new level-1 hero at depth 0, a few steps from the crypt's entrance. Garrick the Hunter calls out and walks over (voiced: turn the sound on). Walk the endless woods around it (the land is made as you go), then click the dark doorway to go down to depth 1.</button>
-    <button class="sc" id="sbPond"><b>By the lake</b>A new level-1 hero on the surface, on the north shore of the lake on the big road's west side (below it on screen), west of the village. Still water under the moon: it mirrors the trees, bushes and you (the still things painted ahead, the moving ones each frame), earth banks on its far side, and now and then a fish rises.</button>
+    <button class="sc" id="sbPond"><b>By the lake</b>A new level-1 hero on the surface, on the north shore of the lake on the big road's west side (below it on screen), west of the village. Still water under the moon: it mirrors the trees, bushes and you (the still things painted ahead, the moving ones each frame), earth banks on its far side, and now and then a fish rises. 8 scrolls of frost on key 6 to freeze it and walk on the ice.</button>
     <h2>Fire bombs</h2>
     <button class="sc" id="sbFirePack"><b>Fire bombs: pack fight</b>Depth 3, 15 fire bombs equipped, four skeletons and three ghouls rushing in. Right-click to throw at a monster or a spot (up to 7 tiles). Key 1 is your longsword, 2 the bombs. Mind the flames: they burn you too.</button>
     <button class="sc" id="sbFireLast"><b>Fire bombs: the last two</b>Only two bombs equipped and three skeletons coming. After the second throw your hands are empty until you equip the longsword (key 1).</button>
@@ -203,8 +203,9 @@
     newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox'; refreshUI();
     const L = SURF.lake; let wy = Math.floor(L.at[1]); while (lakeWet(Math.floor(L.at[0]), wy - 1)) wy--;   // the first dry tile north of the middle
     h.x = L.at[0] - G.surf.ox; h.y = wy - 1.5 - G.surf.oy; h.dir = 0; h.path = [];
+    h.inv[h.inv.indexOf(null)] = makePotion('frost', 8); h.hotkeys[5] = { type: 'use', pot: 'frost' }; refreshUI();   // 8 scrolls of frost on key 6
     shiftSurface(); G.camSnap = true;
-    start('surface'); log('Test: the lake. Walk along its shore.', '#c9a45c');
+    start('surface'); log('Test: the lake. Walk along its shore; press 6 to read a scroll of frost and walk on the ice.', '#c9a45c');
   };
   $('sbEscape').onclick = () => {
     testHero(5); const h = G.hero, m = G.map;
