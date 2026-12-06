@@ -1146,7 +1146,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     picture's width, at its bottom) on the footprint's south corner, at `k` screen px per picture px (the cottage
     1.153: 110 px of picture width per tile, as the thatch overhangs the walls; the tavern 0.8; `houseFrame`), but
     drawn in pieces. `houseArt` cuts the picture once per look into canvases (the look holds the measurements, in
-    picture px):
+    picture px), for the houses in the window when the surface loads (`buildSurface`; since v226: the tavern's takes
+    about 55 ms, too long for one of the painting's steps):
     - **the walls**: everything below a line `wallH` px above the front walls' base (just under the lowest eave: the
       cottage's 148, 171 game px; the tavern's 255, 204 game px), with the **doorway** cut out: the painted door's
       quad, along the south-west wall from the west corner (`door.a`, `door.b`: the cottage's 2.04 to 3.12 tiles,
@@ -3070,6 +3071,14 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   Reading it when the game is slow: a large **render** time means drawing itself is slow (e.g. the browser fell
   back to drawing the canvas without the GPU); low update and render times at a low fps mean the time goes
   outside the game's code (the browser's compositing or GPU, or another tab).
+- **Surface pieces** (`dbgPieces`, `DEBUG.pieces`, remembered; since v226) — an experiment for the hitches Safari on
+  an iPhone shows when new ground pieces or crown tiles first reach the screen (about 110 ms each time, all of it
+  outside the game's code, in the frame graph's *other*): how a finished piece is drawn (`pieceSrc`,
+  `pieceCanvas`, `pieceFree`). *Canvas* (as before) draws the canvas it was painted on; *Bitmap* makes an
+  `ImageBitmap` of it once it is finished (`createImageBitmap`, which the browser does in the background, started
+  while the piece is still in the ring outside the view) and draws that; *Reused canvases* gives a new piece the
+  canvas of a dropped one of the same size (up to 12 kept a size, `PIECE_POOL`) instead of making a new canvas;
+  *Bitmap + reused* both. Changing it repaints the surface and clears the hitch list; the frame log names it.
 - **Frame graph** (`dbgGraph`, `FGRAPH`; since v225) — under the frame rate line, a bar for each of the last 150
   rendered frames, as tall as the time to the next rendered frame: the update steps (blue), render + HUD (green),
   the surface's painting after it and in the skipped frames (orange), and the rest (grey: the browser's own drawing

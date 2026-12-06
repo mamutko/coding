@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v226 — surface piece experiments; the tavern's floor ready in time (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 226`)*
+
+- Debug panel: **Surface pieces**, Canvas, Bitmap, Reused canvases or both, to find which way of drawing the
+  surface's finished pieces avoids the iPhone's hitches when new pieces come into view.
+- A house's walls, roof and floor art is made when the surface loads, not in a paint step (the tavern's took
+  about 55 ms and made a frame late).
+
 ## v225 — a frame graph in the debug panel (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 225`)*
+Commit: 5a8e3ed
 
 - Debug panel: a **frame graph** (each rendered frame split into update, render, painting and the browser's rest),
   a list of hitches with what ran in them, and **Copy frame log** to paste the measurements into a chat.
