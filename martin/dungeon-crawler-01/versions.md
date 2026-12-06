@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v227 — red tiles no longer stay red; more in the frame log (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 227`)*
+
+- Fixed: ground pieces and crown tiles could stay unpainted (red) for good, even standing still, after one very
+  slow painting step made its kind look too slow to start. A kind's cost is now the median of its last 9 steps,
+  and the view's pieces never wait more than 300 ms for a step.
+- Frame log: how many canvases were made and how many images were drawn on the screen for the first time.
+
 ## v226 — surface piece experiments; the tavern's floor ready in time (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 226`)*
+Commit: cca37a9
 
 - Debug panel: **Surface pieces**, Canvas, Bitmap, Reused canvases or both, to find which way of drawing the
   surface's finished pieces avoids the iPhone's hitches when new pieces come into view.

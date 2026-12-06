@@ -1087,9 +1087,12 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       animation frames (so a slow frame doesn't count; when the game itself can't keep up, that is its real frame
       interval). The margin starts at 2 ms, grows by 0.5 ms (to at most 8 ms or a quarter of a frame) when a frame
       came late although the painting kept to its deadline, and shrinks slowly back to 1.5 ms. A step starts only
-      if its kind's usual time fits (`PAINT.cost`: an average per kind, learned as it goes); at the lowest frame
-      rate, with the view waiting and nothing painted in that frame yet, one step runs anyway, so painting never
-      stops. For 1.5 s after a jump (a new surface, a teleport: the view moved over 200 px in a frame, which also
+      if its kind's usual time fits (`PAINT.cost`: the median of the kind's last 9 steps, `PAINT.hist`, so one slow
+      step — a first decode, the browser's garbage collection — doesn't make the kind look slow; until v227 it was
+      an average, and one 183 ms crown step on an iPhone made crowns look too slow to ever start again, leaving
+      tiles red for good). With the view waiting and nothing painted in that frame yet, one step runs anyway at the
+      lowest frame rate, or once the view has waited `PAINT_STARVE_MS` (300 ms; `PAINT.viewWait`), so painting
+      never stops. For 1.5 s after a jump (a new surface, a teleport: the view moved over 200 px in a frame, which also
       paints the view at once, `PAINT.urgent`, instead of showing it bare) and after a zoom settles, the painting
       gets at least 12 ms a frame (`PAINT_GRACE_MS`) and misses don't count.
     - **Not ready in time: a miss.** A piece in view without its grass is drawn as plain grass A (`groundFallback`,
@@ -3086,7 +3089,9 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   one 1.5 times it. A frame longer than that is a **hitch**: its rest is red, and it goes to the list under the
   graph (the newest 6 shown, 40 kept), e.g. `5.4s 67 ms (cap 33): update 0 render 9 paint 56 [flat 51] other 2 ·
   at 19,21` — the paint step that took longest (when over 2 ms), how many ground pieces or crown tiles were shown
-  for the first time (a white mark on top of the bar), and the hero's world tile. **Copy frame log** copies the
+  for the first time (a white mark on top of the bar), how many canvases were made and how many images or canvases
+  were drawn onto the screen for the first time (since v227: wrappers on `document.createElement` and `drawImage`,
+  `PAINT.made`, `PAINT.firstDraw`), and the hero's world tile. **Copy frame log** copies the
   version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat.
   Counted in `frame` (`FGRAPH.start` before a rendered frame, `FGRAPH.end` after its painting), `paintRun`
   (`PAINT.fa`, `PAINT.ftop`) and where a piece or a tile is first drawn (`PAINT.fresh`).

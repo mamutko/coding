@@ -535,7 +535,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 226;
+const VERSION = 227;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2192,11 +2192,12 @@ let grassPatA = null, grassPatB = null; const GMASK = document.createElement('ca
 // every div-th display frame) are all painting time. A piece or tile in view that isn't ready is a miss: three
 // frames with misses within a second lower the frame rate one step (div + 1, down to PAINT_MIN_FPS); after hold ms
 // without one, if the painting would still fit at the faster rate, it goes up a step again (paintControl).
+const PAINT_STARVE_MS = 300;   // the view's pieces wait at most this long for a step whose estimate never fits
 const PAINT_MIN_FPS = 20, PAINT_GRACE_MS = 12;
 const PAINT = { jobs: [], urgent: false, miss: 0, grace: 0, show: false, cost: {},
   disp: 1000 / 60, deltas: [], prev: 0, lastRender: 0, div: 1, maxDiv: 1, margin: 2, kept: false, painted: 0,
   missT: [], okSince: 0, lastChange: 0, lastRaise: -1e9, hold: 5000, work: [], acc: 0, accT: 0, rate: 0, missFrames: 0, frames: 0,
-  fa: 0, ftop: ['', 0], fresh: 0 };   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
+  fa: 0, ftop: ['', 0], fresh: 0, hist: {}, viewWait: 0, made: 0, firstDraw: 0 };   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
 const paintWant = (pri, d, job) => { PAINT.jobs.push([pri, d, job]); };
 function paintRun(deadline) {   // the wanted jobs' steps, in order, while they fit before the deadline (performance.now() ms)
   const P = PAINT; P.jobs = P.jobs.filter(q => q[2].steps.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -2204,11 +2205,18 @@ function paintRun(deadline) {   // the wanted jobs' steps, in order, while they 
   if (t < P.grace) deadline = Math.max(deadline, t + PAINT_GRACE_MS);   // (just after a jump: the ring catches up, a little slower frames instead of misses)
   outer: for (const [pri, , job] of P.jobs) while (job.steps.length) {
     const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k];
-    // (at the lowest frame rate already, with the view waiting and nothing done this frame: one step anyway)
-    if (t + est > deadline && (ran || pri > 1 || P.div < P.maxDiv)) break outer;
+    // (with the view waiting and nothing done this frame: one step anyway, at the lowest frame rate already, or when
+    // the view has waited PAINT_STARVE_MS: a step's estimate is never so high that it never runs again)
+    if (t + est > deadline && (ran || pri > 1 || (P.div < P.maxDiv && !(P.viewWait && t - P.viewWait > PAINT_STARVE_MS)))) {
+      if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }
     job.steps.shift(); f(); const dt = performance.now() - t; t += dt; ran++; if (dt > P.ftop[1]) P.ftop = [k, dt];
-    P.cost[k] = P.cost[k] === undefined ? dt : P.cost[k] * 0.8 + dt * 0.2;
+    if (pri <= 1) P.viewWait = 0;
+    // a step's cost: the median of its kind's last 9 (one slow step, a first decode or the browser's garbage
+    // collection, doesn't make the kind look slow for long)
+    const h = P.hist[k] || (P.hist[k] = []); h.push(dt); if (h.length > 9) h.shift();
+    P.cost[k] = h.slice().sort((a, b) => a - b)[h.length >> 1];
   }
+  if (!P.jobs.some(q => q[0] <= 1)) P.viewWait = 0;
   P.acc += t - t0; P.fa += t - t0; P.kept = t <= deadline; P.painted = ran; P.stepsSince = (P.stepsSince || 0) + ran;
 }
 function paintAll() {   // every wanted job painted now (tests, a screenshot): render until nothing is wanted
@@ -8087,19 +8095,24 @@ function adaptRes(real, upd, ren) {
 // rest (grey: the browser drawing the page, the GPU, other tabs, or waiting for the cap); a line at the cap's
 // period. A frame 1.5 times the period long is a hitch: kept in the list under it, with its longest paint step,
 // how many surface pieces it showed for the first time and where the hero stood, for Copy.
+// Also counted for it: canvases made (PAINT.made) and images or canvases drawn onto the screen for the first time
+// (PAINT.firstDraw), from wrappers on document.createElement and drawImage.
+{ const ce = document.createElement, di = CanvasRenderingContext2D.prototype.drawImage, seen = new WeakSet();
+  document.createElement = function (tag, ...a) { if (String(tag).toLowerCase() === 'canvas') PAINT.made++; return ce.call(this, tag, ...a); };
+  CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { if (this.canvas === cv && src && typeof src === 'object' && !seen.has(src)) { seen.add(src); PAINT.firstDraw++; } return di.call(this, src, ...a); }; }
 const FGRAPH = { a: [], hitch: [], cur: null, n: 0,
   start(now) { const P = PAINT, c = this.cur;
-    if (c && P.lastRender) { c.gap = now - P.lastRender; c.paint += P.fa; c.top = P.ftop; c.per = P.div * P.disp;
+    if (c && P.lastRender) { c.gap = now - P.lastRender; c.paint += P.fa; c.made += P.made; c.first += P.firstDraw; P.made = P.firstDraw = 0; c.top = P.ftop; c.per = P.div * P.disp;
       this.a.push(c); if (this.a.length > 150) this.a.shift();
       if (c.gap > c.per * 1.5 && G && G.running) { this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; },
   end(upd, ren) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
-    this.cur = { t: performance.now(), upd, ren, paint: P.fa, fresh: P.fresh, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
-    P.fa = 0; P.fresh = 0;
+    this.cur = { t: performance.now(), upd, ren, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
+    P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0;
     if (++this.n % 4 || $('debug').classList.contains('hidden')) return; this.draw(); },
   line(c) { const o = Math.max(0, c.gap - c.upd - c.ren - c.paint), f = v => Math.round(v);
     return `${(c.t / 1000).toFixed(1)}s ${f(c.gap)} ms (cap ${f(c.per)}): update ${f(c.upd)} render ${f(c.ren)} paint ${f(c.paint)}` +
-      (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)}` + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + ` · at ${c.x},${c.y}`; },
+      (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)}` + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + ` · at ${c.x},${c.y}`; },
   draw() { const cv = $('dbgGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height, a = this.a, per = PAINT.div * PAINT.disp, sc = H / (per * 4);
     x.clearRect(0, 0, W, H); const bw = W / 150;
     a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, v * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
@@ -8160,7 +8173,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=226'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=227'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
