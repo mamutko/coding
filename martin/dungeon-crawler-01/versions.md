@@ -9,9 +9,22 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v230 — the painting minds the GPU (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 230`)*
+
+- The background painting measures how long the GPU takes for a frame and for each kind of painting step, and only
+  paints what the GPU still has time for before the next frame; with the cap on Auto, a frame too heavy for the
+  GPU lowers the frame rate.
+- A finished piece or crown tile is handed to the GPU in a step of its own ahead of time, not all at once when a
+  row of new pieces comes into view.
+- Render profile: works with a fixed frame rate cap, and measures each layer's CPU and GPU time instead of whole
+  screen refreshes.
+- The debug panel scrolls when it is taller than the window.
+
 ## v229 — long animation frames in the frame log (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 229`)*
+Commit: 542736d
 
 - Frame log (Chrome, Edge): a hitch's long frames split into tasks, the frame's callbacks, and style, layout and
   paint.

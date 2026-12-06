@@ -1095,6 +1095,23 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       never stops. For 1.5 s after a jump (a new surface, a teleport: the view moved over 200 px in a frame, which also
       paints the view at once, `PAINT.urgent`, instead of showing it bare) and after a zoom settles, the painting
       gets at least 12 ms a frame (`PAINT_GRACE_MS`) and misses don't count.
+    - **The GPU's part** (since v230). A step's own time is only its CPU part: the canvases are drawn by the GPU
+      afterwards, and on a slow GPU (a laptop on battery, a phone) that is the larger part. When a frame's and the
+      steps' GPU work don't fit the frame's time, the browser drops frames (hitches with the game's own work at
+      1-10 ms). So it is measured too: `gpuSync(canvas)` waits until the GPU has finished everything asked of it (a
+      1-pixel read of the canvas into a small CPU canvas) and returns the wait. Sampled, as it stalls: every
+      `PAINT_GPU_EVERY`-th (30th) rendered frame, the GPU drained before its update and waited for after its
+      render (`PAINT.rgpu`, the median of the last 9); and a step of a kind with fewer than 5 samples, else every
+      `PAINT_GPU_STEP`-th (8th) step, drained before and waited for after (`PAINT.gcost` per kind, a median of 9).
+      Each rendered frame gives the painting a GPU allowance until the next one (`PAINT.gfree`: 85 % of the
+      frame's time at the cap, less `PAINT.rgpu`), and a step runs only if its kind's GPU cost fits it too (the
+      same exceptions as the time: the view's pieces forced after `PAINT_STARVE_MS`). With the cap on Auto, a
+      frame whose own GPU time is over 85 % of the cap's period lowers the cap a step (at most every 2 s), and it
+      goes up again only if the frame's GPU time would be under 70 % of the faster period.
+    - **Warmed** (since v230): a piece's or a tile's last step (`warm`, `pieceWarm`) draws it once, shrunk to 2 × 2
+      px, onto a small GPU canvas, so the browser's first-use work for a new canvas happens in a budgeted step
+      ahead instead of in the frame where a whole row of new pieces comes into view (a PC plugged in hitched there:
+      4-5 new pieces and 5-7 new canvases in the frame before each hitch).
     - **Not ready in time: a miss.** A piece in view without its grass is drawn as plain grass A (`groundFallback`,
       lined up with the pieces' grass, not over a lake), one without its paths or flat things as far as it got; a
       crown tile not ready is left out (or the old scale's drawn, after a zoom). With the debug panel open, missed
@@ -3104,7 +3121,9 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
-  Frames get slower with it on, since the CPU and the GPU no longer overlap.
+  Frames get slower with it on, since the CPU and the GPU no longer overlap. The frame rate line ends with the
+  painting's own GPU measurements (always on, sampled; see The surface, Painting in the background): `GPU: frame
+  17.2 ms, steps grass 6.1, crown 2.0, …`.
   In Chromium (Chrome, Edge) a hitch also gets the browser's long animation frames in it (since v229;
   `PerformanceObserver` `long-animation-frame`, main-thread frames over 50 ms, `FGRAPH.loaf`): `long frame: tasks
   2, frame callbacks 3, style+layout+paint 40 (scripts 4)` — the tasks before the frame's rendering (timers,
@@ -3137,13 +3156,15 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   frame (characters', bushes', props'), trees (trunks and the crowns' layer), bushes, tufts and the crypt,
   characters, HUD) is left out in turn for 1.6 s (its drawing functions swapped for nothing; the ground for a
   plain fill, the lighting by a flag in `render`), with the full picture before and after every layer. A layer's
-  cost is how much shorter the frames were without it than the full-picture frames around it (the mean frame
-  after 0.4 s of settling, the slowest tenth left out: frames come at whole screen refreshes, so a median moves
-  in steps). The resolution stays put meanwhile. The result, in the overlay and in the console: the frame time
-  and fps (with the script's own part), a pie and a table of the layers' costs and the rest (clearing, sorting,
+  cost is how much cheaper the frames were without it than the full-picture frames around it (the mean frame
+  after 0.4 s of settling, the slowest tenth left out). Since v230 a frame's cost is its render's own time plus a
+  wait for the GPU to finish it (`gpuSync`), not the time between frames, which came in whole screen refreshes (and
+  at a fixed cap from the debug panel was the cap's period whatever was left out); the cap is off meanwhile, and
+  the resolution stays put. The result, in the overlay and in the console: the time to draw a frame (with the
+  script's and the GPU's parts), a pie and a table of the layers' costs and the rest (clearing, sorting,
   putting the canvas on screen), the canvas size and scale, and the graphics card's name from WebGL (a software
   renderer there, e.g. SwiftShader or Microsoft Basic Render Driver, means the browser is drawing without the
-  GPU). At the screen's own rate (over 50 fps) there is nothing to measure. Leaving a layer out does not save
+  GPU). Leaving a layer out does not save
   exactly what it costs within a full frame, so the parts need not add up.
 
 ## HUD

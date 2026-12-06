@@ -116,7 +116,7 @@
     gap: 2px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
   #log div { transition: opacity 1s; }
 
-  #debug { position: fixed; right: 14px; top: 160px; z-index: 42; pointer-events: auto; padding: 8px 12px;
+  #debug { position: fixed; right: 14px; top: 160px; z-index: 42; pointer-events: auto; padding: 8px 12px; max-height: calc(100vh - 175px); overflow-y: auto;
     background: rgba(10, 7, 9, 0.92); border: 1px solid var(--gold-dim); font-size: 13px; color: var(--ink); }
   #debug h4 { margin: 0 0 6px; font-family: Cinzel, serif; color: var(--gold); font-size: 13px; letter-spacing: 1px; }
   #debug #dbgVer { font-family: Georgia, serif; color: var(--ink-dim); font-size: 12px; margin-left: 6px; letter-spacing: 0; }
@@ -536,7 +536,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 229;
+const VERSION = 230;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2198,19 +2198,42 @@ const PAINT_MIN_FPS = 20, PAINT_GRACE_MS = 12;
 const PAINT = { jobs: [], urgent: false, miss: 0, grace: 0, show: false, cost: {},
   disp: 1000 / 60, deltas: [], prev: 0, lastRender: 0, div: 1, maxDiv: 1, margin: 2, kept: false, painted: 0,
   missT: [], okSince: 0, lastChange: 0, lastRaise: -1e9, hold: 5000, work: [], acc: 0, accT: 0, rate: 0, missFrames: 0, frames: 0,
-  fa: 0, ftop: ['', 0], fresh: 0, hist: {}, viewWait: 0, made: 0, firstDraw: 0 };   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
+  fa: 0, ftop: ['', 0], fresh: 0, hist: {}, viewWait: 0, made: 0, firstDraw: 0,
+  ghist: {}, gcost: {}, gN: 0, rhist: [], rgpu: 0, gfree: 1e9, gpuT: 0, probe: null };   // (the GPU: see gpuSync)   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
+// The GPU (since v230). The canvases are drawn by the GPU after the script has asked for it, so a step's own time
+// (PAINT.cost) is only its CPU part; on a slow GPU (a laptop on battery, a phone) the GPU part is the larger one, and
+// when the frame's and the steps' GPU work don't fit the frame's time the browser drops frames (hitches). So the
+// GPU part is measured too: gpuSync waits until the GPU has finished all it was asked for (a 1-pixel read of a canvas
+// into a small CPU canvas) and returns the wait. Sampled: a rendered frame now and then (PAINT_GPU_EVERY: the GPU
+// drained before its update, then waited for after its render; PAINT.rhist, PAINT.rgpu the median of the last 9),
+// and a step of a kind with fewer than 5 samples, else every PAINT_GPU_STEP-th step (drained before, waited for after:
+// PAINT.ghist, PAINT.gcost per kind). Each rendered frame then leaves the painting a GPU allowance (PAINT.gfree:
+// 85 % of the frame's time at the cap, less the frame's own GPU time), and a step runs only if its GPU cost fits too.
+const PAINT_GPU_EVERY = 30, PAINT_GPU_STEP = 8;
+function gpuSync(c) {
+  const P = PAINT; if (!P.probe) { const k = document.createElement('canvas'); k.width = k.height = 1; P.probe = k.getContext('2d', { willReadFrequently: true }); }
+  const t = performance.now(); try { P.probe.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); P.probe.getImageData(0, 0, 1, 1); } catch (e) {} return performance.now() - t;
+}
+const median9 = (h, v) => { h.push(v); if (h.length > 9) h.shift(); return h.slice().sort((a, b) => a - b)[h.length >> 1]; };
 const paintWant = (pri, d, job) => { PAINT.jobs.push([pri, d, job]); };
 function paintRun(deadline) {   // the wanted jobs' steps, in order, while they fit before the deadline (performance.now() ms)
   const P = PAINT; P.jobs = P.jobs.filter(q => q[2].steps.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let ran = 0, t = performance.now(); const t0 = t;
   if (t < P.grace) deadline = Math.max(deadline, t + PAINT_GRACE_MS);   // (just after a jump: the ring catches up, a little slower frames instead of misses)
   outer: for (const [pri, , job] of P.jobs) while (job.steps.length) {
-    const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k];
+    const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k], gest = P.gcost[k] === undefined ? 2 : P.gcost[k];
+    const force = !ran && pri <= 1 && (P.div >= P.maxDiv || (P.viewWait && t - P.viewWait > PAINT_STARVE_MS));
+    if (gest > P.gfree && !force) { if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }   // (the GPU has no time left for it this frame)
     // (with the view waiting and nothing done this frame: one step anyway, at the lowest frame rate already, or when
     // the view has waited PAINT_STARVE_MS: a step's estimate is never so high that it never runs again)
     if (t + est > deadline && (ran || pri > 1 || (P.div < P.maxDiv && !(P.viewWait && t - P.viewWait > PAINT_STARVE_MS)))) {
       if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }
-    job.steps.shift(); f(); const dt = performance.now() - t; t += dt; ran++; if (dt > P.ftop[1]) P.ftop = [k, dt];
+    const gm = !RPROF.on && (!P.ghist[k] || P.ghist[k].length < 5 || ++P.gN % PAINT_GPU_STEP === 0);
+    if (gm) t += gpuSync(cv);   // (drained first: what the GPU still had to do isn't the step's)
+    job.steps.shift(); f(); let dt = performance.now() - t;
+    if (gm && job.c) { const g = gpuSync(job.c); P.gcost[k] = median9(P.ghist[k] || (P.ghist[k] = []), g); }
+    P.gfree -= P.gcost[k] === undefined ? 2 : P.gcost[k];
+    const dt2 = performance.now() - t; t += dt2; ran++; if (dt2 > P.ftop[1]) P.ftop = [k, dt2];
     if (pri <= 1) P.viewWait = 0;
     // a step's cost: the median of its kind's last 9 (one slow step, a first decode or the browser's garbage
     // collection, doesn't make the kind look slow for long)
@@ -2232,7 +2255,7 @@ function paintClock(now) {
     P.deltas.push(d); if (P.deltas.length > 120) P.deltas.shift();
     if (P.painted && P.kept && d > P.disp * 1.5) P.margin = Math.min(8, P.disp / 4, P.margin + 0.5); else P.margin = Math.max(1.5, P.margin - 0.005);
     if (P.deltas.length >= 20 && P.deltas.length % 10 === 0) { const s = P.deltas.slice().sort((a, b) => a - b); P.disp = Math.max(4, s[Math.floor(s.length * 0.1)]);
-      P.maxDiv = Math.max(1, Math.floor(1000 / P.disp / PAINT_MIN_FPS)); P.div = DEBUG.cap ? paintCapDiv() : Math.min(P.div, P.maxDiv); }
+      P.maxDiv = Math.max(1, Math.floor(1000 / P.disp / PAINT_MIN_FPS)); P.div = RPROF.on || DTEST.on ? 1 : DEBUG.cap ? paintCapDiv() : Math.min(P.div, P.maxDiv); }
   }
   P.prev = now; P.painted = 0;
 }
@@ -2254,13 +2277,18 @@ function paintControl(now, work) {   // after a rendered frame: work, its own ms
     if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);   // (raised too soon last time: wait longer next time)
     P.div++; P.lastChange = P.lastDown = now; P.missDown = n; P.missT = []; P.stepsSince = 0; return;
   }
+  // the frame alone keeps the GPU busy for most of the frame's time: a step slower (at most every 2 s)
+  if (P.rhist.length >= 5 && P.rgpu > 0.85 * P.div * P.disp && P.div < P.maxDiv && now - P.lastChange > 2000) {
+    if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);
+    P.div++; P.lastChange = P.lastDown = now; P.stepsSince = 0; return;
+  }
   if (P.lastDown !== undefined && now - P.lastDown > 4000) P.lastDown = undefined;
   if (P.div > 1 && now - P.okSince > P.hold && now - P.lastChange > P.hold) {
     // a step faster if a rendered frame's work (its slowest 10 %) still fits a display frame, and the painting of the
     // last second takes at most half the time the faster rate would leave it
     const div = P.div - 1, w = P.work.slice().sort((a, b) => a - b)[Math.floor(P.work.length * 0.9)] || 0;
     const free = (1000 / P.disp) * (P.disp - P.margin) - (1000 / (div * P.disp)) * w;
-    if (w + P.margin < P.disp && P.rate < 0.5 * free) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
+    if (w + P.margin < P.disp && P.rate < 0.5 * free && P.rgpu < 0.7 * div * P.disp) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
   }
   if (P.hold > 5000 && now - P.lastChange > 30000) { P.hold = Math.max(5000, P.hold / 2); P.lastChange = now - P.hold; }   // (steady for a while: quicker again)
 }
@@ -2324,6 +2352,12 @@ function pieceFree(e) {   // a dropped piece or tile: its bitmap closed, its can
   if (!e.c || !piecePool()) return; const k = e.c.width + 'x' + e.c.height, a = PIECE_POOL.get(k) || (PIECE_POOL.set(k, []), PIECE_POOL.get(k));
   if (a.length < 12) a.push(e.c); e.c = null;
 }
+// The last step of a piece or a tile (since v230): it is drawn once, shrunk to 2 x 2 px, onto a small canvas the GPU
+// draws, so the browser's first-use work for it (handing the canvas to the GPU) happens in a budgeted step ahead, not
+// in the frame where a whole row of new pieces comes into view at once (the hitches on a PC plugged in: 4-5 new
+// pieces and 5-7 new canvases in the frame before each)
+const WARM = document.createElement('canvas'); WARM.width = WARM.height = 2; const WARMX = WARM.getContext('2d');
+function pieceWarm(e) { if (e.c) WARMX.drawImage(e.c, 0, 0, 2, 2); }
 function pieceSrc(e) {   // what to draw for a piece: its bitmap once made (DEBUG.pieces 'bitmap' or 'both'), else its canvas
   if (e.bmp) return e.bmp;
   if (!e.steps.length && !e.bmpP && e.c && (DEBUG.pieces === 'bitmap' || DEBUG.pieces === 'both') && window.createImageBitmap)
@@ -2374,6 +2408,7 @@ function groundPrep(e) {
     .filter(([, r]) => r[0] < PX[2] && r[2] > PX[0] && r[1] < PX[3] && r[3] > PX[1]).sort((a, b) => a[0] - b[0] || a[3] - b[3]);
   for (let k = 0; k < flat.length; k += BAKE.step) { const part = flat.slice(k, k + BAKE.step); e.steps.push(['flat', () => bakeInto(g, s, X0, Y0, () => part.forEach(q => q[2]()))]); }
   const SL = surfLake(); if (SL && SL.px[0] - 30 < PX[2] && SL.px[2] + 30 > PX[0] && SL.px[1] - 30 < PX[3] && SL.px[3] + 30 > PX[1]) e.steps.push(['shore', () => bakeInto(g, s, X0, Y0, () => paintShore(SL))]);
+  e.steps.push(['warm', () => pieceWarm(e)]);
 }
 const jobRun = e => { while (e.steps.length) e.steps.shift()[1](); };   // all of a job's steps now
 // plain grass A where pieces aren't painted yet (rects in window px), aligned with the pieces' grass, not over a lake
@@ -2608,7 +2643,8 @@ function crownEntry(i, j, S) {
       .filter(q => q && q[0][0] < X1 && q[0][2] > X0 && q[0][1] < Y1 && q[0][3] > Y0).sort((a, b) => a[1] - b[1]);
     if (!parts.length) return;
     const c = pieceCanvas(T, T), g = c.getContext('2d'); e.c = c;
-    for (let k = 0; k < parts.length; k += 4) { const part = parts.slice(k, k + 4); e.steps.push(['crown', () => bakeInto(g, S, X0, Y0, () => part.forEach(q => q[2]()))]); } }]);
+    for (let k = 0; k < parts.length; k += 4) { const part = parts.slice(k, k + 4); e.steps.push(['crown', () => bakeInto(g, S, X0, Y0, () => part.forEach(q => q[2]()))]); }
+    e.steps.push(['warm', () => pieceWarm(e)]); }]);
   return e;
 }
 function crownsDirect(x0, x1, y0, y1) {
@@ -7989,8 +8025,8 @@ const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
   tick(real, js) {
     this.t += real; if (this.t > this.settleS) { this.fr.push(real * 1000); this.js.push(js); }
     if (this.t < this.stageS) return;
-    // the mean, the slowest tenth left out (a hiccup): frames come at whole screen refreshes, so a median moves in
-    // steps of 8-17 ms, while the mean of many frames follows the real cost
+    // the mean, the slowest tenth left out (a hiccup). Since v230 a frame's cost is its render's own time plus the
+    // wait for the GPU to finish it (gpuSync), not the time between frames, which came in whole screen refreshes
     const med = a => { const b = a.slice().sort((x, y) => x - y).slice(0, Math.max(1, Math.ceil(a.length * 0.9))); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : 0; };
     const k = this.plan[this.i] || 'base' + this.i; this.res[k] = { ms: med(this.fr), js: med(this.js), i: this.i };
     this.next();
@@ -8004,8 +8040,7 @@ const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
     const sum = rows.reduce((a, r) => a + r[1], 0);
     rows.push(['Rest: clearing, sorting, putting it on screen', Math.max(0, base - sum), '#333']);
     let gpu = '?'; try { const gl = document.createElement('canvas').getContext('webgl'), e = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl ? gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'no WebGL'; } catch (e) {}
-    const capped = base < 1000 / 50 ? ' (at the screen\'s own rate: nothing to gain, the numbers below are noise)' : '';
-    const head = `${Math.round(1000 / base)} fps${capped}: ${base.toFixed(1)} ms a frame (the script's own part ${js.toFixed(1)} ms) · canvas ${cv.width}×${cv.height} (scale ${DPR}) · v${VERSION}`;
+    const head = `${base.toFixed(1)} ms to draw a frame (the script's own part ${js.toFixed(1)} ms, the GPU's ${(base - js).toFixed(1)} ms) · canvas ${cv.width}×${cv.height} (scale ${DPR}) · v${VERSION}`;
     const tot = Math.max(base, sum);
     const out = $('dbgProfOut'); out.innerHTML = '';
     const c = document.createElement('canvas'), S = 150; c.width = c.height = S * 2; c.style.width = c.style.height = S + 'px';
@@ -8075,7 +8110,7 @@ const PERF = { t: 0, n: 0, sum: 0, worst: 0, upd: 0, ren: 0, fps: 60, worstMs: 0
 const SLOW_FRAME = 1 / 25;   // a 2 s average slower than this (under 25 fps) lowers the render scale
 const perfText = () => PERF.fps + ' fps · worst ' + PERF.worstMs + ' ms · update ' + PERF.updMs + ' · render ' + PERF.renMs +
   ' ms · scale ' + DPR + (REFRACT ? '' : ' · refraction off') +
-  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))}${DEBUG.cap ? ' (fixed)' : ''} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames`;
+  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))}${DEBUG.cap ? ' (fixed)' : ''} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames · GPU: frame ${PAINT.rgpu.toFixed(1)} ms, steps ${Object.entries(PAINT.gcost).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ')}`;
 function adaptRes(real, upd, ren) {
   if (real > 5 || document.hidden) return;
   PERF.sum += real; PERF.n++; PERF.t += real; PERF.worst = Math.max(PERF.worst, real); PERF.upd += upd; PERF.ren += ren;
@@ -8176,23 +8211,27 @@ function frame(now) {
   try { updateMusic(Math.min(real, 0.25)); updateFireSound(); } catch (e) {}
   if (G) {
     try {
+      const gs = !RPROF.on && (++P.gpuT % PAINT_GPU_EVERY === 1 || P.rhist.length < 5);   // (the frame's GPU time measured now and then)
+      if (gs) gpuSync(cv);
       t0 = performance.now();
       if (G.running || G.dead) for (let i = 0; i < steps; i++) update(dt);
       t1 = performance.now();
       P.jobs = []; render(); P.urgent = false; if (DTEST.on) DTEST.draw(); updateHud(); drawPortrait();
       t2 = performance.now();
+      if (gs) { P.rgpu = median9(P.rhist, gpuSync(cv)); t2 = performance.now(); }
     } catch (err) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
       if (!frame.errLogged) { frame.errLogged = true; console.error('Frame error (game continues):', err); }
       G.hover = null;   // the hover is updated at the end of render: an error caused by what is hovered must not repeat every frame
     }
   }
-  const gpuMs = FGRAPH.gpuWait();   // (the debug panel's GPU wait: measuring only)
+  const gpuMs = RPROF.on ? gpuSync(cv) : FGRAPH.gpuWait();   // (the debug panel's GPU wait, and the render profiler: measuring only)
   adaptRes(real, Math.max(0, t1 - t0), Math.max(0, t2 - t1));
   paintControl(now, t2 - t0);
+  P.gfree = P.div * P.disp * 0.85 - P.rgpu;   // the GPU's time left for painting until the next rendered frame
   try { if (P.jobs.length) paintRun(now + P.disp - P.margin); } catch (e) { console.error('Paint error:', e); P.jobs = []; }
   FGRAPH.end(t1 - t0, t2 - t1, gpuMs);
-  if (RPROF.on) RPROF.tick(real, t2 - t1);
+  if (RPROF.on) RPROF.tick((t2 - t1 + gpuMs) / 1000, t2 - t1);   // (render and its GPU time: not the frame's length, which comes in whole screen refreshes)
   if (DTEST.on) DTEST.tick(real);
 }
 $('version').textContent = $('dbgVer').textContent = 'v' + VERSION;
@@ -8211,7 +8250,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=229'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=230'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
