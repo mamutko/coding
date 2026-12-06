@@ -3135,6 +3135,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   overshooting and being pulled back. Standing still, there is no slide. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
   browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
   tried on the devices.
+- **Software rendering** (`dbgSoft`, `DEBUG.soft`, remembered; since v235) — draws every canvas on the CPU
+  instead of the GPU, to compare: ticking it saves the setting and reloads the page, since a canvas chooses when
+  its context is made. Read into `SOFT` before the first canvas, it wraps `HTMLCanvasElement.prototype.getContext`
+  so every 2D context asks for `willReadFrequently`, which Chromium (Chrome, Edge) draws on the CPU; other
+  browsers (Safari) may ignore it. The frame log's first line says *software rendering*.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.

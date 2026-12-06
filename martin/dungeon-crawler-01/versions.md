@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v235 — Software rendering, a debug option (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 235`)*
+
+- The debug panel's **Software rendering** draws every canvas on the CPU instead of the GPU (Chrome, Edge; the
+  page reloads to apply it), to see how the game runs without the GPU.
+
 ## v234 — Glide foresees the hero stopping (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 234`)*
+Commit: 268122f
 
 - Glide works out ahead where the camera will be: the hero walks its path and stops at its end, and the camera
   eases after it. A late frame near a stop no longer slides past and jumps back.
