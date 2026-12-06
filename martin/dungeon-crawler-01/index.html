@@ -504,6 +504,7 @@
     <label>Look <select id="dbgLook"></select></label>
     <label>Frame rate cap <select id="dbgCap"><option value="0">Auto</option><option value="60">60 fps</option><option value="30">30 fps</option><option value="20">20 fps</option><option value="10">10 fps</option></select></label>
     <label>Surface pieces <select id="dbgPieces"><option value="canvas">Canvas</option><option value="bitmap">Bitmap</option><option value="pool">Reused canvases</option><option value="both">Bitmap + reused</option></select></label>
+    <label title="Each frame waits for the GPU to finish drawing it, and the wait is shown as gpu: slower, for measuring only"><input type="checkbox" id="dbgGpu"> GPU wait</label>
     <div id="dbgFps">– fps</div>
     <canvas id="dbgGraph" width="300" height="80" title="A bar a frame: update (blue), render (green), surface painting (orange), the rest (grey; red: a hitch). White on top: new surface pieces shown. Yellow line: the cap's period"></canvas>
     <pre id="dbgHitch">no hitches yet</pre><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
@@ -535,7 +536,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 227;
+const VERSION = 228;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -5492,12 +5493,14 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas' }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
 $('dbgShade').checked = DEBUG.shade;   // off: no darkness layer (render: the lighting pass's shade and its light pools)
 $('dbgShade').addEventListener('change', e => { DEBUG.shade = e.target.checked; saveDebug(); e.target.blur(); });
+$('dbgGpu').checked = !!DEBUG.gpuWait;   // (FGRAPH.gpuWait)
+$('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgPieces').value = DEBUG.pieces;   // how finished surface pieces are drawn (pieceSrc): an experiment
 $('dbgPieces').addEventListener('change', e => { DEBUG.pieces = e.target.value; saveDebug(); PIECE_POOL.clear(); FGRAPH.hitch = []; if (G && G.map && G.map.surface) surfaceBakeReset(); e.target.blur(); });
 $('dbgCap').value = String(DEBUG.cap || 0);   // the frame rate cap: Auto (PAINT's own) or fixed, for testing
@@ -8100,31 +8103,53 @@ function adaptRes(real, upd, ren) {
 { const ce = document.createElement, di = CanvasRenderingContext2D.prototype.drawImage, seen = new WeakSet();
   document.createElement = function (tag, ...a) { if (String(tag).toLowerCase() === 'canvas') PAINT.made++; return ce.call(this, tag, ...a); };
   CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { if (this.canvas === cv && src && typeof src === 'object' && !seen.has(src)) { seen.add(src); PAINT.firstDraw++; } return di.call(this, src, ...a); }; }
-const FGRAPH = { a: [], hitch: [], cur: null, n: 0,
+// "other" broken down (since v228): idle, the main thread's idle time (requestIdleCallback, chained while the panel
+// is open: each idle period's length; not in Safari, which has none), busy, the rest (the browser's own work on
+// the main thread: style, layout, painting the page, handing the canvas to the GPU, garbage collection, waiting on
+// the GPU), late, how long after its vsync's time each animation frame callback started; the display frames
+// (vsyncs) the interval spanned, and how many of them the browser called the game for (fewer: it dropped frames,
+// usually because the GPU was not done). With GPU wait on (DEBUG.gpuWait), every rendered frame then waits for the
+// GPU to finish it (a 1-pixel read of the screen into a small canvas): gpu, that wait, is about what the GPU still
+// had to do; it makes the frames slower, so it is for measuring only.
+const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ric: false, probe: null,
+  cb(now) { this.cbN++; this.late += Math.max(0, performance.now() - now); },
+  idleOn() { if (this.ric || !window.requestIdleCallback) return; this.ric = true;
+    const go = d => { if ($('debug').classList.contains('hidden')) { this.ric = false; return; } this.idle += d.timeRemaining(); requestIdleCallback(go); };
+    requestIdleCallback(go); },
+  gpuWait() { if (!DEBUG.gpuWait) return 0;
+    if (!this.probe) { const c = document.createElement('canvas'); c.width = c.height = 1; this.probe = c.getContext('2d', { willReadFrequently: true }); }
+    const t = performance.now(); this.probe.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); this.probe.getImageData(0, 0, 1, 1); return performance.now() - t; },
   start(now) { const P = PAINT, c = this.cur;
     if (c && P.lastRender) { c.gap = now - P.lastRender; c.paint += P.fa; c.made += P.made; c.first += P.firstDraw; P.made = P.firstDraw = 0; c.top = P.ftop; c.per = P.div * P.disp;
+      c.idle = this.ric ? this.idle : -1; c.late = this.late; c.cbs = this.cbN; c.vs = Math.max(1, Math.round(c.gap / P.disp));
       this.a.push(c); if (this.a.length > 150) this.a.shift();
       if (c.gap > c.per * 1.5 && G && G.running) { this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
-    P.fa = 0; P.ftop = ['', 0]; this.cur = null; },
-  end(upd, ren) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
-    this.cur = { t: performance.now(), upd, ren, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
+    P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
+  end(upd, ren, gpu) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
+    this.cur = { t: performance.now(), upd, ren, gpu, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
     P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0;
-    if (++this.n % 4 || $('debug').classList.contains('hidden')) return; this.draw(); },
-  line(c) { const o = Math.max(0, c.gap - c.upd - c.ren - c.paint), f = v => Math.round(v);
-    return `${(c.t / 1000).toFixed(1)}s ${f(c.gap)} ms (cap ${f(c.per)}): update ${f(c.upd)} render ${f(c.ren)} paint ${f(c.paint)}` +
-      (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)}` + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + ` · at ${c.x},${c.y}`; },
+    if ($('debug').classList.contains('hidden')) return; this.idleOn(); if (++this.n % 4) return; this.draw(); },
+  other: c => Math.max(0, c.gap - c.upd - c.ren - c.paint - c.gpu),
+  line(c) { const o = this.other(c), f = v => Math.round(v), idle = c.idle >= 0 ? Math.min(o, c.idle) : -1;
+    return `${(c.t / 1000).toFixed(1)}s ${f(c.gap)} ms (cap ${f(c.per)}): update ${f(c.upd)} render ${f(c.ren)}` + (DEBUG.gpuWait ? ` gpu ${f(c.gpu)}` : '') + ` paint ${f(c.paint)}` +
+      (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)} (` + (idle >= 0 ? `idle ${f(idle)}, busy ${f(o - idle)}, ` : '') + `late ${f(c.late)})` +
+      ` · ${c.vs} vsync${c.vs > 1 ? 's' : ''}` + (c.cbs < c.vs ? `, ${c.vs - c.cbs} dropped` : '') +
+      (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + ` · at ${c.x},${c.y}`; },
   draw() { const cv = $('dbgGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height, a = this.a, per = PAINT.div * PAINT.disp, sc = H / (per * 4);
     x.clearRect(0, 0, W, H); const bw = W / 150;
-    a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, v * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
-      bar(c.upd, '#5b8def'); bar(c.ren, '#4caf50'); bar(c.paint, '#ff9800'); bar(Math.max(0, c.gap - c.upd - c.ren - c.paint), c.gap > c.per * 1.5 ? '#e04040' : '#777');
+    a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, Math.max(0, v) * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
+      const o = this.other(c), idle = c.idle >= 0 ? Math.min(o, c.idle) : 0, hit = c.gap > c.per * 1.5;
+      bar(c.upd, '#5b8def'); bar(c.ren, '#4caf50'); bar(c.gpu, '#26c6da'); bar(c.paint, '#ff9800'); bar(o - idle, hit ? '#e04040' : '#aaa'); bar(idle, hit ? '#802020' : '#555');
+      if (c.cbs < c.vs) { x.fillStyle = '#c050ff'; x.fillRect(i * bw, H - 3, bw - 0.5, 3); }
       if (c.fresh) { x.fillStyle = '#fff'; x.fillRect(i * bw, 0, bw - 0.5, 3); } });
     x.fillStyle = '#ffd54f'; x.fillRect(0, H - per * sc, W, 1); x.fillRect(0, H - per * 1.5 * sc, W, 0.5);
     $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, 6).map(c => this.line(c)).join('\n') : 'no hitches yet';
   },
-  text() { return `v${VERSION} · pieces: ${DEBUG.pieces} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
+  text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${DEBUG.gpuWait ? ' · GPU wait on' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
     '\nlast frames:\n' + this.a.slice(-60).map(c => this.line(c)).join('\n'); } };
 function frame(now) {
   requestAnimationFrame(frame);   // schedule first, so an error can never stop the loop
+  FGRAPH.cb(now);
   // the frame rate cap (PAINT.div): a display frame the game skips is spent painting the surface (paintRun)
   paintClock(now);
   const P = PAINT;
@@ -8150,10 +8175,11 @@ function frame(now) {
       G.hover = null;   // the hover is updated at the end of render: an error caused by what is hovered must not repeat every frame
     }
   }
+  const gpuMs = FGRAPH.gpuWait();   // (the debug panel's GPU wait: measuring only)
   adaptRes(real, Math.max(0, t1 - t0), Math.max(0, t2 - t1));
   paintControl(now, t2 - t0);
   try { if (P.jobs.length) paintRun(now + P.disp - P.margin); } catch (e) { console.error('Paint error:', e); P.jobs = []; }
-  FGRAPH.end(t1 - t0, t2 - t1);
+  FGRAPH.end(t1 - t0, t2 - t1, gpuMs);
   if (RPROF.on) RPROF.tick(real, t2 - t1);
   if (DTEST.on) DTEST.tick(real);
 }
@@ -8173,7 +8199,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=227'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=228'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

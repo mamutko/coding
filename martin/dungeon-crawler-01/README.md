@@ -3091,7 +3091,20 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   at 19,21` — the paint step that took longest (when over 2 ms), how many ground pieces or crown tiles were shown
   for the first time (a white mark on top of the bar), how many canvases were made and how many images or canvases
   were drawn onto the screen for the first time (since v227: wrappers on `document.createElement` and `drawImage`,
-  `PAINT.made`, `PAINT.firstDraw`), and the hero's world tile. **Copy frame log** copies the
+  `PAINT.made`, `PAINT.firstDraw`), and the hero's world tile.
+  Since v228 the rest (*other*) is broken down: `other 40 (idle 35, busy 5, late 2) · 3 vsyncs, 1 dropped` —
+  **idle**, the main thread's idle time in the interval (`requestIdleCallback`, chained while the panel is open,
+  adding each idle period's length; Safari has no `requestIdleCallback`, so there it is left out), **busy**, the
+  rest of *other* (the browser's own work on the main thread: style, layout, painting the page, handing the canvas
+  to the GPU, garbage collection, or waiting on the GPU), **late**, how long after their vsync's time the
+  interval's animation frame callbacks started, added up (measured on its own, not a part of *other*), and the
+  display frames (vsyncs) the interval spanned with how many of them the browser never called the game for
+  (*dropped*: usually the GPU was not done with the frame before). In the graph the rest is split into busy (light
+  grey) and idle (dark grey), and a purple mark at the foot shows dropped vsyncs.
+- **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
+  waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
+  the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
+  Frames get slower with it on, since the CPU and the GPU no longer overlap. **Copy frame log** copies the
   version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat.
   Counted in `frame` (`FGRAPH.start` before a rendered frame, `FGRAPH.end` after its painting), `paintRun`
   (`PAINT.fa`, `PAINT.ftop`) and where a piece or a tile is first drawn (`PAINT.fresh`).
