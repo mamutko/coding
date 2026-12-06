@@ -500,6 +500,7 @@
     <label><input type="checkbox" id="dbgAutoRes"> Auto resolution</label>
     <label><input type="checkbox" id="dbgShade"> Night shade and the hero's light</label>
     <label>Look <select id="dbgLook"></select></label>
+    <label>Frame rate cap <select id="dbgCap"><option value="0">Auto</option><option value="60">60 fps</option><option value="30">30 fps</option><option value="20">20 fps</option><option value="10">10 fps</option></select></label>
     <div id="dbgFps">– fps</div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
  <button id="dbgDraw" title="How long one draw of each kind takes on this machine: 150 extra draws a frame of each, faint, for 2 s each (about 15 s)">Draw test</button>
     <button id="dbgProf" title="Stand still where it is slow: each layer of the picture is left out in turn for a moment and the frames timed (about 30 s)">Profile rendering</button>
@@ -529,7 +530,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 223;
+const VERSION = 224;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2215,16 +2216,19 @@ function paintClock(now) {
     P.deltas.push(d); if (P.deltas.length > 120) P.deltas.shift();
     if (P.painted && P.kept && d > P.disp * 1.5) P.margin = Math.min(8, P.disp / 4, P.margin + 0.5); else P.margin = Math.max(1.5, P.margin - 0.005);
     if (P.deltas.length >= 20 && P.deltas.length % 10 === 0) { const s = P.deltas.slice().sort((a, b) => a - b); P.disp = Math.max(4, s[Math.floor(s.length * 0.1)]);
-      P.maxDiv = Math.max(1, Math.floor(1000 / P.disp / PAINT_MIN_FPS)); P.div = Math.min(P.div, P.maxDiv); }
+      P.maxDiv = Math.max(1, Math.floor(1000 / P.disp / PAINT_MIN_FPS)); P.div = DEBUG.cap ? paintCapDiv() : Math.min(P.div, P.maxDiv); }
   }
   P.prev = now; P.painted = 0;
 }
+// the debug panel's fixed cap (DEBUG.cap: 60, 30, 20 or 10 fps; 0 for the automatic one): every how many display frames
+const paintCapDiv = () => Math.max(1, Math.round(1000 / PAINT.disp / DEBUG.cap));
 function paintControl(now, work) {   // after a rendered frame: work, its own ms (update, render, HUD)
   const P = PAINT; P.frames++;
   P.work.push(work); if (P.work.length > 120) P.work.shift();
   if (now - P.accT >= 1000) { if (P.accT) P.rate = P.acc * 1000 / (now - P.accT); P.acc = 0; P.accT = now; }   // painting ms a second
   const n = P.miss, missed = n > 0 && now > P.grace; P.miss = 0; if (missed) P.missFrames++;
   if (RPROF.on || DTEST.on) { P.div = 1; return; }   // (the profilers measure every frame)
+  if (DEBUG.cap) { P.div = paintCapDiv(); return; }   // (a cap set in the debug panel: fixed, no raising or lowering)
   if (missed) { P.missT.push(now); P.okSince = now; }
   P.missT = P.missT.filter(q => now - q < 1000);
   // falling behind: a slower frame rate, more time to paint (again only after 2 s, and if the misses aren't shrinking:
@@ -5452,12 +5456,14 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0 }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
 $('dbgShade').checked = DEBUG.shade;   // off: no darkness layer (render: the lighting pass's shade and its light pools)
 $('dbgShade').addEventListener('change', e => { DEBUG.shade = e.target.checked; saveDebug(); e.target.blur(); });
+$('dbgCap').value = String(DEBUG.cap || 0);   // the frame rate cap: Auto (PAINT's own) or fixed, for testing
+$('dbgCap').addEventListener('change', e => { DEBUG.cap = +e.target.value; saveDebug(); PAINT.div = DEBUG.cap ? paintCapDiv() : 1; PAINT.lastChange = performance.now(); e.target.blur(); });
 $('dbgAutoRes').checked = DEBUG.autoRes;
 $('dbgAutoRes').addEventListener('change', e => {   // off: back to the full render scale at once, and it stays there
   DEBUG.autoRes = e.target.checked; saveDebug();
@@ -8024,7 +8030,7 @@ const PERF = { t: 0, n: 0, sum: 0, worst: 0, upd: 0, ren: 0, fps: 60, worstMs: 0
 const SLOW_FRAME = 1 / 25;   // a 2 s average slower than this (under 25 fps) lowers the render scale
 const perfText = () => PERF.fps + ' fps · worst ' + PERF.worstMs + ' ms · update ' + PERF.updMs + ' · render ' + PERF.renMs +
   ' ms · scale ' + DPR + (REFRACT ? '' : ' · refraction off') +
-  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames`;
+  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))}${DEBUG.cap ? ' (fixed)' : ''} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames`;
 function adaptRes(real, upd, ren) {
   if (real > 5 || document.hidden) return;
   PERF.sum += real; PERF.n++; PERF.t += real; PERF.worst = Math.max(PERF.worst, real); PERF.upd += upd; PERF.ren += ren;
@@ -8091,7 +8097,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=223'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=224'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

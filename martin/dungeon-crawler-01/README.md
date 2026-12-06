@@ -1107,6 +1107,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       doubles `hold` (up to 60 s), and 30 s steady halves it again. (In headless Chromium, where a rendered frame
       takes 13-16 ms of a 60 Hz frame, walking settles at 30 fps with a handful of late frames in 20 s, where it
       had about 125 frames late, of up to 55-77 ms.)
+    - The debug panel's **Frame rate cap** can fix the cap instead (60, 30, 20 or 10 fps; see Debug overlay).
     - `paintAll()` paints everything wanted at once (for tests and screenshots).
   - **Paths** (`SURF.paths`, `drawPaths`): the village's dirt paths, each a line of world tiles (rounded off by
     three rounds of corner cutting, `pathSmooth`), `w` tiles wide, with a wear:
@@ -3053,6 +3054,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   colours are half see-through, so a green dot on one of ours shows over its blue.
 - **Music** (always shown, under the frame rate) — the current mood, file and play number, e.g.
   `music: explore · explore (play 2) · demon level` (see [Music](#music)).
+- **Frame rate cap** (`dbgCap`, `DEBUG.cap`, remembered with the switches; since v224) — *Auto* (the default: the
+  surface's painting sets the cap, see The surface, Painting in the background) or a fixed 60, 30, 20 or 10 fps, for
+  testing: the game renders every N-th display frame, N the display's rate ÷ the cap, rounded (`paintCapDiv`; on a
+  60 Hz screen 1, 2, 3 or 6), and the automatic raising and lowering is off. The frame rate line then says
+  `cap 30 (fixed) of 60 fps`.
 - **Frame rate** (always shown under the switches) — over the last 2 s: the average frames per second, the
   slowest frame, the average time per frame of the update steps and of render + HUD (main-thread time), and the
   current render scale, e.g. `58 fps · worst 21 ms · update 0.4 · render 3.2 ms · scale 2`, plus

@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v224 — a fixed frame rate cap in the debug panel (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 224`)*
+
+- Debug panel: **Frame rate cap**, Auto (as in v223) or a fixed 60, 30, 20 or 10 fps for testing, remembered with
+  the other switches.
+
 ## v223 — the surface painted in the background (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 223`)*
+Commit: d0a1d5a
 
 - The ground's pieces and the tree crowns' tiles are no longer painted in the middle of a frame. They are painted
   in short steps in the time a frame leaves over, measured from the display's frame rate, less a margin that
