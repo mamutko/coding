@@ -1099,10 +1099,14 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       afterwards, and on a slow GPU (a laptop on battery, a phone) that is the larger part. When a frame's and the
       steps' GPU work don't fit the frame's time, the browser drops frames (hitches with the game's own work at
       1-10 ms). So it is measured too: `gpuSync(canvas)` waits until the GPU has finished everything asked of it (a
-      1-pixel read of the canvas into a small CPU canvas) and returns the wait. Sampled, as it stalls: every
-      `PAINT_GPU_EVERY`-th (30th) rendered frame, the GPU drained before its update and waited for after its
-      render (`PAINT.rgpu`, the median of the last 9); and a step of a kind with fewer than 5 samples, else every
-      `PAINT_GPU_STEP`-th (8th) step, drained before and waited for after (`PAINT.gcost` per kind, a median of 9).
+      1-pixel read of the canvas into a small CPU canvas) and returns the wait. The read costs time of its own
+      (Safari on an iPhone copies more than the pixel: some 25 ms), so a measurement is the wait less a second read
+      made right after, with nothing left to wait for (`gpuNet`; since v232). Sampled, as each measurement stalls
+      the frame (at 60 fps a hitch: until v232 a frame every 30th, which on an iPhone made a steady stutter twice a
+      second): a rendered frame every `PAINT_GPU_EVERY` ms (4 s; 300 ms apart for the first 5), the GPU drained
+      before its update and waited for after its render (`PAINT.rgpu`, the median of the last 9), marked `GPU
+      measured` in the frame log; and a step of a kind with fewer than 5 samples, else every `PAINT_GPU_STEP`-th
+      (20th) step, drained before and waited for after (`PAINT.gcost` per kind, a median of 9).
       Each rendered frame gives the painting a GPU allowance until the next one (`PAINT.gfree`: 85 % of the
       frame's time at the cap, less `PAINT.rgpu`), and a step runs only if its kind's GPU cost fits it too (the
       same exceptions as the time: the view's pieces forced after `PAINT_STARVE_MS`). With the cap on Auto, a

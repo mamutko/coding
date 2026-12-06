@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v232 — the GPU measured less often, and without the read's own cost (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 232`)*
+
+- Fixed: a steady stutter twice a second on an iPhone, caused by v230's GPU measurement (a frame every 30th
+  waited for the GPU). A frame is now measured every 4 s, a painting step every 20th, and the time the read
+  itself takes is left out, so the measurements are right on Safari too. The frame log marks a measured frame.
+
 ## v231 — glide on late frames (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 231`)*
+Commit: c7fc4d6
 
 - Debug panel: **Glide on late frames**: when a frame comes late, the browser slides the last picture on at the
   camera's speed so scrolling doesn't stop (the canvas is drawn a little larger than the window for it).
