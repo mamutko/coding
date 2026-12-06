@@ -3134,7 +3134,22 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   (`CAM_EASE_MS`), so near a stop the slide slows and stops where the real frames will stop instead of
   overshooting and being pulled back. Standing still, there is no slide. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
   browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
-  tried on the devices.
+  tried on the devices. The panel's title has a **GLIDE** mark (since v236), lit by an opacity animation with the
+  slide's own timing, so the compositor lights it just while a slide moves the picture (it flashes). The frame log
+  adds *glide shown* to a frame that came late enough for the slide to have moved (the compositor starts an
+  animation at the refresh after the frame that made it, so: more than half a refresh after the frame's period;
+  `glideShown`), in the graph a red-orange mark at the top, and its first line counts them.
+- **Draw one frame ahead** (`dbgAhead`, `DEBUG.ahead`, remembered; since v236) — a frame reaches the screen at the
+  first display refresh after its drawing ends, so with renders around one refresh long (12–25 ms on a PC on
+  battery) some frames showed one refresh after they began and some two: the hero's even steps came to the screen
+  unevenly, a stutter the frame log can't see. With this on, `render` draws into a hidden canvas (`AHEAD.c`; the
+  global `ctx` is pointed at it meanwhile), and the next rendered frame begins by copying it to the screen
+  (`aheadShow`, a ms or two) and ends there; the update and the render run in a task right after it (`frameWork`,
+  posted by `FRAME_POST` through a `MessageChannel`), so the copy always makes the next refresh and every picture is
+  shown a frame period after the one before. The cost: one copy of the screen a frame, and the picture comes a frame
+  later. The pointer is read with the shown picture's camera (`AHEAD.showX`/`showY`, in `screenToIso`), and Glide
+  slides the shown picture (it is started right after the copy). The camera eases by the frame's time
+  (`FRAME_NOW`, the `requestAnimationFrame` time) in both modes since v236, not the time `render` starts.
 - **Software rendering** (`dbgSoft`, `DEBUG.soft`, remembered; since v235) — draws every canvas on the CPU
   instead of the GPU, to compare: ticking it saves the setting and reloads the page, since a canvas chooses when
   its context is made. Read into `SOFT` before the first canvas, it wraps `HTMLCanvasElement.prototype.getContext`

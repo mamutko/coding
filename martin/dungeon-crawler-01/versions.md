@@ -9,9 +9,20 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v236 — Draw one frame ahead; a GLIDE mark (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 236`)*
+
+- The debug panel's **Draw one frame ahead**: each frame is drawn into a hidden canvas and copied to the screen at
+  the start of the next, so frames reach the screen at an even pace however long their drawing takes (a frame
+  later).
+- A **GLIDE** mark in the debug panel's title flashes while a glide slide moves the picture; the frame log marks
+  frames where the slide was shown and counts them.
+- The camera eases by the frame's time, not the moment its drawing starts.
+
 ## v235 — Software rendering, a debug option (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 235`)*
+Commit: 30a139d
 
 - The debug panel's **Software rendering** draws every canvas on the CPU instead of the GPU (Chrome, Edge; the
   page reloads to apply it), to see how the game runs without the GPU.
