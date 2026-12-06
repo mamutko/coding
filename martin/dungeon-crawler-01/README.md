@@ -3070,6 +3070,17 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   Reading it when the game is slow: a large **render** time means drawing itself is slow (e.g. the browser fell
   back to drawing the canvas without the GPU); low update and render times at a low fps mean the time goes
   outside the game's code (the browser's compositing or GPU, or another tab).
+- **Frame graph** (`dbgGraph`, `FGRAPH`; since v225) — under the frame rate line, a bar for each of the last 150
+  rendered frames, as tall as the time to the next rendered frame: the update steps (blue), render + HUD (green),
+  the surface's painting after it and in the skipped frames (orange), and the rest (grey: the browser's own drawing
+  and compositing, the GPU, other tabs, or simply waiting for the cap). A yellow line marks the cap's period, a thin
+  one 1.5 times it. A frame longer than that is a **hitch**: its rest is red, and it goes to the list under the
+  graph (the newest 6 shown, 40 kept), e.g. `5.4s 67 ms (cap 33): update 0 render 9 paint 56 [flat 51] other 2 ·
+  at 19,21` — the paint step that took longest (when over 2 ms), how many ground pieces or crown tiles were shown
+  for the first time (a white mark on top of the bar), and the hero's world tile. **Copy frame log** copies the
+  version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat.
+  Counted in `frame` (`FGRAPH.start` before a rendered frame, `FGRAPH.end` after its painting), `paintRun`
+  (`PAINT.fa`, `PAINT.ftop`) and where a piece or a tile is first drawn (`PAINT.fresh`).
 - **Look** — the hero's look (see [Hero looks](#hero-looks)): on the title screen the selected hero's, in the game the
   played hero's. Saved with that hero, not in `dc01-debug`.
 - **Pursuit indicator** — a red dot (5 px, black outline) above every monster that is pursuing the hero

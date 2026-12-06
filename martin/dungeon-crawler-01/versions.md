@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v225 — a frame graph in the debug panel (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 225`)*
+
+- Debug panel: a **frame graph** (each rendered frame split into update, render, painting and the browser's rest),
+  a list of hitches with what ran in them, and **Copy frame log** to paste the measurements into a chat.
+
 ## v224 — a fixed frame rate cap in the debug panel (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 224`)*
+Commit: e96894f
 
 - Debug panel: **Frame rate cap**, Auto (as in v223) or a fixed 60, 30, 20 or 10 fps for testing, remembered with
   the other switches.
