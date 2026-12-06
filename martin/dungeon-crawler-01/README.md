@@ -694,7 +694,7 @@ are stored row by row: `map.t[y * map.w + x]`.
 ### Projection, camera and layers
 
 - **Isometric projection.** Tiles are 96 × 48 px diamonds. A world point `(x, y)` (in tile units) maps to screen
-  `((x − y)·48, (x + y)·24)`. The camera follows the hero smoothly (25 % lerp per frame) and keeps them centred,
+  `((x − y)·48, (x + y)·24)`. The camera follows the hero smoothly (`1 − e^(−dt / CAM_EASE_MS)` of the way each frame, 58 ms: a quarter at 60 fps; until v233 a quarter every frame however long it was, which shook the view whenever frames came unevenly) and keeps them centred,
   with the view aimed 46 px above the feet. It snaps when the hero teleports (new level). The canvas renders at
   device-pixel ratio (max 2), lowered automatically on slow devices (see [Main loop](#main-loop)).
 - **Floor.** Every visible floor and doorway tile is added to one path in iso-transformed space
@@ -1095,23 +1095,20 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       never stops. For 1.5 s after a jump (a new surface, a teleport: the view moved over 200 px in a frame, which also
       paints the view at once, `PAINT.urgent`, instead of showing it bare) and after a zoom settles, the painting
       gets at least 12 ms a frame (`PAINT_GRACE_MS`) and misses don't count.
-    - **The GPU's part** (since v230). A step's own time is only its CPU part: the canvases are drawn by the GPU
-      afterwards, and on a slow GPU (a laptop on battery, a phone) that is the larger part. When a frame's and the
-      steps' GPU work don't fit the frame's time, the browser drops frames (hitches with the game's own work at
-      1-10 ms). So it is measured too: `gpuSync(canvas)` waits until the GPU has finished everything asked of it (a
-      1-pixel read of the canvas into a small CPU canvas) and returns the wait. The read costs time of its own
-      (Safari on an iPhone copies more than the pixel: some 25 ms), so a measurement is the wait less a second read
-      made right after, with nothing left to wait for (`gpuNet`; since v232). Sampled, as each measurement stalls
-      the frame (at 60 fps a hitch: until v232 a frame every 30th, which on an iPhone made a steady stutter twice a
-      second): a rendered frame every `PAINT_GPU_EVERY` ms (4 s; 300 ms apart for the first 5), the GPU drained
-      before its update and waited for after its render (`PAINT.rgpu`, the median of the last 9), marked `GPU
-      measured` in the frame log; and a step of a kind with fewer than 5 samples, else every `PAINT_GPU_STEP`-th
-      (20th) step, drained before and waited for after (`PAINT.gcost` per kind, a median of 9).
-      Each rendered frame gives the painting a GPU allowance until the next one (`PAINT.gfree`: 85 % of the
-      frame's time at the cap, less `PAINT.rgpu`), and a step runs only if its kind's GPU cost fits it too (the
-      same exceptions as the time: the view's pieces forced after `PAINT_STARVE_MS`). With the cap on Auto, a
-      frame whose own GPU time is over 85 % of the cap's period lowers the cap a step (at most every 2 s), and it
-      goes up again only if the frame's GPU time would be under 70 % of the faster period.
+    - **The GPU's part.** A step's own time is only its CPU part: the canvases are drawn by the GPU afterwards,
+      and on a slow GPU (a laptop on battery, a phone) that is the larger part. When a frame's and the steps' GPU
+      work don't fit the frame's time, the browser drops frames (hitches with the game's own work at 1-10 ms).
+      v230-v232 measured the GPU every so often (`gpuSync`: a 1-pixel read of a canvas into a small CPU canvas
+      waits until the GPU is done), but each measurement stalled a frame (on an iPhone a steady stutter twice a
+      second) and the numbers were unreliable (the read itself costs 1-25 ms, differently on each browser). Since
+      v233 the painting is steered by the frames instead, like TCP's congestion window: a budget of painting ms
+      per rendered frame (`PAINT.budget`, at first 8), halved when a rendered frame came over 25 % late after
+      painting (down to `PAINT_BUDGET_MIN`, 1 ms), and raised by `PAINT_BUDGET_UP` (0.25 ms) after each frame on
+      time, up to 60 % of the frame's time (`paintBudget`, at each rendered frame). A step runs only if it fits the
+      budget left too (the view's pieces still forced after `PAINT_STARVE_MS`). With the cap on Auto, 4 late frames
+      within 2 s with the budget down to its least lower the cap a step (at most every 2 s; `PAINT.lateT`), and it
+      goes up again only with no late frame in the last 2 s. The frame rate line shows the budget and the late
+      frames.
     - **Warmed** (since v230): a piece's or a tile's last step (`warm`, `pieceWarm`) draws it once, shrunk to 2 × 2
       px, onto a small GPU canvas, so the browser's first-use work for a new canvas happens in a budgeted step
       ahead instead of in the frame where a whole row of new pieces comes into view (a PC plugged in hitched there:
@@ -3131,17 +3128,15 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   not an edge — about 15 % more pixels to draw. After each rendered frame `glideFrame` cancels the last slide and
   starts a new one, a Web Animations `transform` on the canvas, which the compositor runs: it waits a frame period
   less half a display frame (a frame on time cancels it before it moves anything), then jumps to where the camera
-  would be a period on and slides at its speed (the camera's movement between rendered frames, smoothed; none
-  after a jump or a zoom, or standing still) until the overscan is used up (or `GLIDE.maxMs`, 300 ms), and holds
+  would be a period on and slides at its speed (the camera's movement over the last rendered frame; none after
+  a jump or a zoom, or standing still) until the overscan is used up (or `GLIDE.maxMs`, 300 ms), and holds
   there. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
   browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
   tried on the devices.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
-  Frames get slower with it on, since the CPU and the GPU no longer overlap. The frame rate line ends with the
-  painting's own GPU measurements (always on, sampled; see The surface, Painting in the background): `GPU: frame
-  17.2 ms, steps grass 6.1, crown 2.0, …`.
+  Frames get slower with it on, since the CPU and the GPU no longer overlap.
   In Chromium (Chrome, Edge) a hitch also gets the browser's long animation frames in it (since v229;
   `PerformanceObserver` `long-animation-frame`, main-thread frames over 50 ms, `FGRAPH.loaf`): `long frame: tasks
   2, frame callbacks 3, style+layout+paint 40 (scripts 4)` — the tasks before the frame's rendering (timers,

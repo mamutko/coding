@@ -9,9 +9,21 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v233 — painting steered by late frames; the camera by time (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 233`)*
+
+- The background painting no longer measures the GPU (that stalled frames and its numbers were unreliable). It
+  has a budget per frame instead, halved whenever a frame comes late after painting and raised a little after
+  each frame on time; frames late even so lower the frame rate (cap on Auto).
+- The camera eases after the hero by the time passed, not a fixed share per frame: uneven frames no longer shake
+  the view (also when the hero stops with Glide on).
+- Glide uses the camera's latest speed, so it follows the camera slowing down.
+- The frame log leaves out pauses over a second (the tab in the background).
+
 ## v232 — the GPU measured less often, and without the read's own cost (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 232`)*
+Commit: 3f0372e
 
 - Fixed: a steady stutter twice a second on an iPhone, caused by v230's GPU measurement (a frame every 30th
   waited for the GPU). A frame is now measured every 4 s, a painting step every 20th, and the time the read

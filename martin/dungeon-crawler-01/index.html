@@ -537,7 +537,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 232;
+const VERSION = 233;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -580,7 +580,7 @@ function glideFrame(now) {
   if (!DEBUG.glide || !G || !cv.animate) return;
   const z = zoomNow(), x = G.camX * z, y = G.camY * z, dt = now - GLIDE.t;
   if (GLIDE.t && dt > 0 && dt < 200 && Math.abs(x - GLIDE.x) + Math.abs(y - GLIDE.y) < 100) {   // (a jump or a zoom: no speed from it)
-    GLIDE.vx = GLIDE.vx * 0.5 + (x - GLIDE.x) / dt * 0.5; GLIDE.vy = GLIDE.vy * 0.5 + (y - GLIDE.y) / dt * 0.5; }
+    GLIDE.vx = (x - GLIDE.x) / dt; GLIDE.vy = (y - GLIDE.y) / dt; }
   else { GLIDE.vx = GLIDE.vy = 0; }
   GLIDE.x = x; GLIDE.y = y; GLIDE.t = now;
   const v = Math.hypot(GLIDE.vx, GLIDE.vy); if (v < 0.01) return;   // (standing still: nothing to slide)
@@ -2227,46 +2227,42 @@ const PAINT = { jobs: [], urgent: false, miss: 0, grace: 0, show: false, cost: {
   disp: 1000 / 60, deltas: [], prev: 0, lastRender: 0, div: 1, maxDiv: 1, margin: 2, kept: false, painted: 0,
   missT: [], okSince: 0, lastChange: 0, lastRaise: -1e9, hold: 5000, work: [], acc: 0, accT: 0, rate: 0, missFrames: 0, frames: 0,
   fa: 0, ftop: ['', 0], fresh: 0, hist: {}, viewWait: 0, made: 0, firstDraw: 0,
-  ghist: {}, gcost: {}, gN: 0, rhist: [], rgpu: 0, gfree: 1e9, gpuT: 0, probe: null };   // (the GPU: see gpuSync)   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
-// The GPU (since v230). The canvases are drawn by the GPU after the script has asked for it, so a step's own time
-// (PAINT.cost) is only its CPU part; on a slow GPU (a laptop on battery, a phone) the GPU part is the larger one, and
-// when the frame's and the steps' GPU work don't fit the frame's time the browser drops frames (hitches). So the
-// GPU part is measured too: gpuSync waits until the GPU has finished all it was asked for (a 1-pixel read of a canvas
-// into a small CPU canvas) and returns the wait. Sampled: a rendered frame now and then (PAINT_GPU_EVERY: the GPU
-// drained before its update, then waited for after its render; PAINT.rhist, PAINT.rgpu the median of the last 9),
-// and a step of a kind with fewer than 5 samples, else every PAINT_GPU_STEP-th step (drained before, waited for after:
-// PAINT.ghist, PAINT.gcost per kind). Each rendered frame then leaves the painting a GPU allowance (PAINT.gfree:
-// 85 % of the frame's time at the cap, less the frame's own GPU time), and a step runs only if its GPU cost fits too.
-// Since v232: the read itself costs time too (Safari copies more than the pixel: some 25 ms on an iPhone), so a
-// measurement is the wait less a second read made right after, when nothing is left to wait for (gpuNet); and as each
-// measurement stalls the frame (a hitch at 60 fps), a rendered frame is measured every PAINT_GPU_EVERY ms (300 ms
-// apart for the first 5) and a step every PAINT_GPU_STEP-th; the frame log marks a measured frame.
-const PAINT_GPU_EVERY = 4000, PAINT_GPU_STEP = 20;
-const gpuNet = c => { const a = gpuSync(c), b = gpuSync(c); return Math.max(0, a - b); };
+  budget: 8, spent: 0, lateT: [], probe: null };   // (the painting's budget: see paintBudget)   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
+// The GPU. The canvases are drawn by the GPU after the script has asked for it, so a step's own time (PAINT.cost) is
+// only its CPU part; on a slow GPU (a laptop on battery, a phone) the GPU part is the larger one, and when a frame's
+// and the steps' GPU work don't fit the frame's time the browser drops frames (hitches). v230-v232 measured the GPU
+// (gpuSync below) every so often, but each measurement stalled a frame, and the numbers were unreliable (the read
+// itself costs 1-25 ms, differently on each browser). Since v233 the painting is steered by the frames instead: a
+// budget of painting ms per rendered frame (PAINT.budget), halved when a rendered frame came late after painting,
+// and raised by PAINT_BUDGET_UP ms after each frame on time, up to 60 % of the frame's time (paintBudget; like TCP's
+// congestion window). The frames' own lateness, whatever caused it, also lowers the cap (paintControl).
+// gpuSync waits until the GPU has finished all it was asked for (a 1-pixel read of a canvas into a small CPU canvas)
+// and returns the wait: the debug panel's GPU wait and the render profiler use it.
+const PAINT_BUDGET_MIN = 1, PAINT_BUDGET_UP = 0.25;
 function gpuSync(c) {
   const P = PAINT; if (!P.probe) { const k = document.createElement('canvas'); k.width = k.height = 1; P.probe = k.getContext('2d', { willReadFrequently: true }); }
   const t = performance.now(); try { P.probe.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); P.probe.getImageData(0, 0, 1, 1); } catch (e) {} return performance.now() - t;
 }
-const median9 = (h, v) => { h.push(v); if (h.length > 9) h.shift(); return h.slice().sort((a, b) => a - b)[h.length >> 1]; };
+function paintBudget(gap) {   // a rendered frame: the last interval's lateness steers the painting budget
+  const P = PAINT, per = P.div * P.disp, late = gap > per * 1.25 && gap < 1000 && !document.hidden;
+  if (late) { P.lateT.push(performance.now()); if (P.spent > 0) P.budget = Math.max(PAINT_BUDGET_MIN, P.budget / 2); }
+  else P.budget = Math.min(per * 0.6, P.budget + PAINT_BUDGET_UP);
+  P.spent = 0;
+}
 const paintWant = (pri, d, job) => { PAINT.jobs.push([pri, d, job]); };
 function paintRun(deadline) {   // the wanted jobs' steps, in order, while they fit before the deadline (performance.now() ms)
   const P = PAINT; P.jobs = P.jobs.filter(q => q[2].steps.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let ran = 0, t = performance.now(); const t0 = t;
   if (t < P.grace) deadline = Math.max(deadline, t + PAINT_GRACE_MS);   // (just after a jump: the ring catches up, a little slower frames instead of misses)
   outer: for (const [pri, , job] of P.jobs) while (job.steps.length) {
-    const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k], gest = P.gcost[k] === undefined ? 2 : P.gcost[k];
+    const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k];
     const force = !ran && pri <= 1 && (P.div >= P.maxDiv || (P.viewWait && t - P.viewWait > PAINT_STARVE_MS));
-    if (gest > P.gfree && !force) { if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }   // (the GPU has no time left for it this frame)
+    if (P.spent + est > P.budget && (P.spent > 0 || !force)) { if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }   // (the budget until the next rendered frame is used up)
     // (with the view waiting and nothing done this frame: one step anyway, at the lowest frame rate already, or when
     // the view has waited PAINT_STARVE_MS: a step's estimate is never so high that it never runs again)
     if (t + est > deadline && (ran || pri > 1 || (P.div < P.maxDiv && !(P.viewWait && t - P.viewWait > PAINT_STARVE_MS)))) {
       if (pri <= 1 && !ran && !P.viewWait) P.viewWait = t; break outer; }
-    const gm = !RPROF.on && (!P.ghist[k] || P.ghist[k].length < 5 || ++P.gN % PAINT_GPU_STEP === 0);
-    if (gm) t += gpuSync(cv);   // (drained first: what the GPU still had to do isn't the step's)
-    job.steps.shift(); f(); let dt = performance.now() - t;
-    if (gm && job.c) { const g = gpuNet(job.c); P.gcost[k] = median9(P.ghist[k] || (P.ghist[k] = []), g); }
-    P.gfree -= P.gcost[k] === undefined ? 2 : P.gcost[k];
-    const dt2 = performance.now() - t; t += dt2; ran++; if (dt2 > P.ftop[1]) P.ftop = [k, dt2];
+    job.steps.shift(); f(); const dt = performance.now() - t; t += dt; ran++; P.spent += dt; if (dt > P.ftop[1]) P.ftop = [k, dt];
     if (pri <= 1) P.viewWait = 0;
     // a step's cost: the median of its kind's last 9 (one slow step, a first decode or the browser's garbage
     // collection, doesn't make the kind look slow for long)
@@ -2310,8 +2306,10 @@ function paintControl(now, work) {   // after a rendered frame: work, its own ms
     if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);   // (raised too soon last time: wait longer next time)
     P.div++; P.lastChange = P.lastDown = now; P.missDown = n; P.missT = []; P.stepsSince = 0; return;
   }
-  // the frame alone keeps the GPU busy for most of the frame's time: a step slower (at most every 2 s)
-  if (P.rhist.length >= 5 && P.rgpu > 0.85 * P.div * P.disp && P.div < P.maxDiv && now - P.lastChange > 2000) {
+  // frames keep coming late (4 in 2 s) although the painting's budget is down to its least: a step slower (at most
+  // every 2 s)
+  P.lateT = P.lateT.filter(q => now - q < 2000);
+  if (P.lateT.length >= 4 && P.budget <= PAINT_BUDGET_MIN * 2 && P.div < P.maxDiv && now - P.lastChange > 2000) { P.lateT = [];
     if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);
     P.div++; P.lastChange = P.lastDown = now; P.stepsSince = 0; return;
   }
@@ -2321,7 +2319,7 @@ function paintControl(now, work) {   // after a rendered frame: work, its own ms
     // last second takes at most half the time the faster rate would leave it
     const div = P.div - 1, w = P.work.slice().sort((a, b) => a - b)[Math.floor(P.work.length * 0.9)] || 0;
     const free = (1000 / P.disp) * (P.disp - P.margin) - (1000 / (div * P.disp)) * w;
-    if (w + P.margin < P.disp && P.rate < 0.5 * free && P.rgpu < 0.7 * div * P.disp) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
+    if (w + P.margin < P.disp && P.rate < 0.5 * free && !P.lateT.length) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
   }
   if (P.hold > 5000 && now - P.lastChange > 30000) { P.hold = Math.max(5000, P.hold / 2); P.lastChange = now - P.hold; }   // (steady for a while: quicker again)
 }
@@ -6760,12 +6758,17 @@ function drawDl1(d) {
   else if (d.t >= 13 && d.t <= 15) drawFencePiece(d);
   else drawProj(d.p);
 }
+const CAM_EASE_MS = 58;
 function render() {
   const h = G.hero, m = G.map, z = zoomNow();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#040205'; ctx.fillRect(0, 0, W, H);
   const [hx, hy] = iso(h.x, h.y);
-  G.camX += (hx - G.camX) * (G.camSnap ? 1 : 0.25); G.camY += (hy - 46 - G.camY) * (G.camSnap ? 1 : 0.25); G.camSnap = false;
+  // the camera eases after the hero: 1 - e^(-dt / 58 ms) of the way a frame (a quarter at 60 fps), by the time since
+  // the last frame (until v233 a quarter every frame, however long it was: a late frame left the hero ahead of the
+  // camera and a fast one let it catch up, a shake at every uneven frame)
+  const cn = performance.now(), cdt = G.camT ? Math.min(250, cn - G.camT) : 1000 / 60, ck = G.camSnap ? 1 : 1 - Math.exp(-cdt / CAM_EASE_MS); G.camT = cn;
+  G.camX += (hx - G.camX) * ck; G.camY += (hy - 46 - G.camY) * ck; G.camSnap = false;
   if (Math.abs(hx - G.camX) > 400) { G.camX = hx; G.camY = hy - 46; }
   const shk = G.shake > 0 ? G.shake * 6 : 0;   // the dragon's roar shakes the view
   const baseT = [DPR * z, 0, 0, DPR * z, DPR * (W / 2 - G.camX * z + (rnd() - 0.5) * shk), DPR * (H / 2 - G.camY * z + (rnd() - 0.5) * shk)];
@@ -8146,7 +8149,7 @@ const PERF = { t: 0, n: 0, sum: 0, worst: 0, upd: 0, ren: 0, fps: 60, worstMs: 0
 const SLOW_FRAME = 1 / 25;   // a 2 s average slower than this (under 25 fps) lowers the render scale
 const perfText = () => PERF.fps + ' fps · worst ' + PERF.worstMs + ' ms · update ' + PERF.updMs + ' · render ' + PERF.renMs +
   ' ms · scale ' + DPR + (REFRACT ? '' : ' · refraction off') +
-  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))}${DEBUG.cap ? ' (fixed)' : ''} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames · GPU: frame ${PAINT.rgpu.toFixed(1)} ms, steps ${Object.entries(PAINT.gcost).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ')}`;
+  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))}${DEBUG.cap ? ' (fixed)' : ''} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames · budget ${PAINT.budget.toFixed(1)} ms, ${PAINT.lateT.length} late in 2 s`;
 function adaptRes(real, upd, ren) {
   if (real > 5 || document.hidden) return;
   PERF.sum += real; PERF.n++; PERF.t += real; PERF.worst = Math.max(PERF.worst, real); PERF.upd += upd; PERF.ren += ren;
@@ -8203,7 +8206,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
     if (c && P.lastRender) { c.gap = now - P.lastRender; c.paint += P.fa; c.made += P.made; c.first += P.firstDraw; P.made = P.firstDraw = 0; c.top = P.ftop; c.per = P.div * P.disp;
       c.idle = this.ric ? this.idle : -1; c.late = this.late; c.cbs = this.cbN; c.vs = Math.max(1, Math.round(c.gap / P.disp));
       this.a.push(c); if (this.a.length > 150) this.a.shift();
-      if (c.gap > c.per * 1.5 && G && G.running) { const t0 = P.lastRender, L = this.loaf.filter(e => e.end > t0 && e.end <= now + 1);
+      if (c.gap > c.per * 1.5 && c.gap < 1000 && G && G.running) { const t0 = P.lastRender, L = this.loaf.filter(e => e.end > t0 && e.end <= now + 1);
         if (L.length) c.loaf = L.reduce((a, e) => ({ n: a.n + 1, tasks: a.tasks + e.tasks, raf: a.raf + e.raf, sl: a.sl + e.sl, scr: a.scr + e.scr }), { n: 0, tasks: 0, raf: 0, sl: 0, scr: 0 });
         this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
@@ -8238,6 +8241,7 @@ function frame(now) {
   const P = PAINT;
   // (a skipped frame paints until the next rendered frame is due: its callback may start late, after a long render)
   if (P.lastRender && now - P.lastRender < P.div * P.disp - P.disp / 2) { try { if (P.jobs.length) paintRun(P.lastRender + P.div * P.disp - P.margin); } catch (e) { console.error(e); } return; }
+  if (P.lastRender) paintBudget(now - P.lastRender);
   FGRAPH.start(now); P.lastRender = now;
   // game time follows real time: a long frame (up to 0.25 s) is split into steps of at most 50 ms, so a slow
   // device shows fewer frames but the hero and the monsters keep their real speed
@@ -8247,15 +8251,11 @@ function frame(now) {
   try { updateMusic(Math.min(real, 0.25)); updateFireSound(); } catch (e) {}
   if (G) {
     try {
-      const gs = !RPROF.on && now - P.gpuT > (P.rhist.length < 5 ? 300 : PAINT_GPU_EVERY);   // (the frame's GPU time measured now and then)
-      if (gs) { P.gpuT = now; FGRAPH.measured = true; }
-      if (gs) gpuSync(cv);
       t0 = performance.now();
       if (G.running || G.dead) for (let i = 0; i < steps; i++) update(dt);
       t1 = performance.now();
       P.jobs = []; render(); P.urgent = false; if (DTEST.on) DTEST.draw(); updateHud(); drawPortrait();
       t2 = performance.now();
-      if (gs) { P.rgpu = median9(P.rhist, gpuNet(cv)); t2 = performance.now(); }
       glideFrame(now);
     } catch (err) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
@@ -8266,7 +8266,6 @@ function frame(now) {
   const gpuMs = RPROF.on ? gpuSync(cv) : FGRAPH.gpuWait();   // (the debug panel's GPU wait, and the render profiler: measuring only)
   adaptRes(real, Math.max(0, t1 - t0), Math.max(0, t2 - t1));
   paintControl(now, t2 - t0);
-  P.gfree = P.div * P.disp * 0.85 - P.rgpu;   // the GPU's time left for painting until the next rendered frame
   try { if (P.jobs.length) paintRun(now + P.disp - P.margin); } catch (e) { console.error('Paint error:', e); P.jobs = []; }
   FGRAPH.end(t1 - t0, t2 - t1, gpuMs);
   if (RPROF.on) RPROF.tick((t2 - t1 + gpuMs) / 1000, t2 - t1);   // (render and its GPU time: not the frame's length, which comes in whole screen refreshes)
@@ -8288,7 +8287,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=232'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=233'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
