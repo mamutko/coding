@@ -529,7 +529,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 222;
+const VERSION = 223;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2166,15 +2166,87 @@ function pickCryptDoor(o) {   // the doorway's hover / click box: over the dark 
 // textures span 4 tiles. The ground never changes, so it is painted once into cached pieces (GROUND: cw x ch
 // screen px of the world, at a fixed place in world coordinates, with a pad px overlap so no seam shows), at the
 // render scale (screen px per world px, in steps of 0.25, at most GROUND.maxS), and each frame only draws the
-// pieces in view: a few image draws instead of filling the screen three times. The ring of pieces just outside the
-// view is painted ahead, one a frame, so walking seldom waits for one. The pieces in view and that ring are kept,
-// plus GROUND.spare more (the least recently drawn go first); a new render scale paints them again.
-const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5, every: 3 };
-const groundCache = { s: 0, tick: 0, m: new Map() };
+// pieces in view: a few image draws instead of filling the screen three times. The pieces are painted in the
+// background (PAINT, below), the ring of pieces just outside the view ahead, so walking seldom waits for one. The
+// pieces in view and that ring are kept, plus GROUND.spare more (the least recently drawn go first); a new render
+// scale paints them again (the old one drawn meanwhile).
+const GROUND = { cw: 512, ch: 256, pad: 2, spare: 12, maxS: 1.5 };
+const groundCache = { tick: 0, seen: 0, still: 0, mv: null, m: new Map() };
 let grassPatA = null, grassPatB = null; const GMASK = document.createElement('canvas'), GLAYER = document.createElement('canvas');
+// The paint scheduler (README, The surface: Painting in the background): the ground's pieces and the crowns' tiles
+// are paint jobs, lists of short steps. Each frame, drawSurfaceGround and drawCrowns say which jobs they want
+// (paintWant: 0 a piece in view with no grass yet, 1 one in view not finished, or a crown tile in view, 2 a piece in
+// view being painted again at a new scale, 3 the ring just outside the view; then the nearest to where the view is
+// heading), and paintRun works through them until this frame's deadline (for 1.5 s after a jump, PAINT.grace: at
+// least PAINT_GRACE_MS, while the misses don't count): in a rendered frame the display's frame interval (disp,
+// measured) after the frame began, less a margin for the browser's own work; in a skipped frame the time the next
+// rendered frame is due, less the margin (its callback can start late, after a long render, past its own frame). A step starts only if its kind's
+// usual time (cost: an average per kind, learned) fits. Frames the frame rate cap skips (div: the game renders on
+// every div-th display frame) are all painting time. A piece or tile in view that isn't ready is a miss: three
+// frames with misses within a second lower the frame rate one step (div + 1, down to PAINT_MIN_FPS); after hold ms
+// without one, if the painting would still fit at the faster rate, it goes up a step again (paintControl).
+const PAINT_MIN_FPS = 20, PAINT_GRACE_MS = 12;
+const PAINT = { jobs: [], urgent: false, miss: 0, grace: 0, show: false, cost: {},
+  disp: 1000 / 60, deltas: [], prev: 0, lastRender: 0, div: 1, maxDiv: 1, margin: 2, kept: false, painted: 0,
+  missT: [], okSince: 0, lastChange: 0, lastRaise: -1e9, hold: 5000, work: [], acc: 0, accT: 0, rate: 0, missFrames: 0, frames: 0 };
+const paintWant = (pri, d, job) => { PAINT.jobs.push([pri, d, job]); };
+function paintRun(deadline) {   // the wanted jobs' steps, in order, while they fit before the deadline (performance.now() ms)
+  const P = PAINT; P.jobs = P.jobs.filter(q => q[2].steps.length).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let ran = 0, t = performance.now(); const t0 = t;
+  if (t < P.grace) deadline = Math.max(deadline, t + PAINT_GRACE_MS);   // (just after a jump: the ring catches up, a little slower frames instead of misses)
+  outer: for (const [pri, , job] of P.jobs) while (job.steps.length) {
+    const [k, f] = job.steps[0], est = P.cost[k] === undefined ? 2 : P.cost[k];
+    // (at the lowest frame rate already, with the view waiting and nothing done this frame: one step anyway)
+    if (t + est > deadline && (ran || pri > 1 || P.div < P.maxDiv)) break outer;
+    job.steps.shift(); f(); const dt = performance.now() - t; t += dt; ran++;
+    P.cost[k] = P.cost[k] === undefined ? dt : P.cost[k] * 0.8 + dt * 0.2;
+  }
+  P.acc += t - t0; P.kept = t <= deadline; P.painted = ran; P.stepsSince = (P.stepsSince || 0) + ran;
+}
+function paintAll() {   // every wanted job painted now (tests, a screenshot): render until nothing is wanted
+  for (let k = 0; k < 20; k++) { PAINT.jobs = []; render(); const J = PAINT.jobs.filter(q => q[2].steps.length); if (!J.length) break; for (const q of J) jobRun(q[2]); }
+  PAINT.jobs = []; render();
+}
+// The display's frame interval from the animation frames' times (their 10th percentile: a slow frame doesn't count);
+// the margin grows when a frame came late although the painting kept to its deadline, and slowly shrinks back
+function paintClock(now) {
+  const P = PAINT, d = now - P.prev;
+  if (P.prev && d > 2 && d < 200 && !document.hidden) {
+    P.deltas.push(d); if (P.deltas.length > 120) P.deltas.shift();
+    if (P.painted && P.kept && d > P.disp * 1.5) P.margin = Math.min(8, P.disp / 4, P.margin + 0.5); else P.margin = Math.max(1.5, P.margin - 0.005);
+    if (P.deltas.length >= 20 && P.deltas.length % 10 === 0) { const s = P.deltas.slice().sort((a, b) => a - b); P.disp = Math.max(4, s[Math.floor(s.length * 0.1)]);
+      P.maxDiv = Math.max(1, Math.floor(1000 / P.disp / PAINT_MIN_FPS)); P.div = Math.min(P.div, P.maxDiv); }
+  }
+  P.prev = now; P.painted = 0;
+}
+function paintControl(now, work) {   // after a rendered frame: work, its own ms (update, render, HUD)
+  const P = PAINT; P.frames++;
+  P.work.push(work); if (P.work.length > 120) P.work.shift();
+  if (now - P.accT >= 1000) { if (P.accT) P.rate = P.acc * 1000 / (now - P.accT); P.acc = 0; P.accT = now; }   // painting ms a second
+  const n = P.miss, missed = n > 0 && now > P.grace; P.miss = 0; if (missed) P.missFrames++;
+  if (RPROF.on || DTEST.on) { P.div = 1; return; }   // (the profilers measure every frame)
+  if (missed) { P.missT.push(now); P.okSince = now; }
+  P.missT = P.missT.filter(q => now - q < 1000);
+  // falling behind: a slower frame rate, more time to paint (again only after 2 s, and if the misses aren't shrinking:
+  // after a step down the view's backlog takes a moment to clear)
+  // (nothing painted at all for 0.7 s since the last step: at once)
+  if (P.missT.length >= 3 && P.div < P.maxDiv && (P.lastDown === undefined || now - P.lastChange > 2000 && n >= P.missDown || now - P.lastChange > 700 && !P.stepsSince)) {
+    if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);   // (raised too soon last time: wait longer next time)
+    P.div++; P.lastChange = P.lastDown = now; P.missDown = n; P.missT = []; P.stepsSince = 0; return;
+  }
+  if (P.lastDown !== undefined && now - P.lastDown > 4000) P.lastDown = undefined;
+  if (P.div > 1 && now - P.okSince > P.hold && now - P.lastChange > P.hold) {
+    // a step faster if a rendered frame's work (its slowest 10 %) still fits a display frame, and the painting of the
+    // last second takes at most half the time the faster rate would leave it
+    const div = P.div - 1, w = P.work.slice().sort((a, b) => a - b)[Math.floor(P.work.length * 0.9)] || 0;
+    const free = (1000 / P.disp) * (P.disp - P.margin) - (1000 / (div * P.disp)) * w;
+    if (w + P.margin < P.disp && P.rate < 0.5 * free) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
+  }
+  if (P.hold > 5000 && now - P.lastChange > 30000) { P.hold = Math.max(5000, P.hold / 2); P.lastChange = now - P.hold; }   // (steady for a while: quicker again)
+}
 // Painted ahead (README, The surface: Painted ahead): what never moves and lies flat (the big trees' roots with their
 // cast shadows, the bushes' and ground details' cast shadows, flowers, rocks and mushrooms, the buildings' cast
-// shadows, the houses' floors and rugs) is painted into the ground's pieces (groundPiece) once, and the big trees'
+// shadows, the houses' floors and rugs) is painted into the ground's pieces (groundEntry) once, and the big trees'
 // crowns into a layer of tiles of their own (drawCrowns), instead of being drawn again every frame: on an Intel
 // laptop each draw cost a few tenths of a ms. Both take the things from the super tiles by world tile (worldThings),
 // not from the window's objects, so a piece is whole wherever the window is.
@@ -2216,77 +2288,101 @@ function bakeInto(g, s, X0, Y0, f) {   // f's draws (in world px) onto g, a canv
   const main = ctx; ctx = g; g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
   try { f(); } finally { ctx = main; g.setTransform(1, 0, 0, 1, 0, 0); }
 }
-function surfaceBakeReset() { groundCache.m.clear(); crownCache.m.clear(); crownCache.S = 0; if (SLAKE) SLAKE.refl = null; }   // (a new surface; the sandbox's tinted tree layers; after the render profiler)
-function groundPiece(i, j, s, later) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch)
-  // (later: the paths are left for afterwards, the returned canvas's .paths(), when the piece has any: a ring piece)
-  if (!grassPatA) { grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
-    for (const p of [grassPatA, grassPatB]) p.setTransform(new DOMMatrix().scale(4 / 512)); }
-  const { cw, ch, pad } = GROUND, X0 = i * cw - pad, Y0 = j * ch - pad, w = Math.ceil((cw + 2 * pad) * s), h = Math.ceil((ch + 2 * pad) * s);
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+function surfaceBakeReset() { groundCache.m.clear(); groundCache.mv = null; crownCache.m.clear(); crownCache.old = null; crownCache.S = 0; PAINT.jobs = []; if (SLAKE) SLAKE.refl = null; }   // (a new surface; the sandbox's tinted tree layers; after the render profiler)
+// A piece of ground is a paint job (PAINT, the scheduler: see paintRun): a list of steps, each a few ms at most, run
+// in the time a frame leaves over: its preparation (what lies on it, its paths), its grass, its paths' layers, what
+// lies flat on it in groups of BAKE.step draws, the lake's shore. It is drawn once its grass is painted (the rest
+// follows); until then plain grass stands in for it (groundFallback).
+function grassPats() {
+  if (grassPatA) return; grassPatA = ctx.createPattern(IMG.grassA, 'repeat'); grassPatB = ctx.createPattern(IMG.grassB, 'repeat');
+  for (const p of [grassPatA, grassPatB]) p.setTransform(new DOMMatrix().scale(4 / 512));
+}
+function groundEntry(i, j, s) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch), at scale s
+  const e = { i, j, s, c: null, grass: false, t: 0, steps: [] };
+  e.steps.push(['prep', () => groundPrep(e)]); return e;
+}
+function groundPrep(e) {
+  grassPats();
+  const { i, j, s } = e, { cw, ch, pad } = GROUND, X0 = i * cw - pad, Y0 = j * ch - pad, w = Math.ceil((cw + 2 * pad) * s), h = Math.ceil((ch + 2 * pad) * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); e.c = c;
   const T = new DOMMatrix().scale(s).translate(-X0, -Y0).multiply(new DOMMatrix([HW, HH, -HW, HH, 0, 0]));   // world tiles -> the piece's px
   const tl = (X, Y) => [(X / HW + Y / HH) / 2, (Y / HH - X / HW) / 2];   // world screen px -> world tiles
   const cs = [tl(X0, Y0), tl(X0 + cw + 2 * pad, Y0), tl(X0, Y0 + ch + 2 * pad), tl(X0 + cw + 2 * pad, Y0 + ch + 2 * pad)];
   const x0 = Math.floor(Math.min(...cs.map(q => q[0]))) - 1, x1 = Math.ceil(Math.max(...cs.map(q => q[0]))) + 1;
   const y0 = Math.floor(Math.min(...cs.map(q => q[1]))) - 1, y1 = Math.ceil(Math.max(...cs.map(q => q[1]))) + 1;
-  g.setTransform(T); g.fillStyle = grassPatA; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-  // the mask (one pixel per tile, plus a border so the edges smooth too)
-  const nw = x1 - x0 + 3, nh = y1 - y0 + 3; if (GMASK.width !== nw || GMASK.height !== nh) { GMASK.width = nw; GMASK.height = nh; }
-  const mc = GMASK.getContext('2d'), img = mc.createImageData(nw, nh);
-  for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) { const v = vnoise(x0 - 1 + ii + 0.5, y0 - 1 + jj + 0.5, 7, 2);
-    img.data[(jj * nw + ii) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
-  mc.putImageData(img, 0, 0);
-  // grass B on a layer, cut to the mask, then onto the piece
-  if (GLAYER.width < w || GLAYER.height < h) { GLAYER.width = Math.max(w, GLAYER.width); GLAYER.height = Math.max(h, GLAYER.height); }
-  const lg = GLAYER.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
-  lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
-  lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
+  e.steps.push(['grass', () => {
+    g.setTransform(T); g.fillStyle = grassPatA; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    // the mask (one pixel per tile, plus a border so the edges smooth too)
+    const nw = x1 - x0 + 3, nh = y1 - y0 + 3; if (GMASK.width !== nw || GMASK.height !== nh) { GMASK.width = nw; GMASK.height = nh; }
+    const mc = GMASK.getContext('2d'), img = mc.createImageData(nw, nh);
+    for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) { const v = vnoise(x0 - 1 + ii + 0.5, y0 - 1 + jj + 0.5, 7, 2);
+      img.data[(jj * nw + ii) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
+    mc.putImageData(img, 0, 0);
+    // grass B on a layer, cut to the mask, then onto the piece (GMASK and GLAYER are shared: the step is whole)
+    if (GLAYER.width < w || GLAYER.height < h) { GLAYER.width = Math.max(w, GLAYER.width); GLAYER.height = Math.max(h, GLAYER.height); }
+    const lg = GLAYER.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
+    lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
+    lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
+    e.grass = true; }]);
+  // the paths (their mask's distances and noise, then a step per texture's layer)
+  if (pathsNear(x0, x1, y0, y1)) pathSteps(g, T, x0, x1, y0, y1).forEach((f, k) => e.steps.push([k ? 'path' : 'pathprep', f]));
   // then what lies flat on it (flatParts: roots, ground shadows, flowers, rocks, house floors and rugs), in steps of
-  // BAKE.step draws
+  // BAKE.step draws, and the lake's shore
   const PX = [X0, Y0, X0 + cw + 2 * pad, Y0 + ch + 2 * pad], flat = worldThings(x0, x1, y0, y1).flatMap(flatParts)
     .filter(([, r]) => r[0] < PX[2] && r[2] > PX[0] && r[1] < PX[3] && r[3] > PX[1]).sort((a, b) => a[0] - b[0] || a[3] - b[3]);
-  const bake = []; for (let k = 0; k < flat.length; k += BAKE.step) { const part = flat.slice(k, k + BAKE.step); bake.push(() => bakeInto(g, s, X0, Y0, () => part.forEach(q => q[2]()))); }
-  const SL = surfLake(); if (SL && SL.px[0] - 30 < PX[2] && SL.px[2] + 30 > PX[0] && SL.px[1] - 30 < PX[3] && SL.px[3] + 30 > PX[1]) bake.push(() => bakeInto(g, s, X0, Y0, () => paintShore(SL)));
-  const near = pathsNear(x0, x1, y0, y1);
-  if (!later) { if (near) drawPaths(g, T, x0, x1, y0, y1); bake.forEach(f => f()); }
-  else if (near || bake.length) {   // c.paths(): the next step (all of them: c.paths(true)); none left, it is gone
-    let steps = null;
-    c.paths = (all) => { steps = steps || [...(near ? pathSteps(g, T, x0, x1, y0, y1) : []), ...bake]; do { const f = steps.shift(); if (f) f(); } while (all && steps.length);
-      if (!steps.length) c.paths = null; }; }
-  return c;
+  for (let k = 0; k < flat.length; k += BAKE.step) { const part = flat.slice(k, k + BAKE.step); e.steps.push(['flat', () => bakeInto(g, s, X0, Y0, () => part.forEach(q => q[2]()))]); }
+  const SL = surfLake(); if (SL && SL.px[0] - 30 < PX[2] && SL.px[2] + 30 > PX[0] && SL.px[1] - 30 < PX[3] && SL.px[3] + 30 > PX[1]) e.steps.push(['shore', () => bakeInto(g, s, X0, Y0, () => paintShore(SL))]);
+}
+const jobRun = e => { while (e.steps.length) e.steps.shift()[1](); };   // all of a job's steps now
+// plain grass A where pieces aren't painted yet (rects in window px), aligned with the pieces' grass, not over a lake
+function groundFallback(rects) {
+  grassPats(); const sv = G.surf, lk = G.map.lake;
+  ctx.save(); ctx.beginPath(); for (const [x, y, w, h] of rects) ctx.rect(x, y, w, h); ctx.clip();
+  if (lk) { const cut = new Path2D(); cut.rect(-1e5, -1e5, 2e5, 2e5); cut.addPath(lk.path); ctx.clip(cut, 'evenodd'); }
+  ctx.transform(HW, HH, -HW, HH, 0, 0); ctx.translate(-sv.ox, -sv.oy);   // world tiles
+  const tl = (X, Y) => [(X / HW + Y / HH) / 2 + sv.ox, (Y / HH - X / HW) / 2 + sv.oy];
+  for (const [x, y, w, h] of rects) { const cs = [tl(x, y), tl(x + w, y), tl(x, y + h), tl(x + w, y + h)], xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);
+    ctx.fillStyle = grassPatA; ctx.fillRect(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) - Math.min(...xs) + 2, Math.max(...ys) - Math.min(...ys) + 2); }
+  ctx.restore();
 }
 function drawSurfaceGround() {
-  const sv = G.surf, z = zoomNow(), s = Math.min(GROUND.maxS, Math.ceil(DPR * z * 4) / 4), [ox, oy] = iso(sv.ox, sv.oy);
-  if (s !== groundCache.s) { groundCache.m.clear(); groundCache.s = s; }
-  const { cw, ch, pad } = GROUND, t = ++groundCache.tick, hw = W / 2 / z + 8, hh = H / 2 / z + 8;
+  const sv = G.surf, z = zoomNow(), s = Math.min(GROUND.maxS, Math.ceil(DPR * z * 4) / 4), [ox, oy] = iso(sv.ox, sv.oy), GC = groundCache;
+  if (s !== GC.seen) { GC.seen = s; GC.still = 0; } GC.still++;
+  if (GC.still === BAKE.settle) PAINT.grace = performance.now() + 1500;   // (a zoom settled: a burst of painting again, no misses counted)
+  const { cw, ch, pad } = GROUND, t = ++GC.tick, hw = W / 2 / z + 8, hh = H / 2 / z + 8;
   const i0 = Math.floor((G.camX + ox - hw) / cw), i1 = Math.floor((G.camX + ox + hw) / cw), j0 = Math.floor((G.camY + oy - hh) / ch), j1 = Math.floor((G.camY + oy + hh) / ch);
+  // where the view is heading (world px: a window move doesn't jump it); a jump (a new surface, a teleport) paints
+  // the view at once (PAINT.urgent) instead of showing it bare
+  const cx = G.camX + ox, cy = G.camY + oy, mv = GC.mv;
+  if (!mv || Math.abs(cx - mv.x) + Math.abs(cy - mv.y) > 200) { GC.mv = { x: cx, y: cy, vx: 0, vy: 0 }; PAINT.urgent = true; PAINT.grace = performance.now() + 1500; }
+  else { mv.vx = mv.vx * 0.9 + (cx - mv.x) * 0.1; mv.vy = mv.vy * 0.9 + (cy - mv.y) * 0.1; mv.x = cx; mv.y = cy; }
+  const ax = cx + GC.mv.vx * 60, ay = cy + GC.mv.vy * 60, dist = (i, j) => Math.hypot((i + 0.5) * cw - ax, ((j + 0.5) * ch - ay) * 2);   // (where the view is in about a second)
+  const fb = [], miss = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const key = i + ',' + j; let e = groundCache.m.get(key);
-    if (!e) { e = { c: groundPiece(i, j, s) }; groundCache.m.set(key, e); }
-    else if (e.c.paths) e.c.paths(true);   // (a ring piece whose paths were not all painted yet: now, it is in view)
-    e.t = t; ctx.drawImage(e.c, i * cw - pad - ox, j * ch - pad - oy, cw + 2 * pad, ch + 2 * pad);
+    const key = i + ',' + j; let e = GC.m.get(key);
+    if (!e || (e.s !== s && !e.grass)) GC.m.set(key, e = groundEntry(i, j, s));
+    if (e.next && !e.next.steps.length) GC.m.set(key, e = e.next);   // painted again at the new scale: now in use
+    if (e.s !== s && GC.still >= BAKE.settle && (!e.next || e.next.s !== s)) e.next = groundEntry(i, j, s);   // (the zoom settled: paint it again, the old one drawn meanwhile)
+    if (PAINT.urgent) jobRun(e);
+    e.t = t; const X = i * cw - pad - ox, Y = j * ch - pad - oy;
+    if (e.grass) ctx.drawImage(e.c, X, Y, cw + 2 * pad, ch + 2 * pad); else fb.push([X, Y, cw + 2 * pad, ch + 2 * pad]);
+    if (e.steps.length) { miss.push([X, Y, cw + 2 * pad, ch + 2 * pad]); paintWant(e.grass ? 1 : 0, dist(i, j), e); }   // (not ready in time: a miss)
+    if (e.next && e.next.steps.length) paintWant(2, dist(i, j), e.next);
   }
-  // the ring just outside the view is painted ahead (a piece takes several ms, more with a path): one piece at most
-  // every GROUND.every frames, so a new row or column of the ring (5-7 pieces, every ~5 tiles walked) is spread over
-  // many frames instead of slowing several in a row (a hitch); the piece nearest to where the view is heading first
-  const cx = G.camX + ox, cy = G.camY + oy, mv = groundCache.mv || (groundCache.mv = { x: cx, y: cy, vx: 0, vy: 0 });   // (world px: a window move doesn't jump it)
-  if (Math.abs(cx - mv.x) + Math.abs(cy - mv.y) < 200) { mv.vx = mv.vx * 0.9 + (cx - mv.x) * 0.1; mv.vy = mv.vy * 0.9 + (cy - mv.y) * 0.1; }
-  mv.x = cx; mv.y = cy;
-  const ax = cx + mv.vx * 60, ay = cy + mv.vy * 60;   // where the view is in about a second
-  // (a piece near a path is painted in two goes, its grass and then, in a later turn, its paths: each go a few ms)
-  let best = null, bd = Infinity, fin = null;
-  for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const key = i + ',' + j, e = groundCache.m.get(key);
-    if (e) { e.t = t; if (e.c.paths && !fin) fin = e.c; continue; }
-    const d = Math.hypot((i + 0.5) * cw - ax, ((j + 0.5) * ch - ay) * 2); if (d < bd) { bd = d; best = [i, j, key]; } }
-  if ((fin || best) && t - (groundCache.last || 0) >= GROUND.every) {
-    if (fin) fin.paths(); else groundCache.m.set(best[2], { c: groundPiece(best[0], best[1], s, true), t });
-    groundCache.last = t; }
+  if (fb.length) groundFallback(fb);
+  PAINT.miss += miss.length;
+  if (PAINT.show && miss.length) { ctx.fillStyle = 'rgba(255,0,0,0.3)'; for (const [x, y, w, h] of miss) ctx.fillRect(x, y, w, h); }
+  // the ring just outside the view is painted ahead, the pieces nearest to where the view is heading first
+  for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { if (i >= i0 && i <= i1 && j >= j0 && j <= j1) continue;
+    const key = i + ',' + j; let e = GC.m.get(key); if (!e || (e.s !== s && !e.grass)) GC.m.set(key, e = groundEntry(i, j, s));
+    e.t = t; if (e.steps.length) paintWant(3, dist(i, j), e); }
   const max = (i1 - i0 + 3) * (j1 - j0 + 3) + GROUND.spare;
-  if (groundCache.m.size > max) [...groundCache.m].sort((a, b) => a[1].t - b[1].t).slice(0, groundCache.m.size - max).forEach(([k]) => groundCache.m.delete(k));
+  if (GC.m.size > max) [...GC.m].sort((a, b) => a[1].t - b[1].t).slice(0, GC.m.size - max).forEach(([k]) => GC.m.delete(k));
 }
 // The village's dirt paths (README, The surface: Paths): SURF.paths, world-tile polylines (rounded off once by
 // pathSmooth), w tiles wide, worn as a road ('worn'), a footpath ('mid') or a trail ('light'). Each is painted into
-// the ground's pieces (groundPiece) in layers, PATH_WEAR[wear]: [texture, width (+ the path's w), ragged edge (tiles
+// the ground's pieces (groundPrep) in layers, PATH_WEAR[wear]: [texture, width (+ the path's w), ragged edge (tiles
 // of noise added to the distance from the middle), soft edge (tiles), holes (a share where the grass shows
 // through)], the widest (the grassiest texture) first, so a path fades from grass through trodden grass into
 // bare dirt toward its middle, at any width. The mask is worked out on a grid of PATH_GRID px (blurry anyway, and
@@ -2342,7 +2438,7 @@ function pathSteps(g, T, x0, x1, y0, y1) {
   let W, H, grid, mw, mh, inv, mask, mc, lay, lc2, wx, wy, nz, hz, dist;
   const prep = () => {
   W = g.canvas.width; H = g.canvas.height; grid = PATH_GRID * T.a / HW; mw = Math.ceil(W / grid); mh = Math.ceil(H / grid);   // (grid: PATH_GRID world px, whatever the scale)
-  inv = T.inverse(); mask = PMASK; mc = mask.getContext('2d'); lay = GLAYER; lc2 = lay.getContext('2d');   // (GLAYER: groundPiece's, at least W x H)
+  inv = T.inverse(); mask = PMASK; mc = mask.getContext('2d'); lay = GLAYER; lc2 = lay.getContext('2d');   // (GLAYER: the grass step's, at least W x H)
   // the world tile under each mask px, its distance to each path and (only where a path's layers can reach) its noise
   wx = new Float32Array(mw * mh); wy = new Float32Array(mw * mh); nz = new Float32Array(mw * mh); hz = new Float32Array(mw * mh);
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
@@ -2453,23 +2549,26 @@ function drawBigTree(o, part) {
 // front, never faded (they are sparse enough to see through)
 // The crowns' layer (BAKE): tiles of BAKE.crownT x BAKE.crownT screen (device) px at the screen's own scale, each
 // holding the crowns that reach into it, back to front; drawn at whole pixels, unscaled, so they meet without seams
-// and as sharp as before. Like the ground's pieces: the ring just outside the view is painted ahead, one tile at most
-// every GROUND.every frames (not on a frame the ground painted one), the nearest to where the view is heading first.
-// While the zoom changes (a pinch, the dragon's fight) the crowns are drawn one by one as before (crownsDirect); once
-// it has been still for BAKE.settle frames the tiles are painted again at the new scale.
-const crownCache = { S: 0, m: new Map(), tick: 0, last: 0, seen: 0, still: 0 };
-function crownTile(i, j, S) {
-  const T = BAKE.crownT, X0 = i * T / S, Y0 = j * T / S, X1 = (i + 1) * T / S, Y1 = (j + 1) * T / S;
-  const cs = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]].map(([X, Y]) => isoToWorld(X, Y)), xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);
-  const parts = worldThings(Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))).filter(o => o.type === 'bigtree').map(o => {
-    if (o.crown !== undefined) return o.crown; const B = META.bigtrees[o.look]; if (!B) return (o.crown = null);
-    const [, , pw, ph, ox, oy] = B.crown, k = B.s * (o.scale || 1), [sx, sy] = iso(o.wx + 0.5 + (o.fx || 0), o.wy + 0.5 + (o.fy || 0)), P = Object.assign({}, o, { x: o.wx, y: o.wy });
-    return (o.crown = [[sx + ox * k, sy + oy * k, sx + (ox + pw) * k, sy + (oy + ph) * k], o.wx + o.wy, () => drawBigTree(P, 'crown')]); })
-    .filter(q => q && q[0][0] < X1 && q[0][2] > X0 && q[0][1] < Y1 && q[0][3] > Y0).sort((a, b) => a[1] - b[1]);
-  if (!parts.length) return { c: null };
-  const c = document.createElement('canvas'); c.width = c.height = T;
-  bakeInto(c.getContext('2d'), S, X0, Y0, () => parts.forEach(q => q[2]()));
-  return { c };
+// and as sharp as before. Each tile is a paint job (PAINT): its preparation, then its crowns in groups of four; it
+// is drawn once whole. The ring just outside the view is painted ahead, the nearest to where the view is heading
+// first. While the zoom changes (a pinch, the dragon's fight) the crowns are drawn one by one as before
+// (crownsDirect); once it has been still for BAKE.settle frames the tiles are painted again at the new scale, the
+// old ones drawn scaled where the new ones aren't ready yet.
+const crownCache = { S: 0, m: new Map(), old: null, tick: 0, seen: 0, still: 0 };
+function crownEntry(i, j, S) {
+  const e = { i, j, S, c: null, t: 0, steps: [] };
+  e.steps.push(['cprep', () => {
+    const T = BAKE.crownT, X0 = i * T / S, Y0 = j * T / S, X1 = (i + 1) * T / S, Y1 = (j + 1) * T / S;
+    const cs = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]].map(([X, Y]) => isoToWorld(X, Y)), xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);
+    const parts = worldThings(Math.floor(Math.min(...xs)), Math.ceil(Math.max(...xs)), Math.floor(Math.min(...ys)), Math.ceil(Math.max(...ys))).filter(o => o.type === 'bigtree').map(o => {
+      if (o.crown !== undefined) return o.crown; const B = META.bigtrees[o.look]; if (!B) return (o.crown = null);
+      const [, , pw, ph, ox, oy] = B.crown, k = B.s * (o.scale || 1), [sx, sy] = iso(o.wx + 0.5 + (o.fx || 0), o.wy + 0.5 + (o.fy || 0)), P = Object.assign({}, o, { x: o.wx, y: o.wy });
+      return (o.crown = [[sx + ox * k, sy + oy * k, sx + (ox + pw) * k, sy + (oy + ph) * k], o.wx + o.wy, () => drawBigTree(P, 'crown')]); })
+      .filter(q => q && q[0][0] < X1 && q[0][2] > X0 && q[0][1] < Y1 && q[0][3] > Y0).sort((a, b) => a[1] - b[1]);
+    if (!parts.length) return;
+    const c = document.createElement('canvas'); c.width = c.height = T; const g = c.getContext('2d'); e.c = c;
+    for (let k = 0; k < parts.length; k += 4) { const part = parts.slice(k, k + 4); e.steps.push(['crown', () => bakeInto(g, S, X0, Y0, () => part.forEach(q => q[2]()))]); } }]);
+  return e;
 }
 function crownsDirect(x0, x1, y0, y1) {
   const big = G.objects.filter(o => o.type === 'bigtree' && o.x >= x0 - 6 && o.x <= x1 + 16 && o.y >= y0 - 6 && o.y <= y1 + 16);   // (a pine's crown reaches 24 rows up)
@@ -2478,25 +2577,36 @@ function crownsDirect(x0, x1, y0, y1) {
 function drawCrowns(x0, x1, y0, y1, T0) {   // T0: the frame's transform (render's baseT)
   const C = crownCache, S = DPR * zoomNow(), sv = G.surf, [ox, oy] = iso(sv.ox, sv.oy), T = BAKE.crownT;
   if (S !== C.seen) { C.seen = S; C.still = 0; } C.still++;
-  if (C.S !== S) { if (C.still < BAKE.settle) return crownsDirect(x0, x1, y0, y1); C.m.clear(); C.S = S; }
+  if (C.S !== S) { if (C.still < BAKE.settle && C.m.size) return crownsDirect(x0, x1, y0, y1);
+    C.old = C.m.size ? { S: C.S, m: C.m } : null; C.m = new Map(); C.S = S; PAINT.grace = performance.now() + 1500; }
   const offX = Math.round(T0[4] - ox * S), offY = Math.round(T0[5] - oy * S);   // where world px (0, 0) is, in device px
   const t = ++C.tick, i0 = Math.floor(-offX / T), i1 = Math.floor((cv.width - 1 - offX) / T), j0 = Math.floor(-offY / T), j1 = Math.floor((cv.height - 1 - offY) / T);
-  const miss = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (!C.m.has(i + ',' + j)) miss.push([i, j]);
-  if (miss.length > 2) {   // (many at once, after a zoom: two this frame, the crowns drawn one by one meanwhile)
-    for (const [i, j] of miss.slice(0, 2)) C.m.set(i + ',' + j, Object.assign(crownTile(i, j, S), { t }));
-    return crownsDirect(x0, x1, y0, y1); }
-  for (const [i, j] of miss) C.m.set(i + ',' + j, Object.assign(crownTile(i, j, S), { t }));
+  const mv = groundCache.mv || { x: 0, y: 0, vx: 0, vy: 0 }, ax = (mv.x + mv.vx * 60) * S, ay = (mv.y + mv.vy * 60) * S, dist = (i, j) => Math.hypot((i + 0.5) * T - ax, (j + 0.5) * T - ay);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const e = C.m.get(i + ',' + j); e.t = t; if (e.c) ctx.drawImage(e.c, i * T + offX, j * T + offY); }
+  const miss = [];
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const key = i + ',' + j; let e = C.m.get(key); if (!e) C.m.set(key, e = crownEntry(i, j, S));
+    if (PAINT.urgent) jobRun(e);
+    e.t = t; if (!e.steps.length) { if (e.c) ctx.drawImage(e.c, i * T + offX, j * T + offY); } else { miss.push([i, j]); paintWant(1, dist(i, j), e); }
+  }
+  let real = miss;   // (missing tiles the old scale's tiles cover are no miss)
+  if (miss.length && C.old) {
+    const O = C.old, k = S / O.S, OT = T * k; real = [];
+    ctx.save(); ctx.beginPath(); for (const [i, j] of miss) ctx.rect(i * T + offX, j * T + offY, T, T); ctx.clip();
+    for (const [i, j] of miss) { let ok = true;
+      for (let b = Math.floor(j * T / OT); b <= Math.floor(((j + 1) * T - 1) / OT); b++) for (let a = Math.floor(i * T / OT); a <= Math.floor(((i + 1) * T - 1) / OT); a++) {
+        const e = O.m.get(a + ',' + b); if (!e || e.steps.length) { ok = false; continue; } if (e.c) ctx.drawImage(e.c, a * OT + offX, b * OT + offY, OT, OT); }
+      if (!ok) real.push([i, j]); }
+    ctx.restore();
+  } else if (!miss.length) C.old = null;
+  PAINT.miss += real.length;
+  if (PAINT.show && real.length) { ctx.fillStyle = 'rgba(255,0,0,0.18)'; ctx.strokeStyle = 'rgba(255,40,40,0.9)'; ctx.lineWidth = 3;
+    for (const [i, j] of real) { ctx.fillRect(i * T + offX, j * T + offY, T, T); ctx.strokeRect(i * T + offX + 2, j * T + offY + 2, T - 4, T - 4); } }
   ctx.restore();
   // the ring
-  const mv = groundCache.mv || { vx: 0, vy: 0 }, ax = (G.camX + ox + mv.vx * 60) * S, ay = (G.camY + oy + mv.vy * 60) * S;
-  if (t - C.last >= GROUND.every && groundCache.last !== groundCache.tick) {
-    let best = null, bd = Infinity;
-    for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { const e = C.m.get(i + ',' + j);
-      if (e) { e.t = t; continue; } const d = Math.hypot((i + 0.5) * T - ax, (j + 0.5) * T - ay); if (d < bd) { bd = d; best = [i, j]; } }
-    if (best) { C.m.set(best[0] + ',' + best[1], Object.assign(crownTile(best[0], best[1], S), { t })); C.last = t; }
-  }
+  for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) { if (i >= i0 && i <= i1 && j >= j0 && j <= j1) continue;
+    const key = i + ',' + j; let e = C.m.get(key); if (!e) C.m.set(key, e = crownEntry(i, j, S));
+    e.t = t; if (e.steps.length) paintWant(3, dist(i, j), e); }
   const max = (i1 - i0 + 3) * (j1 - j0 + 3) + 6;
   if (C.m.size > max) [...C.m].sort((a, b) => a[1].t - b[1].t).slice(0, C.m.size - max).forEach(([k]) => C.m.delete(k));
 }
@@ -5362,7 +5472,7 @@ function dbgHoldCheck() {
   if (dbgHeld.map.size && dbgHeld.orb.size) dbgHoldT = setTimeout(() => {
     if (dbgHeld.map.size && dbgHeld.orb.size) { toggleDebug(); if (navigator.vibrate) navigator.vibrate(30); } }, DBG_HOLD_MS);
 }
-function toggleDebug() { $('debug').classList.toggle('hidden'); dbgLookShow(); }
+function toggleDebug() { $('debug').classList.toggle('hidden'); PAINT.show = !$('debug').classList.contains('hidden'); dbgLookShow(); }
 // Look: the hero's look (HERO_LOOKS), saved with the hero: on the title screen the selected hero's, in the game
 // the hero being played's.
 const dbgLookId = () => $('screen').classList.contains('hidden') ? G && G.hero && G.hero.saveId : pickSel;
@@ -7913,7 +8023,8 @@ let last = performance.now();
 const PERF = { t: 0, n: 0, sum: 0, worst: 0, upd: 0, ren: 0, fps: 60, worstMs: 0, updMs: 0, renMs: 0 };
 const SLOW_FRAME = 1 / 25;   // a 2 s average slower than this (under 25 fps) lowers the render scale
 const perfText = () => PERF.fps + ' fps · worst ' + PERF.worstMs + ' ms · update ' + PERF.updMs + ' · render ' + PERF.renMs +
-  ' ms · scale ' + DPR + (REFRACT ? '' : ' · refraction off');
+  ' ms · scale ' + DPR + (REFRACT ? '' : ' · refraction off') +
+  ` · cap ${Math.round(1000 / (PAINT.div * PAINT.disp))} of ${Math.round(1000 / PAINT.disp)} fps · paint ${Math.round(PAINT.rate)} ms/s, margin ${PAINT.margin.toFixed(1)} ms · missed ${PAINT.missFrames} of ${PAINT.frames} frames`;
 function adaptRes(real, upd, ren) {
   if (real > 5 || document.hidden) return;
   PERF.sum += real; PERF.n++; PERF.t += real; PERF.worst = Math.max(PERF.worst, real); PERF.upd += upd; PERF.ren += ren;
@@ -7924,16 +8035,25 @@ function adaptRes(real, upd, ren) {
   PERF.t = PERF.sum = PERF.n = PERF.worst = PERF.upd = PERF.ren = 0;
   // under 28 fps the lakes' ripple refraction goes off first (for the session), under 25 the render scale drops
   if (RPROF.on || DTEST.on) return;   // (the resolution stays put while the render profiler or the draw test runs)
-  if (G && G.running && DEBUG.autoRes && avg > SLOW_REFRACT && REFRACT) REFRACT = false;
+  // (a frame rate the cap sets is no slowness: only a frame 25 % longer than the cap's counts)
+  const capped = PAINT.div * PAINT.disp / 1000 * 1.25, slow = v => avg > v && avg > capped;
+  if (G && G.running && DEBUG.autoRes && slow(SLOW_REFRACT) && REFRACT) REFRACT = false;
   if ($('dbgFps')) $('dbgFps').textContent = perfText();
-  if (G && G.running && DEBUG.autoRes && avg > SLOW_FRAME && DPR > 1) { DPR_CAP = Math.max(1, DPR - 0.25); resize(); }
+  PAINT.missFrames = PAINT.frames = 0;
+  if (G && G.running && DEBUG.autoRes && slow(SLOW_FRAME) && DPR > 1) { DPR_CAP = Math.max(1, DPR - 0.25); resize(); }
 }
 function frame(now) {
+  requestAnimationFrame(frame);   // schedule first, so an error can never stop the loop
+  // the frame rate cap (PAINT.div): a display frame the game skips is spent painting the surface (paintRun)
+  paintClock(now);
+  const P = PAINT;
+  // (a skipped frame paints until the next rendered frame is due: its callback may start late, after a long render)
+  if (P.lastRender && now - P.lastRender < P.div * P.disp - P.disp / 2) { try { if (P.jobs.length) paintRun(P.lastRender + P.div * P.disp - P.margin); } catch (e) { console.error(e); } return; }
+  P.lastRender = now;
   // game time follows real time: a long frame (up to 0.25 s) is split into steps of at most 50 ms, so a slow
   // device shows fewer frames but the hero and the monsters keep their real speed
   const real = (now - last) / 1000; last = now;
   const total = Math.min(0.25, real), steps = Math.ceil(total / 0.05) || 1, dt = total / steps;
-  requestAnimationFrame(frame);   // schedule first, so an error can never stop the loop
   let t0 = performance.now(), t1 = t0, t2 = t0;   // the frame's own work: update steps (t0-t1), render + HUD (t1-t2)
   try { updateMusic(Math.min(real, 0.25)); updateFireSound(); } catch (e) {}
   if (G) {
@@ -7941,7 +8061,7 @@ function frame(now) {
       t0 = performance.now();
       if (G.running || G.dead) for (let i = 0; i < steps; i++) update(dt);
       t1 = performance.now();
-      render(); if (DTEST.on) DTEST.draw(); updateHud(); drawPortrait();
+      P.jobs = []; render(); P.urgent = false; if (DTEST.on) DTEST.draw(); updateHud(); drawPortrait();
       t2 = performance.now();
     } catch (err) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
@@ -7950,6 +8070,8 @@ function frame(now) {
     }
   }
   adaptRes(real, Math.max(0, t1 - t0), Math.max(0, t2 - t1));
+  paintControl(now, t2 - t0);
+  try { if (P.jobs.length) paintRun(now + P.disp - P.margin); } catch (e) { console.error('Paint error:', e); P.jobs = []; }
   if (RPROF.on) RPROF.tick(real, t2 - t1);
   if (DTEST.on) DTEST.tick(real);
 }
@@ -7969,7 +8091,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=222'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=223'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

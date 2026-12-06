@@ -9,9 +9,22 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v223 — the surface painted in the background (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 223`)*
+
+- The ground's pieces and the tree crowns' tiles are no longer painted in the middle of a frame. They are painted
+  in short steps in the time a frame leaves over, measured from the display's frame rate, less a margin that
+  adapts to the browser's own work.
+- A piece not ready in time is drawn as plain grass (its paths, flowers and roots follow), a crown tile is left out.
+  With the debug panel open these misses show in red.
+- When misses keep coming, the frame rate is capped one step lower (60, 30, then 20 fps on a 60 Hz screen); the
+  skipped frames are spent painting. After a calm while it goes back up a step, if the painting would still fit.
+- Debug panel: the cap, the painting's load and the misses, under the frame rate.
+
 ## v221–v222 — more time to get off cracking ice (2026-12-05)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 222`)*
+Commit: eccb731
 
 - The ice from a scroll of frost cracks at half the speed: the cracks spread for 10 s instead of 5 s, so the hero
   has twice the time to get off it. The solid time before is the same 13 s, so the ice now lasts 23 s.

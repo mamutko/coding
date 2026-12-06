@@ -876,8 +876,10 @@ reflects at 70 % (`refl`), and a reflection fades by 45 % (`fade`) over 120 px o
 
 ## Main loop
 
-A `requestAnimationFrame` loop runs update → render → HUD every frame. The next frame is scheduled *before* the
-work.
+A `requestAnimationFrame` loop runs update → render → HUD every frame the frame rate cap lets through (`PAINT.div`:
+every display frame, or every 2nd or 3rd; it is lowered when the surface's painting falls behind, see The surface,
+Painting in the background), then paints the surface's ground and crowns in the time left; a skipped frame only
+paints. The next frame is scheduled *before* the work.
 
 - **Game time follows real time.** A frame's elapsed time (capped at 0.25 s, so a stall or a hidden tab
   doesn't jump the game) is split into update steps of at most 50 ms. A slow device therefore shows fewer
@@ -888,7 +890,7 @@ work.
   tab and gaps over 5 s (a sleeping tab, a debugger pause) are skipped. (Before v83 frames over 0.25 s were
   skipped, so at 1-2 fps the readout froze at its last good value and the render scale never dropped.)
 - **Automatic render scale** (`adaptRes`): from the 2 s average frame time. While a level is being played, the debug switch **Auto resolution** is on (the default), and the average is
-  under 25 fps (`SLOW_FRAME`; 20 fps is still playable, so the picture stays sharp as long as it can), the render scale (canvas pixels per CSS pixel, normally `min(2, devicePixelRatio)`) drops
+  under 25 fps and more than 25 % slower than the frame rate cap allows (a cap of 20 fps is no slowness) (`SLOW_FRAME`; 20 fps is still playable, so the picture stays sharp as long as it can), the render scale (canvas pixels per CSS pixel, normally `min(2, devicePixelRatio)`) drops
   by 0.25 (`DPR_CAP`), down to 1, and the canvas is resized. It never goes back up during the session. On a
   phone with a 3× screen, 1.5 is still sharp, and each step cuts the pixels drawn a lot (2 → 1.75 is 23 %
   fewer). This matters most for the home-screen app, which has the whole screen to draw.
@@ -1039,23 +1041,21 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     larger all round so no seam shows where they meet), at the render scale (screen px per world px: the canvas
     scale × zoom, rounded up to a step of 0.25, at most 1.5), and each frame draws only the pieces in view (a few
     image draws, where it used to fill a path of every tile in view with grass A, then grass B into a full-screen
-    layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). The ring just
-    outside the view is painted ahead, so walking seldom waits for a piece: one piece at most every
-    `GROUND.every` = 3 frames (a piece takes several ms, more with a path; walking straight a new row or column of
-    the ring, 5-7 pieces, comes every ~5 tiles, and painting them in back-to-back frames showed as a stutter),
-    the missing piece nearest to where the view will be in about a second first (the view's smoothed motion in
-    world px). A ring piece near a path is painted in two such turns, its grass and then its paths a texture at a
-    time (`groundPiece`'s `later`, the canvas's `paths()`, `pathSteps`; `pathsNear`), each a few ms; one that comes into view before its paths are
-    painted gets them at once. The pieces in view and the ring are kept, plus 12 more (the least recently drawn go first);
-    a new render scale paints them again.
-  - **Painted ahead** (`BAKE`, `flatParts`, `worldThings`, `crownTile`; v215): what never moves is painted once
+    layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). The pieces are
+    painted in the background, in short steps (see Painting in the background below): the ring just outside the
+    view ahead, so walking seldom waits for a piece, the piece nearest to where the view will be in about a second
+    first (the view's smoothed motion in world px). A piece is drawn once its grass is painted; its paths and what
+    lies flat on it follow. The pieces in view and the ring are kept, plus 12 more (the least recently drawn go
+    first). A new render scale (after a zoom, once it has been still for `BAKE.settle` = 20 frames) paints the
+    pieces in view again, the old one drawn, scaled, until its new one is finished.
+  - **Painted ahead** (`BAKE`, `flatParts`, `worldThings`, `crownEntry`; v215): what never moves is painted once
     instead of drawn every frame (on an Intel laptop each draw cost a few tenths of a ms; the forest took about 100
     draws a frame for roots, shadows and crowns):
     - **into the ground's pieces**, after the paths and in this order: the buildings' cast shadows (crypt, houses),
       the houses' floors, their rugs, the soft shadows under their furniture and the garden's beds, well and
       scarecrow, the cast shadows of bushes and ground details (and their contact shades), the big trees' roots (with
       the trees' cast shadows), and the flat ground details (flowers, rocks, mushrooms); each group back to front. A
-      ring piece paints them in steps of `BAKE.step` = 24 draws, one step a turn like its paths. The things come from
+      piece paints them in steps of `BAKE.step` = 24 draws. The things come from
       the super tiles by world tile (`worldThings`: all within `BAKE.M` = 22 tiles, through `chunkThingsKept`, which
       keeps up to 36 super tiles), each thing's parts with their boxes in world px kept on it (`flatParts`), so a
       piece is the same wherever the 96-tile window is. Upright things stay depth-sorted each frame: trunks, bushes,
@@ -1063,13 +1063,51 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     - **the crowns' layer** (`crownCache`, `drawCrowns`, after the roofs as before): tiles of `BAKE.crownT` = 512 ×
       512 device px at the screen's own scale (canvas scale × zoom), each holding the crowns that reach into it,
       back to front, drawn unscaled at whole pixels, so they meet without seams and are as sharp as before. Tiles
-      with no crown are kept empty and not drawn. The ring just outside the view is painted ahead like the
-      ground's (one tile at most every 3 frames, not on a frame the ground painted one); a few in view missing at
-      once (after a zoom) are painted two a frame while the crowns are drawn one by one as before
-      (`crownsDirect`); so are they while the zoom is changing (a pinch, the dragon's fight), until it has been
-      still for `BAKE.settle` = 20 frames.
+      with no crown are kept empty and not drawn. A tile is painted in the background (below), its crowns four at a
+      time, and drawn once whole; the ring just outside the view ahead. While the zoom is changing (a pinch, the
+      dragon's fight) the crowns are drawn one by one as before (`crownsDirect`), until it has been still for
+      `BAKE.settle` = 20 frames; then the tiles are painted at the new scale, the old scale's tiles drawn scaled
+      where a new one isn't ready yet (`crownCache.old`, until all in view are).
     - Both are painted again for a new surface (`surfaceBakeReset`, from `buildSurface`), for the sandbox's tinted
       tree layers, and after the render profiler (which may have left a layer out while one was painted).
+  - **Painting in the background** (`PAINT`, `paintWant`, `paintRun`, `paintControl`, `paintClock`; v223). The
+    ground's pieces and the crowns' tiles are paint jobs, each a list of short steps: a piece's preparation (what
+    lies on it, its paths' segments), its grass (the mask and both grass layers, the biggest: about 3-4 ms in
+    headless Chromium), its paths' mask and then one step per texture layer, what lies flat on it in groups of 24
+    draws, and the lake's shore; a crown tile's preparation, then its crowns four at a time. Nothing is painted in
+    the middle of drawing a frame any more (before, a missing piece in view was painted at once, and so were up to
+    two crown tiles: a hitch); instead:
+    - **What is wanted.** Each frame the ground and the crowns list the jobs they want (`paintWant`), in order: a
+      piece in view with no grass yet, one in view not finished and the crown tiles in view, a piece in view being
+      painted again at a new scale, then the ring just outside the view; within each, the nearest to where the
+      view is heading.
+    - **The budget.** After the frame is drawn, `paintRun` works through them until a deadline: the display's
+      frame interval after the frame began (`requestAnimationFrame`'s time), less a margin for the browser's own
+      work. The interval (`PAINT.disp`) is measured: the 10th percentile of the last 120 intervals between
+      animation frames (so a slow frame doesn't count; when the game itself can't keep up, that is its real frame
+      interval). The margin starts at 2 ms, grows by 0.5 ms (to at most 8 ms or a quarter of a frame) when a frame
+      came late although the painting kept to its deadline, and shrinks slowly back to 1.5 ms. A step starts only
+      if its kind's usual time fits (`PAINT.cost`: an average per kind, learned as it goes); at the lowest frame
+      rate, with the view waiting and nothing painted in that frame yet, one step runs anyway, so painting never
+      stops. For 1.5 s after a jump (a new surface, a teleport: the view moved over 200 px in a frame, which also
+      paints the view at once, `PAINT.urgent`, instead of showing it bare) and after a zoom settles, the painting
+      gets at least 12 ms a frame (`PAINT_GRACE_MS`) and misses don't count.
+    - **Not ready in time: a miss.** A piece in view without its grass is drawn as plain grass A (`groundFallback`,
+      lined up with the pieces' grass, not over a lake), one without its paths or flat things as far as it got; a
+      crown tile not ready is left out (or the old scale's drawn, after a zoom). With the debug panel open, missed
+      pieces are tinted red, missed crown tiles outlined in red.
+    - **The frame rate cap** (`PAINT.div`): the game renders on every display frame, or every 2nd or 3rd (60, 30
+      or 20 fps on a 60 Hz screen; whole divisions keep the frames evenly spaced), never below 20 fps
+      (`PAINT_MIN_FPS`). A display frame it skips is all painting time, until the next rendered frame is due (its
+      callback can start late after a long render). Three frames with misses within a second lower the frame rate a
+      step; another step only after 2 s and if the misses aren't shrinking (or at once if nothing at all was
+      painted for 0.7 s). After `hold` (5 s) without a miss it goes up a step again, if the faster rate would still
+      leave the painting room: a rendered frame's work (its slowest 10 %) plus the margin fits a display frame, and
+      the last second's painting takes at most half the time the faster rate leaves. A drop within 10 s of a raise
+      doubles `hold` (up to 60 s), and 30 s steady halves it again. (In headless Chromium, where a rendered frame
+      takes 13-16 ms of a 60 Hz frame, walking settles at 30 fps with a handful of late frames in 20 s, where it
+      had about 125 frames late, of up to 55-77 ms.)
+    - `paintAll()` paints everything wanted at once (for tests and screenshots).
   - **Paths** (`SURF.paths`, `drawPaths`): the village's dirt paths, each a line of world tiles (rounded off by
     three rounds of corner cutting, `pathSmooth`), `w` tiles wide, with a wear:
     - a **road** (`'worn'`, 3 tiles) from far west to far east along y ≈ 64, past the tavern's door;
@@ -3018,7 +3056,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **Frame rate** (always shown under the switches) — over the last 2 s: the average frames per second, the
   slowest frame, the average time per frame of the update steps and of render + HUD (main-thread time), and the
   current render scale, e.g. `58 fps · worst 21 ms · update 0.4 · render 3.2 ms · scale 2`, plus
-  `· refraction off` once the lakes' ripple refraction has been switched off (see [Main loop](#main-loop)).
+  `· refraction off` once the lakes' ripple refraction has been switched off (see [Main loop](#main-loop)), then the
+  surface's painting (see The surface, Painting in the background): the frame rate cap and the display's rate, the
+  painting's ms a second, the margin, and how many of the rendered frames had misses, e.g. `cap 60 of 60 fps ·
+  paint 35 ms/s, margin 1.5 ms · missed 0 of 118 frames`. While the panel is open, missed ground pieces are tinted
+  red and missed crown tiles outlined in red.
   Reading it when the game is slow: a large **render** time means drawing itself is slow (e.g. the browser fell
   back to drawing the canvas without the GPU); low update and render times at a low fps mean the time goes
   outside the game's code (the browser's compositing or GPU, or another tab).
