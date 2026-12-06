@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v234 — Glide foresees the hero stopping (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 234`)*
+
+- Glide works out ahead where the camera will be: the hero walks its path and stops at its end, and the camera
+  eases after it. A late frame near a stop no longer slides past and jumps back.
+- The debug panel's "late in 2 s" counts only the last 2 s with a fixed cap too (it kept growing).
+
 ## v233 — painting steered by late frames; the camera by time (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 233`)*
+Commit: 6221171
 
 - The background painting no longer measures the GPU (that stalled frames and its numbers were unreliable). It
   has a budget per frame instead, halved whenever a frame comes late after painting and raised a little after

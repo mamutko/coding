@@ -1108,7 +1108,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       budget left too (the view's pieces still forced after `PAINT_STARVE_MS`). With the cap on Auto, 4 late frames
       within 2 s with the budget down to its least lower the cap a step (at most every 2 s; `PAINT.lateT`), and it
       goes up again only with no late frame in the last 2 s. The frame rate line shows the budget and the late
-      frames.
+      frames in the last 2 s (counted with a fixed cap too, since v234).
     - **Warmed** (since v230): a piece's or a tile's last step (`warm`, `pieceWarm`) draws it once, shrunk to 2 × 2
       px, onto a small GPU canvas, so the browser's first-use work for a new canvas happens in a budgeted step
       ahead instead of in the frame where a whole row of new pieces comes into view (a PC plugged in hitched there:
@@ -3128,9 +3128,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   not an edge — about 15 % more pixels to draw. After each rendered frame `glideFrame` cancels the last slide and
   starts a new one, a Web Animations `transform` on the canvas, which the compositor runs: it waits a frame period
   less half a display frame (a frame on time cancels it before it moves anything), then jumps to where the camera
-  would be a period on and slides at its speed (the camera's movement over the last rendered frame; none after
-  a jump or a zoom, or standing still) until the overscan is used up (or `GLIDE.maxMs`, 300 ms), and holds
-  there. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
+  would be a period on and slides on as the camera would move until the overscan is used up (or `GLIDE.maxMs`,
+  300 ms), and holds there. Where the camera would be is worked out ahead in 4 ms steps (since v234): the hero
+  walks its path at its speed and stops at the path's end, and the camera eases after it as `render` does
+  (`CAM_EASE_MS`), so near a stop the slide slows and stops where the real frames will stop instead of
+  overshooting and being pulled back. Standing still, there is no slide. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
   browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
   tried on the devices.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
