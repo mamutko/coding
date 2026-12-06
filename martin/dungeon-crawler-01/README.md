@@ -3104,7 +3104,12 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
-  Frames get slower with it on, since the CPU and the GPU no longer overlap. **Copy frame log** copies the
+  Frames get slower with it on, since the CPU and the GPU no longer overlap.
+  In Chromium (Chrome, Edge) a hitch also gets the browser's long animation frames in it (since v229;
+  `PerformanceObserver` `long-animation-frame`, main-thread frames over 50 ms, `FGRAPH.loaf`): `long frame: tasks
+  2, frame callbacks 3, style+layout+paint 40 (scripts 4)` — the tasks before the frame's rendering (timers,
+  events, garbage collection), the animation frame callbacks (the game's frame), then style, layout and paint (a
+  canvas drawn without the GPU is drawn here), and the time spent in scripts overall. **Copy frame log** copies the
   version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat.
   Counted in `frame` (`FGRAPH.start` before a rendered frame, `FGRAPH.end` after its painting), `paintRun`
   (`PAINT.fa`, `PAINT.ftop`) and where a piece or a tile is first drawn (`PAINT.fresh`).

@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v229 — long animation frames in the frame log (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 229`)*
+
+- Frame log (Chrome, Edge): a hitch's long frames split into tasks, the frame's callbacks, and style, layout and
+  paint.
+
 ## v228 — the frame log breaks down the browser's time (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 228`)*
+Commit: 22da799
 
 - Frame log: the time outside the game's code split into the main thread's idle time and the browser's own work,
   how late the frames started, and the vsyncs the browser dropped.
