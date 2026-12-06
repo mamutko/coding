@@ -3118,6 +3118,20 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   display frames (vsyncs) the interval spanned with how many of them the browser never called the game for
   (*dropped*: usually the GPU was not done with the frame before). In the graph the rest is split into busy (light
   grey) and idle (dark grey), and a purple mark at the foot shows dropped vsyncs.
+- **Glide on late frames** (`dbgGlide`, `DEBUG.glide`, remembered; since v231) — an experiment against the stutter
+  while the view scrolls: when a frame comes late, the browser's compositor (which puts the canvas on the screen
+  without waiting for the page's script or its drawing) slides the last picture on at the camera's speed, so the
+  view keeps moving instead of standing still for a display frame or more. The canvas is then `GLIDE.ov` (48) CSS px
+  larger than the window on each side (`OV`; `W` and `H` are the canvas's size, the window's plus the overscan,
+  `resize` places it at −OV, and `screenToIso` adds OV to a pointer's window coordinates), so a slide shows picture,
+  not an edge — about 15 % more pixels to draw. After each rendered frame `glideFrame` cancels the last slide and
+  starts a new one, a Web Animations `transform` on the canvas, which the compositor runs: it waits a frame period
+  less half a display frame (a frame on time cancels it before it moves anything), then jumps to where the camera
+  would be a period on and slides at its speed (the camera's movement between rendered frames, smoothed; none
+  after a jump or a zoom, or standing still) until the overscan is used up (or `GLIDE.maxMs`, 300 ms), and holds
+  there. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
+  browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
+  tried on the devices.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.

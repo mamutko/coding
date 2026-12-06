@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v231 — glide on late frames (2026-12-06)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 231`)*
+
+- Debug panel: **Glide on late frames**: when a frame comes late, the browser slides the last picture on at the
+  camera's speed so scrolling doesn't stop (the canvas is drawn a little larger than the window for it).
+
 ## v230 — the painting minds the GPU (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 230`)*
+Commit: d8fc8f8
 
 - The background painting measures how long the GPU takes for a frame and for each kind of painting step, and only
   paints what the GPU still has time for before the next frame; with the cap on Auto, a frame too heavy for the
