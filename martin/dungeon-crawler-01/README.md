@@ -3184,13 +3184,21 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   its context is made. Read into `SOFT` before the first canvas, it wraps `HTMLCanvasElement.prototype.getContext`
   so every 2D context asks for `willReadFrequently`, which Chromium (Chrome, Edge) draws on the CPU; other
   browsers (Safari) may ignore it. The frame log's first line says *software rendering*.
-- **Slide every in-between refresh** (`dbgGlideEvery`, `DEBUG.glideEvery`, remembered; since v241) — with Glide on
-  and the frame rate cap below the screen's rate (30 fps on a 60 Hz screen), each picture's slide starts half a
-  refresh after it is shown instead of only when the next one is late, so every refresh in between shows the last
-  picture slid on with the camera (`camAhead`, a keyframe every refresh): the view scrolls at the screen's rate
-  from the game's fewer pictures, done by the compositor, while things that move by themselves (the hero's steps,
-  monsters) change at the game's rate. Found by accident: on a PC on battery with Correct late pictures on, the
-  slides of the pictures counted late started that early and the scrolling looked as sharp as at 60 fps.
+- **Glide slides** (`dbgGlideMode`, `DEBUG.glideMode`, remembered; with Glide on) — when the slide starts:
+  - *on late frames* (`late`, as since v231): only when the next picture is due and hasn't come;
+  - *every in-between refresh* (`every`, since v241): with the frame rate cap below the screen's rate (30 fps on a
+    60 Hz screen), each picture's slide starts half a refresh after it is shown, so every refresh in between shows
+    it slid on with the camera (a keyframe every refresh): the view scrolls at the screen's rate from the game's
+    fewer pictures, while things that move by themselves (the hero's steps, monsters) change at the game's rate.
+    Found by accident: on a PC on battery with Correct late pictures on, the slides of the pictures counted late
+    started that early and the scrolling looked as sharp as at 60 fps;
+  - *by the frame's time* (`time`, since v242): the slide is pinned to the clock the frames' times come from (its
+    `startTime` set to the picture's game time, `G.camT`, plus **Glide lead** refreshes, `DEBUG.glideLead`, 1 at
+    first: the browser's usual delay before a picture shows), a keyframe every refresh, so at whatever refresh the
+    compositor shows the picture, at its time t, it is moved by where the camera is at t less where it was when the
+    picture was drawn. No guess whether a picture will be late (Correct late pictures' shifts are left out with it,
+    all but its predict mode); on time, late or held over in-between refreshes, each refresh shows the camera at its
+    own time. A wrong lead only puts the hero a refresh's walk off the camera; the scrolling stays even.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.

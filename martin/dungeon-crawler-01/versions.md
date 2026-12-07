@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v242 — Glide by the frame's time (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 242`)*
+
+- **Glide slides** is a choice: on late frames, every in-between refresh, or **by the frame's time**: the slide is
+  pinned to the clock, so whenever a picture is shown it is moved by how far the camera has gone since it was
+  drawn, late or not, with a **Glide lead** setting (the browser's usual delay, in refreshes).
+
 ## v241 — Slide every in-between refresh (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 241`)*
+Commit: 8e86391
 
 - The debug panel's **Slide every in-between refresh** (with Glide): at 30 fps on a 60 Hz screen the refresh
   between two of the game's pictures shows the last one slid on with the camera, so the view scrolls at 60 Hz.
