@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v240 — three ways to correct late pictures (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 240`)*
+
+- **Correct late pictures** is a choice: a CSS shift, a shift within the canvas itself, or the frame drawn in the
+  first place for the refresh it will likely reach.
+- A **Late margin** setting (the time kept for the browser before a refresh) and **Exaggerate the correction ×8**,
+  to see that corrections happen.
+
 ## v239 — Art as bitmaps, a debug experiment (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 239`)*
+Commit: 9478181
 
 - The debug panel's **Art as bitmaps**: houses and fences are drawn from fixed bitmaps of their pictures, to see
   whether that takes away their large GPU cost on a PC on battery.

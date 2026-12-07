@@ -3156,7 +3156,15 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   hero walks his path and the camera eases after him, as for Glide); the picture and its transform reach the
   screen together. Only the picture moves, the hero with it; the canvas gets Glide's overscan (`OV`). With Glide on
   too, the slide starts from the corrected picture (`glideFrame`'s `late`). The frame log marks such frames
-  (*shown 1 refresh late, corrected*) and its first line counts them.
+  (*shown 1 refresh late, corrected*) and its first line counts them. Since v240 it is a choice of how
+  (`DEBUG.lateFix`): **CSS shift** (the above), **Shift in the canvas** (the picture drawn onto itself, moved, at
+  the end of the frame: the same without CSS, for a copy of the screen), and **Draw for the predicted refresh**
+  (`latePredict`: from the median end of the last 9 frames, `LATEFIX.ends`, the frame's game time, camera and all
+  are run ahead to the refresh it will likely reach, the game clock with them, and nothing is moved after; the log
+  says *drawn for 1 refresh late, was 1*). **Late margin** (`DEBUG.lateMargin`, 0–12 ms, 2 at first) is the time
+  kept before a refresh for the browser's own part (with software rendering that includes handing the whole
+  picture over), and **Exaggerate the correction ×8** (`DEBUG.lateX8`) moves a corrected picture 8 times as far,
+  only to see that corrections happen.
 - **Draw one frame ahead** (`dbgAhead`, `DEBUG.ahead`, remembered; since v236) — a frame reaches the screen at the
   first display refresh after its drawing ends, so with renders around one refresh long (12–25 ms on a PC on
   battery) some frames showed one refresh after they began and some two: the hero's even steps came to the screen
