@@ -510,6 +510,7 @@
     <label title="Every canvas is drawn by the CPU instead of the GPU (willReadFrequently). The page reloads to apply it"><input type="checkbox" id="dbgSoft"> Software rendering (reloads)</label>
     <label title="Each frame is drawn into a hidden canvas and copied to the screen at the start of the next frame, so every frame reaches the screen at an even pace, however long its drawing takes (one frame later)"><input type="checkbox" id="dbgAhead"> Draw one frame ahead</label>
     <label title="A picture that will reach the screen a refresh late (its drawing ran past the refresh) is moved to where the camera will be by then"><input type="checkbox" id="dbgLateFix"> Correct late pictures</label>
+    <label title="Houses and fences are drawn from fixed bitmaps of their pictures instead of canvases (an experiment against their GPU cost)"><input type="checkbox" id="dbgArtBmp"> Art as bitmaps</label>
     <div id="dbgFps">– fps</div>
     <canvas id="dbgGraph" width="300" height="80" title="A bar a frame: update (blue), render (green), surface painting (orange), the rest (grey; red: a hitch). White on top: new surface pieces shown. Yellow line: the cap's period"></canvas>
     <pre id="dbgHitch">no hitches yet</pre><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
@@ -541,7 +542,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 238;
+const VERSION = 239;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2909,6 +2910,7 @@ function houseArt(o) {
   g.globalCompositeOperation = 'destination-out'; g.beginPath();   // the doorway
   g.moveTo(xa, base(xa) - doorH(D.h1, 0)); g.lineTo(xb, base(xb) - doorH(D.h1, 1)); g.lineTo(xb, base(xb) - doorH(D.h0, 1)); g.lineTo(xa, base(xa) - doorH(D.h0, 0)); g.fill();
   const floor = ctx.createPattern(IMG.housefloor, 'repeat');
+  artMark(walls, roof, leaf);
   return HOUSE_IMG[key] = { walls, roof, leaf, tw, floor };
 }
 // where the picture goes on screen for house o: its top-left (ox, oy) and screen px per picture px (k)
@@ -3015,6 +3017,7 @@ function houseLayer(o, A, which) {
   const img = IMG.housewall, sw = img.width, shh = img.height, [T, Bm] = HOUSE.panel, sc = 171 / shh;   // screen px per panel px up: the panel's scale on the cottage's walls, kept on taller ones
   const yF = (H - e) / sc, mid = yF - Bm - T;   // panel px from the walls' top down to the floor
   const base = new DOMMatrix([s, 0, 0, s, -X0 * s, -Y0 * s]);
+  artMark(cv);
   if (which === 'top') { g.setTransform(base); paintBeams(g, NX, NY, H, ['sw', 'se']); return (A[key] = { cv, s, X0, Y0 }); }
   for (const [side, n] of [['ne', NX], ['nw', NY]]) for (let i = 0; i < n; i++) {
     const A0 = side === 'ne' ? iso(i, 0) : iso(0, i), B0 = side === 'ne' ? iso(i + 1, 0) : iso(0, i + 1);
@@ -3216,7 +3219,7 @@ function fenceChunk(o, a, b) {
   g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s);
   for (let t = t0; t <= t1; t++) { if (!(all.has(t - 1) && all.has(t))) continue;   // (a span on both sides)
     const [sx, sy] = iso(...pt(t)), w = pw * k, h = ph * k; g.drawImage(IMG.fence, px, py, pw, ph, sx - w / 2, sy - h + 2, w, h); }
-  const [hx, hy] = iso(o.x, o.y); c = { cv, x: X0 - hx, y: Y0 - hy, s }; fb.m.set(key, c); return c;
+  const [hx, hy] = iso(o.x, o.y); c = { cv, x: X0 - hx, y: Y0 - hy, s }; fb.m.set(key, c); artMark(cv); return c;
 }
 function drawFencePiece(d) {
   const F = FENCE_ART, k = F.k, img = IMG.fence;
@@ -5629,7 +5632,7 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, glide: false, soft: false, ahead: false, lateFix: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, glide: false, soft: false, ahead: false, lateFix: false, artBmp: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
@@ -5640,6 +5643,8 @@ if (DEBUG.glide) resize();
 $('dbgGlide').addEventListener('change', e => { DEBUG.glide = e.target.checked; saveDebug(); glideFrame(0); resize(); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgGpu').checked = !!DEBUG.gpuWait;   // (FGRAPH.gpuWait)
 $('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
+$('dbgArtBmp').checked = !!DEBUG.artBmp;   // (ARTS)
+$('dbgArtBmp').addEventListener('change', e => { DEBUG.artBmp = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgLateFix').checked = !!DEBUG.lateFix;   // (LATEFIX)
 if (DEBUG.lateFix && !DEBUG.glide) resize();
 $('dbgLateFix').addEventListener('change', e => { DEBUG.lateFix = e.target.checked; saveDebug(); resize(); lateFix(0, 0); FGRAPH.hitch = []; e.target.blur(); });
@@ -8155,7 +8160,7 @@ const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
     const sum = rows.reduce((a, r) => a + r[1], 0);
     rows.push(['Rest: clearing, sorting, putting it on screen', Math.max(0, base - sum), '#333']);
     let gpu = '?'; try { const gl = document.createElement('canvas').getContext('webgl'), e = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = gl ? gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'no WebGL'; } catch (e) {}
-    const head = `${base.toFixed(1)} ms to draw a frame (the script's own part ${js.toFixed(1)} ms, the GPU's ${(base - js).toFixed(1)} ms) · canvas ${cv.width}×${cv.height} (scale ${DPR}) · v${VERSION}`;
+    const head = `${base.toFixed(1)} ms to draw a frame (the script's own part ${js.toFixed(1)} ms, the GPU's ${(base - js).toFixed(1)} ms) · canvas ${cv.width}×${cv.height} (scale ${DPR})${SOFT ? ' · software rendering' : ''}${DEBUG.artBmp ? ' · art as bitmaps' : ''} · v${VERSION}`;
     const tot = Math.max(base, sum);
     const out = $('dbgProfOut'); out.innerHTML = '';
     const c = document.createElement('canvas'), S = 150; c.width = c.height = S * 2; c.style.width = c.style.height = S + 'px';
@@ -8250,9 +8255,19 @@ function adaptRes(real, upd, ren) {
 // how many surface pieces it showed for the first time and where the hero stood, for Copy.
 // Also counted for it: canvases made (PAINT.made) and images or canvases drawn onto the screen for the first time
 // (PAINT.firstDraw), from wrappers on document.createElement and drawImage.
+// Art as bitmaps (the debug panel's switch, DEBUG.artBmp; since v239): the pictures painted once ahead and then drawn
+// every frame (a house's walls, roof, door and wall tops, the fences' chunks: artMark) are drawn onto the screen
+// from an ImageBitmap of each instead of the canvas itself (made in the background the first time; the canvas till
+// then). An experiment: on a PC on battery these few draws took most of the GPU's time (the roof, one draw, 27 ms),
+// as if the canvases were handed to the GPU anew each frame, which a bitmap (a fixed picture) should not be.
+const ARTS = new WeakSet(), ARTBMP = new WeakMap();
+function artMark(...cs) { for (const c of cs) { ARTS.add(c); ARTBMP.delete(c); } }   // (marked again after a repaint: its bitmap made anew)
 { const ce = document.createElement, di = CanvasRenderingContext2D.prototype.drawImage, seen = new WeakSet();
   document.createElement = function (tag, ...a) { if (String(tag).toLowerCase() === 'canvas') PAINT.made++; return ce.call(this, tag, ...a); };
-  CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) { if (this.canvas === cv && src && typeof src === 'object' && !seen.has(src)) { seen.add(src); PAINT.firstDraw++; } return di.call(this, src, ...a); }; }
+  CanvasRenderingContext2D.prototype.drawImage = function (src, ...a) {
+    if (DEBUG.artBmp && ARTS.has(src) && (this === ctx || this.canvas === cv)) { const b = ARTBMP.get(src);
+      if (b && b !== 1) src = b; else if (!b && window.createImageBitmap) { ARTBMP.set(src, 1); createImageBitmap(src).then(m => { if (ARTBMP.get(src) === 1) ARTBMP.set(src, m); }, () => {}); } }
+    if (this.canvas === cv && src && typeof src === 'object' && !seen.has(src)) { seen.add(src); PAINT.firstDraw++; } return di.call(this, src, ...a); }; }
 // "other" broken down (since v228): idle, the main thread's idle time (requestIdleCallback, chained while the panel
 // is open: each idle period's length; not in Safari, which has none), busy, the rest (the browser's own work on
 // the main thread: style, layout, painting the page, handing the canvas to the GPU, garbage collection, waiting on
@@ -8308,7 +8323,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
     x.fillStyle = '#ffd54f'; x.fillRect(0, H - per * sc, W, 1); x.fillRect(0, H - per * 1.5 * sc, W, 0.5);
     $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, 6).map(c => this.line(c)).join('\n') : 'no hitches yet';
   },
-  text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${DEBUG.glide ? ` · glide on (shown ${GLIDE.n} times)` : ''}${DEBUG.ahead ? ' · one frame ahead' : ''}${DEBUG.lateFix ? ` · late pictures corrected (${LATEFIX.n})` : ''}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
+  text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${DEBUG.glide ? ` · glide on (shown ${GLIDE.n} times)` : ''}${DEBUG.ahead ? ' · one frame ahead' : ''}${DEBUG.lateFix ? ` · late pictures corrected (${LATEFIX.n})` : ''}${DEBUG.artBmp ? ' · art as bitmaps' : ''}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
     '\nlast frames:\n' + this.a.slice(-60).map(c => this.line(c)).join('\n'); } };
 function frame(now) {
   requestAnimationFrame(frame);   // schedule first, so an error can never stop the loop
@@ -8376,7 +8391,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=238'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=239'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

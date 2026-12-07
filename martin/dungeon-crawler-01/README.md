@@ -3139,6 +3139,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   adds *glide shown* to a frame that came late enough for the slide to have moved (the compositor starts an
   animation at the refresh after the frame that made it, so: more than half a refresh after the frame's period;
   `glideShown`), in the graph a red-orange mark at the top, and its first line counts them.
+- **Art as bitmaps** (`dbgArtBmp`, `DEBUG.artBmp`, remembered; since v239) — an experiment: on a PC on battery with
+  the GPU on, Profile rendering by a house gave the house walls 176 ms of a 200 ms frame and the roof (a single
+  draw) 27 ms, as if those canvases went to the GPU anew each frame. With this on, the pictures painted once and
+  drawn every frame (a house's walls, roof, door and wall tops, the fences' chunks: marked by `artMark`) are drawn
+  onto the screen from an `ImageBitmap` of each (`ARTBMP`, made in the background the first time it is drawn; the
+  canvas till then), swapped in by the `drawImage` wrapper. Profile rendering's first line says *art as bitmaps*
+  (and *software rendering*).
 - **Correct late pictures** (`dbgLateFix`, `DEBUG.lateFix`, remembered; since v238) — a picture reaches the screen
   at the first refresh after the frame's work (and the browser's part) ends, so one whose work ran past the next
   refresh is shown a refresh or more late, still showing the moment it was drawn for: with drawing times around a

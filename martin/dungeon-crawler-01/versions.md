@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v239 — Art as bitmaps, a debug experiment (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 239`)*
+
+- The debug panel's **Art as bitmaps**: houses and fences are drawn from fixed bitmaps of their pictures, to see
+  whether that takes away their large GPU cost on a PC on battery.
+- Profile rendering's first line says whether software rendering and art as bitmaps are on.
+
 ## v238 — Correct late pictures (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 238`)*
+Commit: 77c1fe5
 
 - The debug panel's **Correct late pictures**: a picture whose drawing runs past the next screen refresh, and so
   reaches the screen a refresh late, is moved to where the camera will be by then, so the view keeps an even pace.
