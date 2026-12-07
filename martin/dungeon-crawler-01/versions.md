@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v241 — Slide every in-between refresh (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 241`)*
+
+- The debug panel's **Slide every in-between refresh** (with Glide): at 30 fps on a 60 Hz screen the refresh
+  between two of the game's pictures shows the last one slid on with the camera, so the view scrolls at 60 Hz.
+
 ## v240 — three ways to correct late pictures (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 240`)*
+Commit: b93a740
 
 - **Correct late pictures** is a choice: a CSS shift, a shift within the canvas itself, or the frame drawn in the
   first place for the refresh it will likely reach.

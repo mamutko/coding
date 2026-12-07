@@ -3184,6 +3184,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   its context is made. Read into `SOFT` before the first canvas, it wraps `HTMLCanvasElement.prototype.getContext`
   so every 2D context asks for `willReadFrequently`, which Chromium (Chrome, Edge) draws on the CPU; other
   browsers (Safari) may ignore it. The frame log's first line says *software rendering*.
+- **Slide every in-between refresh** (`dbgGlideEvery`, `DEBUG.glideEvery`, remembered; since v241) — with Glide on
+  and the frame rate cap below the screen's rate (30 fps on a 60 Hz screen), each picture's slide starts half a
+  refresh after it is shown instead of only when the next one is late, so every refresh in between shows the last
+  picture slid on with the camera (`camAhead`, a keyframe every refresh): the view scrolls at the screen's rate
+  from the game's fewer pictures, done by the compositor, while things that move by themselves (the hero's steps,
+  monsters) change at the game's rate. Found by accident: on a PC on battery with Correct late pictures on, the
+  slides of the pictures counted late started that early and the scrolling looked as sharp as at 60 fps.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
