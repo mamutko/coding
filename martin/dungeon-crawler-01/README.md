@@ -3148,7 +3148,10 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   posted by `FRAME_POST` through a `MessageChannel`), so the copy always makes the next refresh and every picture is
   shown a frame period after the one before. The cost: one copy of the screen a frame, and the picture comes a frame
   later. The pointer is read with the shown picture's camera (`AHEAD.showX`/`showY`, in `screenToIso`), and Glide
-  slides the shown picture (it is started right after the copy). The camera eases by the frame's time
+  slides the shown picture (it is started right after the copy). The frame log gives each frame's copy time and
+  how long after the frame's time it was done (*copy 2.1 ms, done at +3*; since v237): done later than about a
+  refresh, the picture missed its refresh. Tried on a PC on battery (v236), it did not take away the jitter at
+  30 fps and added some at 60 fps. The camera eases by the frame's time
   (`FRAME_NOW`, the `requestAnimationFrame` time) in both modes since v236, not the time `render` starts.
 - **Software rendering** (`dbgSoft`, `DEBUG.soft`, remembered; since v235) — draws every canvas on the CPU
   instead of the GPU, to compare: ticking it saves the setting and reloads the page, since a canvas chooses when

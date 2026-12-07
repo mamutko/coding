@@ -540,7 +540,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 236;
+const VERSION = 237;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -563,14 +563,15 @@ const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
 // update and render run in a task right after it (FRAME_POST), so each picture is shown a frame period after the one
 // before. The cost: a copy of the screen a frame, and the picture comes a frame later. The pointer is read with the
 // shown picture's camera (AHEAD.showX/Y: screenToIso), and Glide slides the shown picture.
-const AHEAD = { c: document.createElement('canvas'), x: null, ready: false, camX: 0, camY: 0, showX: 0, showY: 0 };
+const AHEAD = { c: document.createElement('canvas'), x: null, ready: false, camX: 0, camY: 0, showX: 0, showY: 0, ms: -1, done: 0 };
 AHEAD.x = AHEAD.c.getContext('2d');
 function aheadShow() {
   const A = AHEAD;
   if (A.c.width !== cv.width || A.c.height !== cv.height) { A.c.width = cv.width; A.c.height = cv.height; A.ready = false; }
   if (!A.ready) return false;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.globalCompositeOperation = 'copy';
-  ctx.drawImage(A.c, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  const t = performance.now(); ctx.drawImage(A.c, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  const e = performance.now(); A.ms = e - t; A.done = e - FRAME_NOW;   // (for the frame log: the copy's time, and how long after the frame's time it was done)
   A.showX = A.camX; A.showY = A.camY; return true;
 }
 const FRAME_POST = (() => { const ch = new MessageChannel(), q = []; ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
@@ -8258,8 +8259,8 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
         this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
   end(upd, ren, gpu) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
-    this.cur = { t: performance.now(), upd, ren, gpu, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
-    P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0; this.measured = false;
+    this.cur = { t: performance.now(), upd, ren, gpu, cp: AHEAD.ms, cpDone: AHEAD.done, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
+    P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0; this.measured = false; AHEAD.ms = -1;
     if ($('debug').classList.contains('hidden')) return; this.idleOn(); this.loafOn(); if (++this.n % 4) return; this.draw(); },
   other: c => Math.max(0, c.gap - c.upd - c.ren - c.paint - c.gpu),
   line(c) { const o = this.other(c), f = v => Math.round(v), idle = c.idle >= 0 ? Math.min(o, c.idle) : -1;
@@ -8267,7 +8268,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
       (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)} (` + (idle >= 0 ? `idle ${f(idle)}, busy ${f(o - idle)}, ` : '') + `late ${f(c.late)})` +
       ` · ${c.vs} vsync${c.vs > 1 ? 's' : ''}` + (c.cbs < c.vs ? `, ${c.vs - c.cbs} dropped` : '') +
       (c.loaf ? ` · long frame${c.loaf.n > 1 ? 's ' + c.loaf.n : ''}: tasks ${f(c.loaf.tasks)}, frame callbacks ${f(c.loaf.raf)}, style+layout+paint ${f(c.loaf.sl)} (scripts ${f(c.loaf.scr)})` : '') +
-      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + (c.glide ? ' · glide shown' : '') + ` · at ${c.x},${c.y}`; },
+      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + (c.glide ? ' · glide shown' : '') + (c.cp >= 0 ? ` · copy ${c.cp.toFixed(1)} ms, done at +${f(c.cpDone)}` : '') + ` · at ${c.x},${c.y}`; },
   draw() { const cv = $('dbgGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height, a = this.a, per = PAINT.div * PAINT.disp, sc = H / (per * 4);
     x.clearRect(0, 0, W, H); const bw = W / 150;
     a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, Math.max(0, v) * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
@@ -8346,7 +8347,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=236'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=237'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

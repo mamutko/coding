@@ -9,9 +9,15 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v237 — the frame log times Draw one frame ahead's copy (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 237`)*
+
+- With Draw one frame ahead on, the frame log gives each frame's copy time and when it was done.
+
 ## v236 — Draw one frame ahead; a GLIDE mark (2026-12-06)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 236`)*
+Commit: 260abd3
 
 - The debug panel's **Draw one frame ahead**: each frame is drawn into a hidden canvas and copied to the screen at
   the start of the next, so frames reach the screen at an even pace however long their drawing takes (a frame
