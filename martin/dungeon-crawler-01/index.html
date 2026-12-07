@@ -509,6 +509,7 @@
     <label title="Each frame waits for the GPU to finish drawing it, and the wait is shown as gpu: slower, for measuring only"><input type="checkbox" id="dbgGpu"> GPU wait</label>
     <label title="Every canvas is drawn by the CPU instead of the GPU (willReadFrequently). The page reloads to apply it"><input type="checkbox" id="dbgSoft"> Software rendering (reloads)</label>
     <label title="Each frame is drawn into a hidden canvas and copied to the screen at the start of the next frame, so every frame reaches the screen at an even pace, however long its drawing takes (one frame later)"><input type="checkbox" id="dbgAhead"> Draw one frame ahead</label>
+    <label title="A picture that will reach the screen a refresh late (its drawing ran past the refresh) is moved to where the camera will be by then"><input type="checkbox" id="dbgLateFix"> Correct late pictures</label>
     <div id="dbgFps">– fps</div>
     <canvas id="dbgGraph" width="300" height="80" title="A bar a frame: update (blue), render (green), surface painting (orange), the rest (grey; red: a hitch). White on top: new surface pieces shown. Yellow line: the cap's period"></canvas>
     <pre id="dbgHitch">no hitches yet</pre><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
@@ -540,7 +541,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 237;
+const VERSION = 238;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -586,7 +587,7 @@ let DPR_CAP = 2;
 const LIGHT_S = 0.5;
 function resize() {
   DPR = Math.min(DPR_CAP, window.devicePixelRatio || 1);
-  let gl = false; try { gl = DEBUG.glide; } catch (e) {}   // (the first resize comes before DEBUG is read; then again after it)
+  let gl = false; try { gl = DEBUG.glide || DEBUG.lateFix; } catch (e) {}   // (the first resize comes before DEBUG is read; then again after it)
   OV = gl ? GLIDE.ov : 0;   // (the glide's overscan: the canvas reaches OV px past each edge of the window)
   W = innerWidth + 2 * OV; H = innerHeight + 2 * OV;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
@@ -603,35 +604,59 @@ function resize() {
 // on time cancels it before it moves anything — then jumps to where the camera would be a period on and slides at
 // its speed until the overscan is used up (or GLIDE.maxMs), and holds there. Only the picture slides: the hero,
 // drawn in it, slides along until the late frame comes.
-const GLIDE = { ov: 48, maxMs: 300, anim: null, mark: null, delay: 0, t0: 0, per: 0, n: 0 };
+const GLIDE = { ov: 48, maxMs: 300, anim: null, mark: null, delay: 0, due: 0, n: 0 };
 // The debug panel's GLIDE mark (since v236) is lit by an opacity animation with the slide's own timing, so the
 // compositor lights it exactly while a slide moves the picture, even when the page's script is busy. The frame log
 // can't ask the compositor, so it works it out (glideShown, at the next rendered frame): the compositor starts an
 // animation at the display refresh after the frame that made it, so the slide moves before the next picture comes
 // when that frame comes more than half a refresh after its period.
-const glideShown = now => !!GLIDE.anim && now - GLIDE.t0 > GLIDE.per + PAINT.disp / 2;
-function glideFrame(now) {
-  if (GLIDE.anim) { GLIDE.anim.cancel(); GLIDE.anim = null; }
-  if (GLIDE.mark) { GLIDE.mark.cancel(); GLIDE.mark = null; }
-  if (!DEBUG.glide || !G || !G.hero || !cv.animate) return;
-  // where the camera will be (since v234: not the last speed carried on, which overshot when the hero stopped and the
-  // late frame then pulled the view back): the hero goes on along its path at its speed and stops at its end, and the
-  // camera eases after it as render does (CAM_EASE_MS); sampled every 4 ms, the slide's keyframes every 1/6 of it
-  const h = G.hero, z = zoomNow(), sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice();
-  let px = h.x, py = h.y, cx = G.camX, cy = G.camY;
-  const per = PAINT.div * PAINT.disp, T = GLIDE.maxMs, step = 4, t1 = per + T, keys = [];
-  for (let t = 0; t <= t1; t += step) {
+const glideShown = now => !!GLIDE.anim && now - GLIDE.due > PAINT.disp / 2;
+// where the camera will be, as screen offsets of the picture (px, at most OV) for times ts (ms after the frame's time,
+// ascending): the hero goes on along its path at its speed and stops at its end (since v234: not the last speed
+// carried on, which overshot when the hero stopped and the late frame then pulled the view back), and the camera
+// eases after it as render does (CAM_EASE_MS); simulated in 4 ms steps
+function camAhead(ts) {
+  const h = G.hero, z = zoomNow(), sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice(), out = [], step = 4;
+  let px = h.x, py = h.y, cx = G.camX, cy = G.camY, i = 0;
+  for (let t = 0; i < ts.length; t += step) {
+    while (i < ts.length && ts[i] <= t) { let dx = -(cx - G.camX) * z, dy = -(cy - G.camY) * z; const m = Math.hypot(dx, dy);
+      if (m > OV) { dx *= OV / m; dy *= OV / m; } out.push([dx, dy]); i++; }
     let left = sp * step; while (left > 0 && path.length) { const [tx, ty] = path[0], d = Math.hypot(tx - px, ty - py);
       if (d <= left) { px = tx; py = ty; left -= d; path.shift(); } else { px += (tx - px) / d * left; py += (ty - py) / d * left; left = 0; } }
     const [hx, hy] = iso(px, py), k = 1 - Math.exp(-step / CAM_EASE_MS); cx += (hx - cx) * k; cy += (hy - 46 - cy) * k;
-    if (t >= per && (t - per) % (T / 6) < step) { let dx = -(cx - G.camX) * z, dy = -(cy - G.camY) * z; const m = Math.hypot(dx, dy);
-      if (m > OV) { dx *= OV / m; dy *= OV / m; } keys.push({ transform: `translate(${dx}px, ${dy}px)` }); }
   }
-  if (keys.length < 2 || !keys.some(q => q.transform !== keys[0].transform)) return;
+  return out;
+}
+// late: how many refreshes after the usual one this picture will be shown (LATEFIX, else 0). The slide waits until
+// the next picture is due (gap after this one is shown) less half a refresh, then shows the camera from there on.
+function glideFrame(now, late = 0) {
+  if (GLIDE.anim) { GLIDE.anim.cancel(); GLIDE.anim = null; }
+  if (GLIDE.mark) { GLIDE.mark.cancel(); GLIDE.mark = null; }
+  if (!DEBUG.glide || !G || !G.hero || !cv.animate) return;
+  const disp = PAINT.disp, per = PAINT.div * disp, T = GLIDE.maxMs, gap = Math.max(per, (late + 1) * disp) - late * disp, t0 = gap + late * disp;
+  const keys = camAhead([0, 1, 2, 3, 4, 5, 6].map(j => t0 + j * T / 6)).map(([dx, dy]) => ({ transform: `translate(${dx}px, ${dy}px)` }));
+  if (!keys.some(q => q.transform !== keys[0].transform)) return;
   if (Math.abs(parseFloat(keys[keys.length - 1].transform.slice(10))) + Math.abs(parseFloat(keys[keys.length - 1].transform.split(',')[1])) < 0.5) return;   // (hardly moving: nothing to slide)
-  GLIDE.delay = per - PAINT.disp / 2; GLIDE.t0 = now; GLIDE.per = per;
+  GLIDE.delay = Math.max(0, gap - disp / 2); GLIDE.due = now + t0;
   GLIDE.anim = cv.animate(keys, { delay: GLIDE.delay, duration: T, easing: 'linear', fill: 'forwards' });
   GLIDE.mark = $('dbgGlideOn').animate([{ opacity: 1 }, { opacity: 1 }], { delay: GLIDE.delay, duration: T, fill: 'forwards' });
+}
+// Correct late pictures (the debug panel's switch, DEBUG.lateFix; since v238): a picture reaches the screen at the
+// first refresh after its drawing (and the browser's handing over) ends, so one that took longer than the time left
+// to the next refresh is shown a refresh (or more) late, still showing the moment it was drawn for: with drawing
+// times around a refresh, the hero's even steps came to the screen unevenly (the forest walk's "30 fps, uneven").
+// At the end of each rendered frame lateFix works out the refresh it will be shown at from the time its work ended
+// (LATEFIX.margin, ms, kept for the browser's own part) and sets a CSS transform on the canvas that moves the picture
+// to where the camera will be by then (camAhead); the transform and the picture reach the screen together. Only the
+// picture moves, the hero with it (the camera follows him); the overscan (OV) keeps its edges out of sight.
+const LATEFIX = { margin: 2, late: 0, n: 0 };
+function lateFix(now, tEnd) {
+  const on = DEBUG.lateFix && !DEBUG.ahead && G && G.hero;
+  const late = on ? Math.max(0, Math.floor((tEnd + LATEFIX.margin - now) / PAINT.disp)) : 0;
+  LATEFIX.late = late; if (late) LATEFIX.n++;
+  const t = late ? camAhead([late * PAINT.disp])[0] : null, v = t && Math.abs(t[0]) + Math.abs(t[1]) > 0.05 ? `translate(${t[0]}px, ${t[1]}px)` : '';
+  if (cv.style.transform !== v) cv.style.transform = v;
+  return late;
 }
 // Narrow portrait screens (phones) get the compact HUD (body.narrow); the hotbar and the equipment overlay are
 // scaled down, never up, so they fit the screen width (and the overlay the height too).
@@ -5604,7 +5629,7 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, glide: false, soft: false, ahead: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, glide: false, soft: false, ahead: false, lateFix: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
@@ -5615,6 +5640,9 @@ if (DEBUG.glide) resize();
 $('dbgGlide').addEventListener('change', e => { DEBUG.glide = e.target.checked; saveDebug(); glideFrame(0); resize(); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgGpu').checked = !!DEBUG.gpuWait;   // (FGRAPH.gpuWait)
 $('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
+$('dbgLateFix').checked = !!DEBUG.lateFix;   // (LATEFIX)
+if (DEBUG.lateFix && !DEBUG.glide) resize();
+$('dbgLateFix').addEventListener('change', e => { DEBUG.lateFix = e.target.checked; saveDebug(); resize(); lateFix(0, 0); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgAhead').checked = !!DEBUG.ahead;   // (AHEAD)
 $('dbgAhead').addEventListener('change', e => { DEBUG.ahead = e.target.checked; AHEAD.ready = false; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
 $('dbgSoft').checked = SOFT;   // (applies from the next load: see SOFT)
@@ -8259,7 +8287,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
         this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
   end(upd, ren, gpu) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
-    this.cur = { t: performance.now(), upd, ren, gpu, cp: AHEAD.ms, cpDone: AHEAD.done, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
+    this.cur = { t: performance.now(), upd, ren, gpu, cp: AHEAD.ms, cpDone: AHEAD.done, lateBy: LATEFIX.late, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
     P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0; this.measured = false; AHEAD.ms = -1;
     if ($('debug').classList.contains('hidden')) return; this.idleOn(); this.loafOn(); if (++this.n % 4) return; this.draw(); },
   other: c => Math.max(0, c.gap - c.upd - c.ren - c.paint - c.gpu),
@@ -8268,7 +8296,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
       (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)} (` + (idle >= 0 ? `idle ${f(idle)}, busy ${f(o - idle)}, ` : '') + `late ${f(c.late)})` +
       ` · ${c.vs} vsync${c.vs > 1 ? 's' : ''}` + (c.cbs < c.vs ? `, ${c.vs - c.cbs} dropped` : '') +
       (c.loaf ? ` · long frame${c.loaf.n > 1 ? 's ' + c.loaf.n : ''}: tasks ${f(c.loaf.tasks)}, frame callbacks ${f(c.loaf.raf)}, style+layout+paint ${f(c.loaf.sl)} (scripts ${f(c.loaf.scr)})` : '') +
-      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + (c.glide ? ' · glide shown' : '') + (c.cp >= 0 ? ` · copy ${c.cp.toFixed(1)} ms, done at +${f(c.cpDone)}` : '') + ` · at ${c.x},${c.y}`; },
+      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + (c.glide ? ' · glide shown' : '') + (c.lateBy ? ` · shown ${c.lateBy} refresh${c.lateBy > 1 ? 'es' : ''} late, corrected` : '') + (c.cp >= 0 ? ` · copy ${c.cp.toFixed(1)} ms, done at +${f(c.cpDone)}` : '') + ` · at ${c.x},${c.y}`; },
   draw() { const cv = $('dbgGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height, a = this.a, per = PAINT.div * PAINT.disp, sc = H / (per * 4);
     x.clearRect(0, 0, W, H); const bw = W / 150;
     a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, Math.max(0, v) * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
@@ -8280,7 +8308,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
     x.fillStyle = '#ffd54f'; x.fillRect(0, H - per * sc, W, 1); x.fillRect(0, H - per * 1.5 * sc, W, 0.5);
     $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, 6).map(c => this.line(c)).join('\n') : 'no hitches yet';
   },
-  text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${DEBUG.glide ? ` · glide on (shown ${GLIDE.n} times)` : ''}${DEBUG.ahead ? ' · one frame ahead' : ''}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
+  text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${DEBUG.glide ? ` · glide on (shown ${GLIDE.n} times)` : ''}${DEBUG.ahead ? ' · one frame ahead' : ''}${DEBUG.lateFix ? ` · late pictures corrected (${LATEFIX.n})` : ''}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
     '\nlast frames:\n' + this.a.slice(-60).map(c => this.line(c)).join('\n'); } };
 function frame(now) {
   requestAnimationFrame(frame);   // schedule first, so an error can never stop the loop
@@ -8316,7 +8344,6 @@ function frameWork(now, ahead, shown) {
       else { render(); if (DTEST.on) DTEST.draw(); }
       P.urgent = false; updateHud(); drawPortrait();
       t2 = performance.now();
-      if (!ahead) glideFrame(now);
     } catch (err) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
       if (!frame.errLogged) { frame.errLogged = true; console.error('Frame error (game continues):', err); }
@@ -8327,6 +8354,8 @@ function frameWork(now, ahead, shown) {
   adaptRes(real, Math.max(0, t1 - t0), Math.max(0, t2 - t1));
   paintControl(now, t2 - t0);
   try { if (P.jobs.length) paintRun(now + P.disp - P.margin); } catch (e) { console.error('Paint error:', e); P.jobs = []; }
+  // (last, when the frame's work is done: which refresh the picture will reach, and the slide after it)
+  if (!ahead) try { glideFrame(now, lateFix(now, performance.now())); } catch (e) { console.error(e); }
   FGRAPH.end(t1 - t0, t2 - t1, gpuMs);
   if (RPROF.on) RPROF.tick((t2 - t1 + gpuMs) / 1000, t2 - t1);   // (render and its GPU time: not the frame's length, which comes in whole screen refreshes)
   if (DTEST.on) DTEST.tick(real);
@@ -8347,7 +8376,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=237'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=238'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

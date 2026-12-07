@@ -3139,6 +3139,17 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   adds *glide shown* to a frame that came late enough for the slide to have moved (the compositor starts an
   animation at the refresh after the frame that made it, so: more than half a refresh after the frame's period;
   `glideShown`), in the graph a red-orange mark at the top, and its first line counts them.
+- **Correct late pictures** (`dbgLateFix`, `DEBUG.lateFix`, remembered; since v238) — a picture reaches the screen
+  at the first refresh after the frame's work (and the browser's part) ends, so one whose work ran past the next
+  refresh is shown a refresh or more late, still showing the moment it was drawn for: with drawing times around a
+  refresh the hero's even steps came to the screen unevenly (the jitter at 30 fps; the forest walk demo's "30 fps,
+  uneven" looks the same). With this on, `lateFix` works out at the end of each rendered frame which refresh the
+  picture will reach (from the time the frame's work ended, keeping `LATEFIX.margin`, 2 ms, for the browser) and
+  sets a CSS `transform` on the canvas that moves the picture to where the camera will be by then (`camAhead`: the
+  hero walks his path and the camera eases after him, as for Glide); the picture and its transform reach the
+  screen together. Only the picture moves, the hero with it; the canvas gets Glide's overscan (`OV`). With Glide on
+  too, the slide starts from the corrected picture (`glideFrame`'s `late`). The frame log marks such frames
+  (*shown 1 refresh late, corrected*) and its first line counts them.
 - **Draw one frame ahead** (`dbgAhead`, `DEBUG.ahead`, remembered; since v236) — a frame reaches the screen at the
   first display refresh after its drawing ends, so with renders around one refresh long (12–25 ms on a PC on
   battery) some frames showed one refresh after they began and some two: the hero's even steps came to the screen

@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v238 — Correct late pictures (2026-12-07)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 238`)*
+
+- The debug panel's **Correct late pictures**: a picture whose drawing runs past the next screen refresh, and so
+  reaches the screen a refresh late, is moved to where the camera will be by then, so the view keeps an even pace.
+- Glide's prediction of the camera is shared with it (`camAhead`), and the slide starts from the corrected picture.
+
 ## v237 — the frame log times Draw one frame ahead's copy (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 237`)*
+Commit: cf7987d
 
 - With Draw one frame ahead on, the frame log gives each frame's copy time and when it was done.
 
