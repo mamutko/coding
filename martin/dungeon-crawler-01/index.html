@@ -576,7 +576,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 255;
+const VERSION = 256;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2386,11 +2386,12 @@ function paintControl(now, work) {   // after a rendered frame: work, its own ms
   }
   if (P.lastDown !== undefined && now - P.lastDown > 4000) P.lastDown = undefined;
   if (P.div > 1 && now - P.okSince > P.hold && now - P.lastChange > P.hold) {
-    // a step faster if a rendered frame's work (its slowest 10 %) still fits a display frame, and the painting of the
+    // a step faster if a rendered frame's work (its slowest 10 %) still fits the faster rate's frame time (before v256
+    // one display frame, whatever the rate: a frame of 20 ms never let 20 fps go up to 30), and the painting of the
     // last second takes at most half the time the faster rate would leave it
     const div = P.div - 1, w = P.work.slice().sort((a, b) => a - b)[Math.floor(P.work.length * 0.9)] || 0;
     const free = (1000 / P.disp) * (P.disp - P.margin) - (1000 / (div * P.disp)) * w;
-    if (w + P.margin < P.disp && P.rate < 0.5 * free && !P.lateT.length) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
+    if (w + P.margin < div * P.disp && P.rate < 0.5 * free && !P.lateT.length) { P.div = div; P.lastChange = P.lastRaise = now; P.stepsSince = 0; }
   }
   if (P.hold > 5000 && now - P.lastChange > 30000) { P.hold = Math.max(5000, P.hold / 2); P.lastChange = now - P.hold; }   // (steady for a while: quicker again)
 }
@@ -8628,7 +8629,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=255'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=256'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

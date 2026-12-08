@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v256 — the frame rate cap goes up again (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 256`)*
+
+- The automatic frame rate cap steps up when a frame's work fits the faster rate's frame time; before, it had to
+  fit a single display frame, so with Software rendering it stayed at 20 fps although 30 fps fitted.
+
 ## v255 — the worker on the CPU (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 255`)*
+Commit: 5676172
 
 - The debug panel's **Worker draws on**: Auto (the browser's choice) or CPU, separate from Software rendering on
   the game's thread.

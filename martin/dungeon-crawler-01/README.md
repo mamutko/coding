@@ -1123,7 +1123,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       callback can start late after a long render). Three frames with misses within a second lower the frame rate a
       step; another step only after 2 s and if the misses aren't shrinking (or at once if nothing at all was
       painted for 0.7 s). After `hold` (5 s) without a miss it goes up a step again, if the faster rate would still
-      leave the painting room: a rendered frame's work (its slowest 10 %) plus the margin fits a display frame, and
+      leave the painting room: a rendered frame's work (its slowest 10 %) plus the margin fits the faster rate's frame time (a
+      display frame for 60 fps, two for 30 fps; before v256 always one display frame, so a game thread that took over
+      16 ms a frame, e.g. drawing on the CPU, stayed at 20 fps for good), and
       the last second's painting takes at most half the time the faster rate leaves. A drop within 10 s of a raise
       doubles `hold` (up to 60 s), and 30 s steady halves it again. (In headless Chromium, where a rendered frame
       takes 13-16 ms of a 60 Hz frame, walking settles at 30 fps with a handful of late frames in 20 s, where it
