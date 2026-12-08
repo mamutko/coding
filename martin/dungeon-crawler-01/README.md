@@ -3203,6 +3203,12 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat. **Clear frame log** (since v250) forgets the hitches and the
   frames so far (`FGRAPH.hitch`, `FGRAPH.a`, the count `FGRAPH.nHitch`). The hitch list's first line starts with how
   many hitches there were since the log was cleared (or a setting changed).
+  The overlay's title (since v254) shows the frame rate (`dbgFpsOn`, the last 2 s; the line below it no longer starts
+  with it), the GLIDE mark and a yellow **HITCH** lamp (`dbgHitchOn`, `FGRAPH.flash`) that flashes for half a second
+  whenever a frame comes late (each hitch the log keeps), to match the hitches with glitches on the screen; all three
+  stay in the minimized overlay. A frame's log line also lists what was done the first time since the last rendered
+  frame (`PAINT.notes`): a tree's layer cut out of the atlas (`treePart`, *crown of birch cut out 0.6 ms*) and a
+  picture sent to the ground worker (`gworkImg`, *picture 490x544 to the worker 0.5 ms*: the time to start its copy).
   **➖ Minimize** (`dbgMin`, `DEBUG.mini`, remembered; since v250), at the title's right: the overlay shrinks to the
   version and the GLIDE mark, the frame rate line, the last hitch with the count and the two frame log buttons
   (`#debug.mini`); **➕** shows it all again.

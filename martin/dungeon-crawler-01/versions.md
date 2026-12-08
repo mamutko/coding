@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v254 — HITCH lamp, frame rate in the title (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 254`)*
+
+- The debug overlay's title shows the frame rate and a yellow HITCH lamp that flashes at every hitch (also when
+  minimized).
+- The frame log notes a tree's crown or roots cut out for the first time and pictures sent to the ground worker.
+
 ## v253 — prototype: whole ground pieces and crown tiles in the worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 253`)*
+Commit: 4f9566e
 
 - The background thread now paints the whole ground (roots, shadows, flowers, house floors, the lake shore too) and
   the tree crowns' tiles: the game's own thread only prepares them.

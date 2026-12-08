@@ -118,6 +118,8 @@
 
   #debug { position: fixed; right: 14px; top: 160px; z-index: 42; pointer-events: auto; padding: 8px 12px; max-height: calc(100vh - 175px); overflow-y: auto;
     background: rgba(10, 7, 9, 0.92); border: 1px solid var(--gold-dim); font-size: 13px; color: var(--ink); }
+  #dbgFpsOn { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 4px; background: #37474f; color: #fff; font: bold 13px sans-serif; letter-spacing: 0; min-width: 52px; text-align: center; }
+  #dbgHitchOn { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 4px; background: #ffd600; color: #222; font: bold 13px sans-serif; letter-spacing: 1px; opacity: 0.12; }
   #dbgGlideOn { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 4px; background: #ff3d00; color: #fff; font: bold 13px sans-serif; letter-spacing: 1px; opacity: 0.12; }
   #debug h4 { margin: 0 0 6px; font-family: Cinzel, serif; color: var(--gold); font-size: 13px; letter-spacing: 1px; }
   #debug #dbgVer { font-family: Georgia, serif; color: var(--ink-dim); font-size: 12px; margin-left: 6px; letter-spacing: 0; }
@@ -506,7 +508,7 @@
   <div id="testBtns"><button id="scenBtn" title="Test scenarios (the sandbox)" hidden>Scenarios</button><button id="catBtn" title="The monster and item catalog (opens in a new tab)" hidden>Catalog</button></div>
   <div id="version" title="Double-click or long-press: debug overlay"></div>
 </div>
-<div id="debug" class="hidden"><h4><span id="dbgTitle">Debug (Ctrl+D)</span> <span id="dbgVer"></span> <span id="dbgGlideOn" title="Lights up while a glide slide moves the picture: the picture on screen is a slid one">GLIDE</span><button id="dbgMin" title="Minimize: just the version, the frame rate, the last hitch and the frame log's buttons">➖</button></h4>
+<div id="debug" class="hidden"><h4><span id="dbgTitle">Debug (Ctrl+D)</span> <span id="dbgVer"></span> <span id="dbgFpsOn" title="Frames a second (the last 2 s)">– fps</span> <span id="dbgGlideOn" title="Lights up while a glide slide moves the picture: the picture on screen is a slid one">GLIDE</span> <span id="dbgHitchOn" title="Flashes when a frame comes late (a hitch, as in the frame log): to match the hitches with what you see">HITCH</span><button id="dbgMin" title="Minimize: just the version, the frame rate, the last hitch and the frame log's buttons">➖</button></h4>
     <label><input type="checkbox" id="dbgPursuit"> Pursuit indicator</label>
     <label><input type="checkbox" id="dbgAutoRes"> Auto resolution</label>
     <label><input type="checkbox" id="dbgShade"> Night shade and the hero's light</label>
@@ -573,7 +575,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 253;
+const VERSION = 254;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2295,7 +2297,7 @@ const PAINT = { jobs: [], urgent: false, miss: 0, grace: 0, show: false, cost: {
   disp: 1000 / 60, deltas: [], prev: 0, lastRender: 0, div: 1, maxDiv: 1, margin: 2, kept: false, painted: 0,
   missT: [], okSince: 0, lastChange: 0, lastRaise: -1e9, hold: 5000, work: [], acc: 0, accT: 0, rate: 0, missFrames: 0, frames: 0,
   fa: 0, ftop: ['', 0], fresh: 0, hist: {}, viewWait: 0, made: 0, firstDraw: 0,
-  budget: 8, spent: 0, lateT: [], probe: null };   // (the painting's budget: see paintBudget)   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
+  budget: 8, spent: 0, lateT: [], probe: null, notes: [] };   // (notes: what was done the first time since the last rendered frame, for the frame log)   // (the painting's budget: see paintBudget)   // (for the frame graph: paint ms since the last rendered frame, its longest step, pieces shown the first time)
 // The GPU. The canvases are drawn by the GPU after the script has asked for it, so a step's own time (PAINT.cost) is
 // only its CPU part; on a slow GPU (a laptop on battery, a phone) the GPU part is the larger one, and when a frame's
 // and the steps' GPU work don't fit the frame's time the browser drops frames (hitches). v230-v232 measured the GPU
@@ -2671,7 +2673,9 @@ onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d
 function gworkImg(v) {
   let id = GWORK.imgId.get(v); if (id) return id;
   id = ++GWORK.imgN; GWORK.imgId.set(v, id);
-  GWORK.imgP.set(id, createImageBitmap(v).then(b => { if (GWORK.w) GWORK.w.postMessage({ img: id, bmp: b }, [b]); }));
+  const t = performance.now(), w = v.naturalWidth || v.width, h = v.naturalHeight || v.height;
+  const p = createImageBitmap(v); PAINT.notes.push(`picture ${w}x${h} to the worker ${(performance.now() - t).toFixed(1)} ms`);
+  GWORK.imgP.set(id, p.then(b => { if (GWORK.w) GWORK.w.postMessage({ img: id, bmp: b }, [b]); }));
   return id;
 }
 // The recorder: a stand-in for a 2D context that keeps the drawing commands (REC.ctx; transforms kept as the whole
@@ -2922,8 +2926,8 @@ let BIGTREE_LAYERS = false;
 const treeParts = new Map();
 function treePart(look, part, img, px, py, pw, ph) {
   const key = look + '|' + part; let c = treeParts.get(key); if (c) return c;
-  c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(img, px, py, pw, ph, 0, 0, pw, ph);
-  treeParts.set(key, c); return c;
+  const t = performance.now(); c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(img, px, py, pw, ph, 0, 0, pw, ph);
+  treeParts.set(key, c); PAINT.notes.push(`${part} of ${look} cut out ${(performance.now() - t).toFixed(1)} ms`); return c;
 }
 const BIGTREE_TINT = { roots: '#e05a3a', trunk: '#4a8ce0', crown: '#5ad05a' };
 function drawBigTree(o, part) {
@@ -5877,7 +5881,7 @@ $('dbgCap').addEventListener('change', e => { DEBUG.cap = +e.target.value; saveD
 $('dbgAutoRes').checked = DEBUG.autoRes;
 $('dbgAutoRes').addEventListener('change', e => {   // off: back to the full render scale at once, and it stays there
   DEBUG.autoRes = e.target.checked; saveDebug();
-  if (!DEBUG.autoRes) { DPR_CAP = 2; REFRACT = true; resize(); $('dbgFps').textContent = perfText(); }
+  if (!DEBUG.autoRes) { DPR_CAP = 2; REFRACT = true; resize(); $('dbgFps').textContent = perfText().replace(/^\d+ fps · /, ''); }
 });
 // Touch screens have no Ctrl+D: holding a finger on the minimap and one on the life orb together for 0.8 s
 // toggles the overlay too. A tap on the orb drinks no potion while the minimap is held.
@@ -8479,7 +8483,7 @@ function adaptRes(real, upd, ren) {
   // (a frame rate the cap sets is no slowness: only a frame 25 % longer than the cap's counts)
   const capped = PAINT.div * PAINT.disp / 1000 * 1.25, slow = v => avg > v && avg > capped;
   if (G && G.running && DEBUG.autoRes && slow(SLOW_REFRACT) && REFRACT) REFRACT = false;
-  if ($('dbgFps')) $('dbgFps').textContent = perfText();
+  if ($('dbgFps')) { $('dbgFps').textContent = perfText().replace(/^\d+ fps · /, ''); $('dbgFpsOn').textContent = PERF.fps + ' fps'; }
   PAINT.missFrames = PAINT.frames = 0;
   if (G && G.running && DEBUG.autoRes && slow(SLOW_FRAME) && DPR > 1) { DPR_CAP = Math.max(1, DPR - 0.25); resize(); }
 }
@@ -8534,19 +8538,22 @@ const FGRAPH = { a: [], hitch: [], nHitch: 0, cur: null, n: 0, cbN: 0, late: 0, 
       this.a.push(c); if (this.a.length > 150) this.a.shift();
       if (c.gap > c.per * 1.5 && c.gap < 1000 && G && G.running) { const t0 = P.lastRender, L = this.loaf.filter(e => e.end > t0 && e.end <= now + 1);
         if (L.length) c.loaf = L.reduce((a, e) => ({ n: a.n + 1, tasks: a.tasks + e.tasks, raf: a.raf + e.raf, sl: a.sl + e.sl, scr: a.scr + e.scr }), { n: 0, tasks: 0, raf: 0, sl: 0, scr: 0 });
-        this.hitch.unshift(c); this.nHitch++; if (this.hitch.length > 40) this.hitch.pop(); } }
+        this.hitch.unshift(c); this.nHitch++; this.flash(); if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
   end(upd, ren, gpu) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
-    this.cur = { t: performance.now(), upd, ren, gpu, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
+    this.cur = { t: performance.now(), notes: P.notes.length ? P.notes.splice(0) : null, upd, ren, gpu, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
     P.fa = 0; P.fresh = 0; P.made = 0; P.firstDraw = 0; this.measured = false;
     if ($('debug').classList.contains('hidden')) return; this.idleOn(); this.loafOn(); if (++this.n % 4) return; this.draw(); },
+  flash() {   // the HITCH lamp: lit at once, fading over half a second (by the compositor)
+    const l = $('dbgHitchOn'); if (!l || $('debug').classList.contains('hidden') || !l.animate) return;
+    l.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0.12 }], { duration: 600 }); },
   other: c => Math.max(0, c.gap - c.upd - c.ren - c.paint - c.gpu),
   line(c) { const o = this.other(c), f = v => Math.round(v), idle = c.idle >= 0 ? Math.min(o, c.idle) : -1;
     return `${(c.t / 1000).toFixed(1)}s ${f(c.gap)} ms (cap ${f(c.per)}): update ${f(c.upd)} render ${f(c.ren)}` + (DEBUG.gpuWait ? ` gpu ${f(c.gpu)}` : '') + ` paint ${f(c.paint)}` +
       (c.top[1] > 2 ? ` [${c.top[0]} ${f(c.top[1])}]` : '') + ` other ${f(o)} (` + (idle >= 0 ? `idle ${f(idle)}, busy ${f(o - idle)}, ` : '') + `late ${f(c.late)})` +
       ` · ${c.vs} vsync${c.vs > 1 ? 's' : ''}` + (c.cbs < c.vs ? `, ${c.vs - c.cbs} dropped` : '') +
       (c.loaf ? ` · long frame${c.loaf.n > 1 ? 's ' + c.loaf.n : ''}: tasks ${f(c.loaf.tasks)}, frame callbacks ${f(c.loaf.raf)}, style+layout+paint ${f(c.loaf.sl)} (scripts ${f(c.loaf.scr)})` : '') +
-      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + '' + ` · at ${c.x},${c.y}`; },
+      (c.gm ? ' · GPU measured' : '') + (c.fresh ? ` · ${c.fresh} new piece${c.fresh > 1 ? 's' : ''}` : '') + (c.made ? ` · ${c.made} canvas${c.made > 1 ? 'es' : ''} made` : '') + (c.first ? ` · ${c.first} first drawn` : '') + (c.notes ? ' · ' + c.notes.slice(0, 6).join(', ') + (c.notes.length > 6 ? ` (+${c.notes.length - 6})` : '') : '') + '' + ` · at ${c.x},${c.y}`; },
   draw() { const cv = $('dbgGraph'), x = cv.getContext('2d'), W = cv.width, H = cv.height, a = this.a, per = PAINT.div * PAINT.disp, sc = H / (per * 4);
     x.clearRect(0, 0, W, H); const bw = W / 150;
     a.forEach((c, i) => { let y = H; const bar = (v, col) => { const h = Math.min(y, Math.max(0, v) * sc); x.fillStyle = col; x.fillRect(i * bw, y - h, bw - 0.5, h); y -= h; };
@@ -8618,7 +8625,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=253'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=254'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
