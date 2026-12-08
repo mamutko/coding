@@ -3124,26 +3124,27 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   drawn at whole px (`drawCrowns`), and with the camera between px the ground and the trunks moved under the
   crowns by up to half a px, differently each frame (a fine jitter, seen once Glide made the scrolling smooth).
   `G.camDrawX`/`camDrawY` keep the camera as drawn; the slides and corrections measure from it (`camAhead`).
-- **Glide on late frames** (`dbgGlide`, `DEBUG.glide`, remembered; since v231) — an experiment against the stutter
-  while the view scrolls: when a frame comes late, the browser's compositor (which puts the canvas on the screen
-  without waiting for the page's script or its drawing) slides the last picture on at the camera's speed, so the
-  view keeps moving instead of standing still for a display frame or more. The canvas is then `GLIDE.ov` (48) CSS px
-  larger than the window on each side (`OV`; `W` and `H` are the canvas's size, the window's plus the overscan,
-  `resize` places it at −OV, and `screenToIso` adds OV to a pointer's window coordinates), so a slide shows picture,
-  not an edge — about 15 % more pixels to draw. After each rendered frame `glideFrame` cancels the last slide and
-  starts a new one, a Web Animations `transform` on the canvas, which the compositor runs: it waits a frame period
-  less half a display frame (a frame on time cancels it before it moves anything), then jumps to where the camera
-  would be a period on and slides on as the camera would move until the overscan is used up (or `GLIDE.maxMs`,
-  300 ms), and holds there. Where the camera would be is worked out ahead in 4 ms steps (since v234): the hero
-  walks its path at its speed and stops at the path's end, and the camera eases after it as `render` does
-  (`CAM_EASE_MS`), so near a stop the slide slows and stops where the real frames will stop instead of
-  overshooting and being pulled back. Standing still, there is no slide. Only the picture slides: the hero, drawn in it, slides along until the late frame comes. Whether the
-  browser shows a new frame's picture and the slide's cancel together decides whether it is smooth; it is to be
-  tried on the devices. The panel's title has a **GLIDE** mark (since v236), lit by an opacity animation with the
-  slide's own timing, so the compositor lights it just while a slide moves the picture (it flashes). The frame log
-  adds *glide shown* to a frame that came late enough for the slide to have moved (the compositor starts an
-  animation at the refresh after the frame that made it, so: more than half a refresh after the frame's period;
-  `glideShown`), in the graph a red-orange mark at the top, and its first line counts them.
+- **Glide** (`dbgGlide`, `DEBUG.slide`, remembered, on at first; since v231, in this form since v242, the only
+  form since v245) — the browser's compositor (which puts the canvas on the screen without waiting for the page's
+  script or its drawing) slides each picture on with the camera at every screen refresh until the next picture
+  comes: the view scrolls at the screen's rate however few pictures the game draws (30 or 10 fps), and a late
+  picture no longer stands still. The canvas is `GLIDE.ov` (48) CSS px larger than the window on each side (`OV`;
+  `W` and `H` are the canvas's size, the window's plus the overscan, `resize` places it at −OV, and `screenToIso`
+  adds OV to a pointer's window coordinates), so a slide shows picture, not an edge. After each rendered frame
+  `glideFrame` cancels the last slide and starts a new one, a Web Animations `transform` on the canvas with a
+  keyframe every refresh (`PAINT.disp`) for up to `GLIDE.maxMs` (300 ms), its `startTime` set to the picture's
+  game time (`G.camT`): at whatever refresh the compositor shows the picture, at its time t, it is moved by where
+  the camera is at t less where it was drawn (`G.camDrawX`/`camDrawY`). Where the camera will be is worked out
+  ahead (`camAhead`): the hero walks his path at his speed and stops at its end, and the camera eases after him
+  exactly as `render` does (`camEase`, `CAM_EASE_MS`; exact at any frame time since v244, else each new picture
+  landed off the slide at a low frame rate), so near a stop the slide slows and stops where the real frames stop.
+  Standing still, there is no slide. Only the picture slides: the hero and monsters drawn in it move with it and
+  change at the game's rate. The start is pinned to the game time itself (a later start, tried as *Glide lead*
+  before v245, froze each picture until its slide began, since the slide fills backwards). The panel's title has a
+  **GLIDE** mark (since v236), lit by an opacity animation with the slide's own timing, so the compositor lights it
+  while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
+  v245 the panel also had *Draw one frame ahead* (v236), *Correct late pictures* (v238–v240) and other slide
+  timings (v231, v241): stepping stones, removed.
 - **Art as bitmaps** (`dbgArtBmp`, `DEBUG.artBmp`, remembered; since v239) — an experiment: on a PC on battery with
   the GPU on, Profile rendering by a house gave the house walls 176 ms of a 200 ms frame and the roof (a single
   draw) 27 ms, as if those canvases went to the GPU anew each frame. With this on, the pictures painted once and
@@ -3151,65 +3152,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   onto the screen from an `ImageBitmap` of each (`ARTBMP`, made in the background the first time it is drawn; the
   canvas till then), swapped in by the `drawImage` wrapper. Profile rendering's first line says *art as bitmaps*
   (and *software rendering*).
-- **Correct late pictures** (`dbgLateFix`, `DEBUG.lateFix`, remembered; since v238) — a picture reaches the screen
-  at the first refresh after the frame's work (and the browser's part) ends, so one whose work ran past the next
-  refresh is shown a refresh or more late, still showing the moment it was drawn for: with drawing times around a
-  refresh the hero's even steps came to the screen unevenly (the jitter at 30 fps; the forest walk demo's "30 fps,
-  uneven" looks the same). With this on, `lateFix` works out at the end of each rendered frame which refresh the
-  picture will reach (from the time the frame's work ended, keeping `LATEFIX.margin`, 2 ms, for the browser) and
-  sets a CSS `transform` on the canvas that moves the picture to where the camera will be by then (`camAhead`: the
-  hero walks his path and the camera eases after him, as for Glide); the picture and its transform reach the
-  screen together. Only the picture moves, the hero with it; the canvas gets Glide's overscan (`OV`). With Glide on
-  too, the slide starts from the corrected picture (`glideFrame`'s `late`). The frame log marks such frames
-  (*shown 1 refresh late, corrected*) and its first line counts them. Since v240 it is a choice of how
-  (`DEBUG.lateFix`): **CSS shift** (the above), **Shift in the canvas** (the picture drawn onto itself, moved, at
-  the end of the frame: the same without CSS, for a copy of the screen), and **Draw for the predicted refresh**
-  (`latePredict`: from the median end of the last 9 frames, `LATEFIX.ends`, the frame's game time, camera and all
-  are run ahead to the refresh it will likely reach, the game clock with them, and nothing is moved after; the log
-  says *drawn for 1 refresh late, was 1*). **Late margin** (`DEBUG.lateMargin`, 0–12 ms, 2 at first) is the time
-  kept before a refresh for the browser's own part (with software rendering that includes handing the whole
-  picture over), and **Exaggerate the correction ×8** (`DEBUG.lateX8`) moves a corrected picture 8 times as far,
-  only to see that corrections happen.
-- **Draw one frame ahead** (`dbgAhead`, `DEBUG.ahead`, remembered; since v236) — a frame reaches the screen at the
-  first display refresh after its drawing ends, so with renders around one refresh long (12–25 ms on a PC on
-  battery) some frames showed one refresh after they began and some two: the hero's even steps came to the screen
-  unevenly, a stutter the frame log can't see. With this on, `render` draws into a hidden canvas (`AHEAD.c`; the
-  global `ctx` is pointed at it meanwhile), and the next rendered frame begins by copying it to the screen
-  (`aheadShow`, a ms or two) and ends there; the update and the render run in a task right after it (`frameWork`,
-  posted by `FRAME_POST` through a `MessageChannel`), so the copy always makes the next refresh and every picture is
-  shown a frame period after the one before. The cost: one copy of the screen a frame, and the picture comes a frame
-  later. The pointer is read with the shown picture's camera (`AHEAD.showX`/`showY`, in `screenToIso`), and Glide
-  slides the shown picture (it is started right after the copy). The frame log gives each frame's copy time and
-  how long after the frame's time it was done (*copy 2.1 ms, done at +3*; since v237): done later than about a
-  refresh, the picture missed its refresh. Tried on a PC on battery (v236), it did not take away the jitter at
-  30 fps and added some at 60 fps. The camera eases by the frame's time
-  (`FRAME_NOW`, the `requestAnimationFrame` time) in both modes since v236, not the time `render` starts.
 - **Software rendering** (`dbgSoft`, `DEBUG.soft`, remembered; since v235) — draws every canvas on the CPU
   instead of the GPU, to compare: ticking it saves the setting and reloads the page, since a canvas chooses when
   its context is made. Read into `SOFT` before the first canvas, it wraps `HTMLCanvasElement.prototype.getContext`
   so every 2D context asks for `willReadFrequently`, which Chromium (Chrome, Edge) draws on the CPU; other
   browsers (Safari) may ignore it. The frame log's first line says *software rendering*.
-- **Glide slides** (`dbgGlideMode`, `DEBUG.glideMode`, remembered; with Glide on) — when the slide starts:
-  - *on late frames* (`late`, as since v231): only when the next picture is due and hasn't come;
-  - *every in-between refresh* (`every`, since v241): with the frame rate cap below the screen's rate (30 fps on a
-    60 Hz screen), each picture's slide starts half a refresh after it is shown, so every refresh in between shows
-    it slid on with the camera (a keyframe every refresh): the view scrolls at the screen's rate from the game's
-    fewer pictures, while things that move by themselves (the hero's steps, monsters) change at the game's rate.
-    Found by accident: on a PC on battery with Correct late pictures on, the slides of the pictures counted late
-    started that early and the scrolling looked as sharp as at 60 fps;
-  - *by the frame's time* (`time`, since v242): the slide is pinned to the clock the frames' times come from (its
-    `startTime` set to the picture's game time, `G.camT`, plus **Glide lead** refreshes, `DEBUG.glideLead`, 1 at
-    first: the browser's usual delay before a picture shows), a keyframe every refresh, so at whatever refresh the
-    compositor shows the picture, at its time t, it is moved by where the camera is at t less where it was when the
-    picture was drawn. No guess whether a picture will be late (Correct late pictures' shifts are left out with it,
-    all but its predict mode); on time, late or held over in-between refreshes, each refresh shows the camera at its
-    own time. A wrong lead only puts the hero a refresh's walk off the camera; the scrolling stays even. It needs
-  the next picture's camera to be where the slide put it: since v244 the camera eases exactly as if continuously
-  while the hero walks evenly between two frames (`camEase`, in `render` and in `camAhead` alike); before, one
-  easing step a frame left it trailing the hero less the longer the frames, so at 10 fps each new picture landed
-  about 6 px ahead of the slide (measured), a jump 10 times a second. *Every in-between refresh* still leaves its
-  start to the browser and runs about half a refresh off at each new picture; *by the frame's time* has no such
-  offset.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.
