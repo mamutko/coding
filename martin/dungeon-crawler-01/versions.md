@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v258 — Walk 2× fast; warm pieces are no miss (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 258`)*
+
+- The debug panel's **Walk 2× fast**.
+- A ground piece or crown tile finished but for its warm step isn't shown as a miss any more (it was tinted red
+  although whole; a crown tile was left out until warmed).
+
 ## v257 — the worker's queue nearest first (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 257`)*
+Commit: bf56462
 
 - The ground worker takes its queue nearest first: a piece already in view unfinished, then the nearest to where
   the view will be in a second at its speed and heading (`viewAhead`; before, the queue went in the order the

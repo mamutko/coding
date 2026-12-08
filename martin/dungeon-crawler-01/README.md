@@ -1118,7 +1118,9 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     - **Not ready in time: a miss.** A piece in view without its grass is drawn as plain grass A (`groundFallback`,
       lined up with the pieces' grass, not over a lake), one without its paths or flat things as far as it got; a
       crown tile not ready is left out (or the old scale's drawn, after a zoom). With the debug panel open, missed
-      pieces are tinted red, missed crown tiles outlined in red.
+      pieces are tinted red, missed crown tiles outlined in red. A piece finished but for its `warm` step (a first
+      draw ahead of need, so the GPU has it) is no miss: in view it's drawn anyway, which warms it (`pieceWarmOnly`;
+      before v258 it was tinted red although whole, and a crown tile was left out until warmed).
     - **The frame rate cap** (`PAINT.div`): the game renders on every display frame, or every 2nd or 3rd (60, 30
       or 20 fps on a 60 Hz screen; whole divisions keep the frames evenly spaced), never below 20 fps
       (`PAINT_MIN_FPS`). A display frame it skips is all painting time, until the next rendered frame is due (its
@@ -3155,6 +3157,8 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
   v245 the panel also had *Draw one frame ahead* (v236), *Correct late pictures* (v238–v240) and other slide
   timings (v231, v241): stepping stones, removed.
+- **Walk 2× fast** (`dbgFast`, `DEBUG.fast`, remembered, off at first; since v258) — the hero walks twice as fast
+  (`walkMul`, which also takes the sandbox character viewer's `speedMul`), to walk into ground not painted yet.
 - **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; since v251,
   whole pieces and the crowns' tiles since v253) — a Web Worker paints the ground's pieces and the crowns' tiles on
   `OffscreenCanvas`es, off the game's own thread, and sends each back as an `ImageBitmap`, drawn as the piece
