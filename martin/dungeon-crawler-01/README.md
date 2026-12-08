@@ -3172,7 +3172,12 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   2, frame callbacks 3, style+layout+paint 40 (scripts 4)` — the tasks before the frame's rendering (timers,
   events, garbage collection), the animation frame callbacks (the game's frame), then style, layout and paint (a
   canvas drawn without the GPU is drawn here), and the time spent in scripts overall. **Copy frame log** copies the
-  version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat.
+  version, the browser, the frame rate line, every kept hitch and the last 60 frames, to paste into a chat. **Clear frame log** (since v250) forgets the hitches and the
+  frames so far (`FGRAPH.hitch`, `FGRAPH.a`, the count `FGRAPH.nHitch`). The hitch list's first line starts with how
+  many hitches there were since the log was cleared (or a setting changed).
+  **➖ Minimize** (`dbgMin`, `DEBUG.mini`, remembered; since v250), at the title's right: the overlay shrinks to the
+  version and the GLIDE mark, the frame rate line, the last hitch with the count and the two frame log buttons
+  (`#debug.mini`); **➕** shows it all again.
   Counted in `frame` (`FGRAPH.start` before a rendered frame, `FGRAPH.end` after its painting), `paintRun`
   (`PAINT.fa`, `PAINT.ftop`) and where a piece or a tile is first drawn (`PAINT.fresh`).
 - **Look** — the hero's look (see [Hero looks](#hero-looks)): on the title screen the selected hero's, in the game the

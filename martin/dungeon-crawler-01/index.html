@@ -125,6 +125,7 @@
   #debug #dbgMusic { margin-top: 2px; }
   #debug #dbgGraph { display: block; width: 300px; max-width: 100%; height: 80px; margin-top: 6px; background: rgba(0,0,0,0.35); }
   #debug #dbgHitch { margin: 4px 0; max-width: 300px; font-size: 10px; line-height: 1.25; color: var(--ink-dim); white-space: pre-wrap; max-height: 110px; overflow: auto; }
+  #debug #dbgCopy, #debug #dbgClear { font: 12px Georgia, serif; color: var(--ink); background: #241a14; border: 1px solid var(--gold-dim); padding: 3px 8px; cursor: pointer; letter-spacing: 0; text-transform: none; min-width: 0; }
   #debug #dbgProf, #debug #dbgDraw { margin-top: 8px; font: 12px Georgia, serif; color: var(--ink); background: #241a14; border: 1px solid var(--gold-dim); padding: 3px 8px; cursor: pointer; }
   #dbgProfOut { font-size: 12px; color: var(--ink-dim); max-width: 330px; }
   #dbgProfOut canvas { display: block; margin: 8px auto 4px; }
@@ -132,6 +133,11 @@
   #dbgProfOut i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; }
   #debug #dbgNet { margin-top: 6px; font-size: 11px; color: var(--ink-dim); max-width: 380px; line-height: 1.35; }
   #debug #dbgNet b { color: #c9b0f0; font-weight: normal; }
+  #dbgMin { float: right; margin-left: 10px; padding: 0 4px; background: none; border: none; font-size: 15px; line-height: 1; cursor: pointer; }
+  #debug.mini { max-width: 320px; }
+  #debug.mini > :not(h4):not(#dbgFps):not(#dbgHitch):not(#dbgLogBtns), #debug.mini #dbgTitle { display: none; }
+  #debug.mini #dbgHitch { max-height: 4.2em; }
+  #dbgLogBtns { display: flex; gap: 6px; }
   #debug label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
   #minimap { position: absolute; right: 14px; top: 14px; width: 220px; height: 130px; background: rgba(6,4,6,0.55);
     border: 1px solid var(--panel-edge); }
@@ -498,7 +504,7 @@
   <div id="testBtns"><button id="scenBtn" title="Test scenarios (the sandbox)" hidden>Scenarios</button><button id="catBtn" title="The monster and item catalog (opens in a new tab)" hidden>Catalog</button></div>
   <div id="version" title="Double-click or long-press: debug overlay"></div>
 </div>
-<div id="debug" class="hidden"><h4>Debug (Ctrl+D) <span id="dbgVer"></span> <span id="dbgGlideOn" title="Lights up while a glide slide moves the picture: the picture on screen is a slid one">GLIDE</span></h4>
+<div id="debug" class="hidden"><h4><span id="dbgTitle">Debug (Ctrl+D)</span> <span id="dbgVer"></span> <span id="dbgGlideOn" title="Lights up while a glide slide moves the picture: the picture on screen is a slid one">GLIDE</span><button id="dbgMin" title="Minimize: just the version, the frame rate, the last hitch and the frame log's buttons">➖</button></h4>
     <label><input type="checkbox" id="dbgPursuit"> Pursuit indicator</label>
     <label><input type="checkbox" id="dbgAutoRes"> Auto resolution</label>
     <label><input type="checkbox" id="dbgShade"> Night shade and the hero's light</label>
@@ -512,7 +518,7 @@
     <label title="Houses and fences are drawn from fixed bitmaps of their pictures instead of canvases (an experiment against their GPU cost)"><input type="checkbox" id="dbgArtBmp"> Art as bitmaps</label>
     <div id="dbgFps">– fps</div>
     <canvas id="dbgGraph" width="300" height="80" title="A bar a frame: update (blue), render (green), surface painting (orange), the rest (grey; red: a hitch). White on top: new surface pieces shown. Yellow line: the cap's period"></canvas>
-    <pre id="dbgHitch">no hitches yet</pre><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
+    <pre id="dbgHitch">no hitches yet</pre><div id="dbgLogBtns"><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button> <button id="dbgClear" title="Forget the hitches and the frames so far: the log starts afresh">Clear frame log</button></div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
  <button id="dbgDraw" title="How long one draw of each kind takes on this machine: 150 extra draws a frame of each, faint, for 2 s each (about 15 s)">Draw test</button>
     <button id="dbgProf" title="Stand still where it is slow: each layer of the picture is left out in turn for a moment and the frames timed (about 30 s)">Profile rendering</button>
     <div id="dbgProfOut"></div></div>
@@ -541,7 +547,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 249;
+const VERSION = 250;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -5610,15 +5616,15 @@ $('dbgCamPx').addEventListener('change', e => { DEBUG.camPx = e.target.checked; 
 ['glide', 'glideMode', 'glideLead', 'glideEvery', 'ahead', 'lateFix', 'lateMargin', 'lateX8'].forEach(k => delete DEBUG[k]);   // (switches of v231-v244, gone)
 $('dbgGlide').checked = glideOn(); if (WEBKIT) { $('dbgGlide').disabled = true; $('dbgGlide').parentNode.title = 'Glide is off in Safari and on the iPhone and iPad: it showed a ghost copy of the picture there'; }   // (GLIDE)
 if (glideOn()) resize();
-$('dbgGlide').addEventListener('change', e => { DEBUG.slide = e.target.checked; saveDebug(); glideFrame(0); resize(); FGRAPH.hitch = []; e.target.blur(); });
+$('dbgGlide').addEventListener('change', e => { DEBUG.slide = e.target.checked; saveDebug(); glideFrame(0); resize(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgGpu').checked = !!DEBUG.gpuWait;   // (FGRAPH.gpuWait)
-$('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
+$('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgArtBmp').checked = !!DEBUG.artBmp;   // (ARTS)
-$('dbgArtBmp').addEventListener('change', e => { DEBUG.artBmp = e.target.checked; saveDebug(); FGRAPH.hitch = []; e.target.blur(); });
+$('dbgArtBmp').addEventListener('change', e => { DEBUG.artBmp = e.target.checked; saveDebug(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgSoft').checked = SOFT;   // (applies from the next load: see SOFT)
 $('dbgSoft').addEventListener('change', e => { DEBUG.soft = e.target.checked; saveDebug(); location.reload(); });
 $('dbgPieces').value = DEBUG.pieces;   // how finished surface pieces are drawn (pieceSrc): an experiment
-$('dbgPieces').addEventListener('change', e => { DEBUG.pieces = e.target.value; saveDebug(); PIECE_POOL.clear(); FGRAPH.hitch = []; if (G && G.map && G.map.surface) surfaceBakeReset(); e.target.blur(); });
+$('dbgPieces').addEventListener('change', e => { DEBUG.pieces = e.target.value; saveDebug(); PIECE_POOL.clear(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; if (G && G.map && G.map.surface) surfaceBakeReset(); e.target.blur(); });
 ['glideBy', 'glideRun'].forEach(k => delete DEBUG[k]);   // (v247-v248's Glide runs in, gone)
 $('dbgCap').value = String(DEBUG.cap || 0);   // the frame rate cap: Auto (PAINT's own) or fixed, for testing
 $('dbgCap').addEventListener('change', e => { DEBUG.cap = +e.target.value; saveDebug(); PAINT.div = DEBUG.cap ? paintCapDiv() : 1; PAINT.lastChange = performance.now(); e.target.blur(); });
@@ -8153,6 +8159,11 @@ const RPROF = { on: false, off: new Set(), stageS: 1.6, settleS: 0.4,
   },
 };
 $('dbgProf').addEventListener('click', e => { e.target.blur(); RPROF.start(); });
+$('debug').classList.toggle('mini', !!DEBUG.mini);   // the debug overlay minimized (since v250): the version, the frame rate, the last hitch and the log's buttons
+$('dbgMin').textContent = DEBUG.mini ? '➕' : '➖';
+$('dbgMin').addEventListener('click', e => { DEBUG.mini = !DEBUG.mini; saveDebug(); $('debug').classList.toggle('mini', DEBUG.mini);
+  e.currentTarget.textContent = DEBUG.mini ? '➕' : '➖'; e.currentTarget.title = DEBUG.mini ? 'Show the whole debug overlay' : 'Minimize: just the version, the frame rate, the last hitch and the frame log\'s buttons'; e.currentTarget.blur(); FGRAPH.draw(); });
+$('dbgClear').addEventListener('click', e => { e.target.blur(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; FGRAPH.a = []; FGRAPH.draw(); });
 $('dbgCopy').addEventListener('click', e => { e.target.blur(); const t = FGRAPH.text();
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { e.target.textContent = 'Copied'; },
     () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); e.target.textContent = 'Copied'; } catch (_) {} ta.remove(); });
@@ -8259,7 +8270,7 @@ function artMark(...cs) { for (const c of cs) { ARTS.add(c); ARTBMP.delete(c); }
 // garbage collection), the animation frame callbacks (the game's frame), and style, layout and paint after them
 // (paint: recording the page and handing it over; a canvas drawn without the GPU is drawn here), plus the time in
 // scripts overall. Kept in FGRAPH.loaf and added to the hitch whose interval they end in.
-const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ric: false, probe: null, loaf: [], loafOk: null,
+const FGRAPH = { a: [], hitch: [], nHitch: 0, cur: null, n: 0, cbN: 0, late: 0, idle: 0, ric: false, probe: null, loaf: [], loafOk: null,
   loafOn() { if (this.loafOk !== null) return;
     try { new PerformanceObserver(l => { for (const e of l.getEntries()) { const st = e.startTime, end = st + e.duration, rs = e.renderStart || end, sl = e.styleAndLayoutStart || end;
         this.loaf.push({ end, tasks: Math.max(0, rs - st), raf: Math.max(0, sl - rs), sl: Math.max(0, end - sl), scr: (e.scripts || []).reduce((a, x) => a + x.duration, 0) });
@@ -8277,7 +8288,7 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
       this.a.push(c); if (this.a.length > 150) this.a.shift();
       if (c.gap > c.per * 1.5 && c.gap < 1000 && G && G.running) { const t0 = P.lastRender, L = this.loaf.filter(e => e.end > t0 && e.end <= now + 1);
         if (L.length) c.loaf = L.reduce((a, e) => ({ n: a.n + 1, tasks: a.tasks + e.tasks, raf: a.raf + e.raf, sl: a.sl + e.sl, scr: a.scr + e.scr }), { n: 0, tasks: 0, raf: 0, sl: 0, scr: 0 });
-        this.hitch.unshift(c); if (this.hitch.length > 40) this.hitch.pop(); } }
+        this.hitch.unshift(c); this.nHitch++; if (this.hitch.length > 40) this.hitch.pop(); } }
     P.fa = 0; P.ftop = ['', 0]; this.cur = null; this.cbN = 0; this.late = 0; this.idle = 0; },
   end(upd, ren, gpu) { const P = PAINT, h = G && G.hero, sv = G && G.surf;
     this.cur = { t: performance.now(), upd, ren, gpu, gm: this.measured, paint: P.fa, fresh: P.fresh, made: P.made, first: P.firstDraw, x: h ? Math.round(h.x + (sv ? sv.ox : 0)) : 0, y: h ? Math.round(h.y + (sv ? sv.oy : 0)) : 0 };
@@ -8298,7 +8309,8 @@ const FGRAPH = { a: [], hitch: [], cur: null, n: 0, cbN: 0, late: 0, idle: 0, ri
       if (c.cbs < c.vs) { x.fillStyle = '#c050ff'; x.fillRect(i * bw, H - 3, bw - 0.5, 3); }
       if (c.fresh) { x.fillStyle = '#fff'; x.fillRect(i * bw, 0, bw - 0.5, 3); } });
     x.fillStyle = '#ffd54f'; x.fillRect(0, H - per * sc, W, 1); x.fillRect(0, H - per * 1.5 * sc, W, 0.5);
-    $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, 6).map(c => this.line(c)).join('\n') : 'no hitches yet';
+    // (the hitches, newest first, the first line led by how many there were since the log was cleared; minimized just that line)
+    $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, DEBUG.mini ? 1 : 6).map((c, i) => (i ? '' : this.nHitch + ' hitch' + (this.nHitch > 1 ? 'es' : '') + ', last: ') + this.line(c)).join('\n') : 'no hitches yet';
   },
   text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${glideOn() ? '' : WEBKIT ? ' · glide off (WebKit)' : ' · glide off'}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
     '\nlast frames:\n' + this.a.slice(-60).map(c => this.line(c)).join('\n'); } };
@@ -8359,7 +8371,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=249'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=250'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v250 — a small debug overlay (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 250`)*
+
+- The debug overlay's ➖ button minimizes it to the version, the frame rate, the last hitch (led by how many there
+  were) and the frame log's buttons; ➕ brings it all back.
+- **Clear frame log** starts the frame log afresh.
+
 ## v249 — no Glide on the iPhone (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 249`)*
+Commit: f62af9a
 
 - Glide is off in Safari and on the iPhone and iPad (it showed a ghost copy of the picture there); elsewhere it is
   as in v245 again: v246's anchor and v247–v248's *Glide runs in* are removed.
