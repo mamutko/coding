@@ -1861,7 +1861,13 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
   first `setElev(map, x0, y0, x1, y1, e)`; a level without it, the dungeon and the Rift, is flat and every check
   returns 0 at once) and its **ramps** in `map.ramp` (tile index → `[axis, u0, u1, e0, e1]`, `setRamp`): the height
   is `e0` up to the share `u0` of the tile along the axis, `e1` from `u1`, and straight between, so steps or a slope
-  are a smooth climb. What stands on a raised floor is drawn that much higher (`drawDl`, by `dlElev`: characters
+  are a smooth climb. **Mounds** (since v260; `map.mound`: tile index → the shapes reaching it, `addMound`,
+  `moundAt`) are heights that don't follow whole tiles; the floor is the highest of the tile's own height and its
+  mounds'. The surface window has them (`surfaceMounds`, sizes and heights in `MOUND`), the ground's picture unchanged:
+  each big tree's roots (a gentle dome, 6 px × the tree's scale at the trunk, 1.8 tiles × its scale across), the
+  portal's platform (a half ellipse in front of the arch's base line, 3.6 tiles across and 4.2 forward, in three
+  steps of 13 px at 1, 0.88 and 0.76 of it, each edge eased) and the crypt's steps (a slope in front of its door,
+  27 px at the wall down to 0 1.1 tiles out, from 1.6 to 3.4 tiles along its front). What stands on a raised floor is drawn that much higher (`drawDl`, by `dlElev`: characters
   and their shadows, swings and effects, items, props, arrows, fire), with its click box, its life bar, floating
   numbers, floor item labels and light (`isoE`, the lighting's `toDev`). A click is traced to the floor it lands
   on (`isoToFloor`: the ground point, then the raised floor there, three times over), so clicking a spot on a

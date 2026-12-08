@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v260 — the floor rises over roots, the portal's platform and the crypt's steps (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 260`)*
+
+- Floor elevation mounds on the surface: a slight rise over each big tree's roots, the portal's stepped platform,
+  the crypt's steps (characters and things standing there drawn that much higher; the ground's picture unchanged).
+
 ## v259 — Night shade by default off on the surface (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 259`)*
+Commit: d412988
 
 - The debug panel's **Night shade and the hero's light** is a choice: Default (off on the surface, on below), On or
   Off. The setting saved before is reset to Default.
