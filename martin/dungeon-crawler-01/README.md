@@ -3155,7 +3155,7 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
   v245 the panel also had *Draw one frame ahead* (v236), *Correct late pictures* (v238–v240) and other slide
   timings (v231, v241): stepping stones, removed.
-- **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; a prototype since v251,
+- **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; since v251,
   whole pieces and the crowns' tiles since v253) — a Web Worker paints the ground's pieces and the crowns' tiles on
   `OffscreenCanvas`es, off the game's own thread, and sends each back as an `ImageBitmap`, drawn as the piece
   (`e.bmp`); all that is left on the game's thread is a piece's preparation and its `warm` step (`GWORK`, `gworkOn`).

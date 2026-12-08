@@ -9,7 +9,7 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v257 — the worker's queue nearest first (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v257 — the worker's queue nearest first (2026-12-08)
 
 Commit: *(the next version records it; until then, the latest commit that set `VERSION = 257`)*
 
@@ -19,21 +19,21 @@ Commit: *(the next version records it; until then, the latest commit that set `V
 - With the worker painting, late frames lower the automatic frame rate cap on their own (before, only once the
   game thread's painting budget was down to its least, which it never is when the worker paints).
 
-## v256 — the frame rate cap goes up again (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v256 — the frame rate cap goes up again (2026-12-08)
 
 Commit: 2fed86b
 
 - The automatic frame rate cap steps up when a frame's work fits the faster rate's frame time; before, it had to
   fit a single display frame, so with Software rendering it stayed at 20 fps although 30 fps fitted.
 
-## v255 — the worker on the CPU (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v255 — the worker on the CPU (2026-12-08)
 
 Commit: 5676172
 
 - The debug panel's **Worker draws on**: Auto (the browser's choice) or CPU, separate from Software rendering on
   the game's thread.
 
-## v254 — HITCH lamp, frame rate in the title (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v254 — HITCH lamp, frame rate in the title (2026-12-08)
 
 Commit: 7fff500
 
@@ -41,20 +41,20 @@ Commit: 7fff500
   minimized).
 - The frame log notes a tree's crown or roots cut out for the first time and pictures sent to the ground worker.
 
-## v253 — prototype: whole ground pieces and crown tiles in the worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v253 — whole ground pieces and crown tiles in the worker (2026-12-08)
 
 Commit: 4f9566e
 
 - The background thread now paints the whole ground (roots, shadows, flowers, house floors, the lake shore too) and
   the tree crowns' tiles: the game's own thread only prepares them.
 
-## v252 — prototype: a lamp for the ground worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v252 — a lamp for the ground worker (2026-12-08)
 
 Commit: 8a69cf6
 
 - A green ON / red OFF lamp by **Paint the ground in a worker** shows whether the worker really paints.
 
-## v251 — prototype: the ground painted in a worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v251 — the ground painted in a worker (2026-12-08)
 
 Commit: 5dc1428
 
