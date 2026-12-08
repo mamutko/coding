@@ -90,7 +90,9 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
       cleave for axes or longer range for bows). Shown in the equipment screen and the hero card; saved.
     - **Earning it** — by using the weapon (hits and kills with that type give mastery experience), and by
       **training**: in the village, or with NPC *masters* met in the game (Garrick the Hunter could teach the
-      bow), perhaps for gold and only up to the master's own level.
+      bow), perhaps for gold and only up to the master's own level. A **twinblade master** in the village
+      (asked 2026-12-08): twinblades are deliberately weak untrained since v261 (about 70 % of an axe's damage),
+      and training with the master is what makes them good weapons.
     - **Open questions:** how much a level matters (a novice with a good weapon vs a master with a poor one);
       whether a novice suffers a penalty or just lacks the bonuses; how mastery fits with hero levels and the
       balance simulation (`tools/simulation`).

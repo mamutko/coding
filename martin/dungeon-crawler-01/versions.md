@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v261 — twinblades weakened (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 261`)*
+
+- Twinblades are a weak choice: Twinblade 7–12, Dervish Blade 15–25, Moonsteel Twinblade 19–31 (about 70 % of an
+  axe's damage of their depth; they were the hardest hitting weapons of their depth). Those already found are
+  weakened too. Weapon mastery with a twinblade master is to make them good later (`todo.md`).
+
 ## v260 — the floor rises over roots, the portal's platform and the crypt's steps (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 260`)*
+Commit: c965752
 
 - Floor elevation mounds on the surface: a slight rise over each big tree's roots, the portal's stepped platform,
   the crypt's steps (characters and things standing there drawn that much higher; the ground's picture unchanged).
