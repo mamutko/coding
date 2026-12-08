@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v249 — no Glide on the iPhone (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 249`)*
+
+- Glide is off in Safari and on the iPhone and iPad (it showed a ghost copy of the picture there); elsewhere it is
+  as in v245 again: v246's anchor and v247–v248's *Glide runs in* are removed.
+- Kept from v246: the slide follows the camera exactly (no more uneven 4.5 / 3.0 px steps at 30 fps).
+
 ## v248 — no ghost image on the iPhone (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 248`)*
+Commit: 37a036a
 
 - Fixed: on the iPhone (and in Safari) walking at 30 fps showed a ghost copy of the picture: Glide now runs in the
   game's script there (the debug panel's **Glide runs in**, *Auto* at first), and in the compositor elsewhere.

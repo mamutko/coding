@@ -3139,26 +3139,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   exactly as `render` does (`camEase`, `CAM_EASE_MS`; exact at any frame time since v244, else each new picture
   landed off the slide at a low frame rate), so near a stop the slide slows and stops where the real frames stop.
   Only the picture slides: the hero and monsters drawn in it move with it and change at the game's rate.
-  **Anchor** (since v246): the picture is drawn from an anchor (`G.camDrawX`/`camDrawY`), not from the camera, and
-  the slide carries the camera's whole move from it. `glideAnchor` (in `render`) keeps the anchor while the camera
-  stays within the overscan of it for the next `GLIDE.keep` (300) ms, else sets it ahead of the camera the way it
-  goes, by up to 0.8 of the overscan (a new anchor about every 77 CSS px of walking). `glideFrame` keeps the running
-  slide (`GLIDE.ms`, 1.5 s of keyframes) while it shows the same, within 0.2 px, as the new prediction; a new picture
-  then changes only the hero and what moves by itself. A new slide starts only at a new anchor or when the camera's
-  course changes (a new path, a stop, a zoom), and standing still the last one holds its end. This was needed for
-  Safari on the iPhone, which now and then shows a new picture and a new slide at different refreshes: with a new
-  slide for every picture drawn from the camera (v242–v245), the picture was a refresh's walk off every other
-  refresh at 30 fps (a ghost image) and now and then at 10 fps (a jump back). `camAhead` also lands exactly on each
-  refresh's time since v246 (it used to round up to its 4 ms step, so each slide ran a little ahead: at 30 fps
-  4.5 and 3.0 px steps in turn instead of 3.75). Re-centring the surface map moves the anchor with the world.
-  **Glide runs in** (`dbgGlideBy`, `DEBUG.glideRun`, remembered; since v247): *Auto* (`auto`, at first, since v248:
-  the script in WebKit, i.e. Safari and every browser on the iPhone and iPad, `WEBKIT`; the compositor elsewhere),
-  *the compositor* (`comp`: the Web Animation above) or *the game's script* (`script`): then no animation is made, and at every refresh, the ones
-  the frame rate cap skips too, `glideTick` sets the canvas's `transform` to the slide's place at the refresh's time
-  (the same keyframes, `GLIDE.offs`), so a picture and its place always change in the same screen update. Made
-  because on the iPhone v246 still showed the ghost image at 30 fps with the compositor's slide; the script's slide
-  can't move the picture while a long frame keeps the script busy. The GLIDE mark is then lit by `glideTick`. On the
-  iPhone the ghost was gone with it, hence Auto. The start is pinned to the game time itself (a later start, tried as *Glide lead*
+  Never in WebKit (`WEBKIT`, `glideOn()`; since v249): Safari, and every browser on the iPhone and iPad (they all
+  use WebKit). There the picture showed a ghost copy at 30 fps (the slid refreshes and the redrawn ones a little
+  apart) and jumped back now and then at 10 fps; drawing from a fixed anchor with one slide kept running (v246) did
+  not help, and moving the canvas from the script at every refresh (v247–v248's *Glide runs in*) cured it but was
+  dropped as not worth the code. The checkbox is greyed out there and the frame log says *glide off (WebKit)*.
+  `camAhead` lands exactly on each refresh's time since v246 (it used to round up to its 4 ms step, so each slide
+  ran a little ahead: at 30 fps 4.5 and 3.0 px steps in turn instead of 3.75). The start is pinned to the game time itself (a later start, tried as *Glide lead*
   before v245, froze each picture until its slide began, since the slide fills backwards). The panel's title has a
   **GLIDE** mark (since v236), lit by an opacity animation with the slide's own timing, so the compositor lights it
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
