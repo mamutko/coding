@@ -9,9 +9,15 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v252 — prototype: a lamp for the ground worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 252`)*
+
+- A green ON / red OFF lamp by **Paint the ground in a worker** shows whether the worker really paints.
+
 ## v251 — prototype: the ground painted in a worker (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 251`)*
+Commit: 5dc1428
 
 - A background thread paints the ground's grass and paths, so the game's own thread has less to do while you walk
   (the debug panel's **Paint the ground in a worker**, on at first). A prototype, not on `main`.

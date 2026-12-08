@@ -3162,7 +3162,9 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   A jump (`PAINT.urgent`), a browser without `OffscreenCanvas` or a failing worker paints on the main thread as
   before. Measured in headless Chromium walking along a path: the main thread's painting went from 43–50 to 14–26 ms a
   second, its longest step from 7 to 2.5 ms; the worker takes about 15 ms a piece. The pictures match (differences of
-  a level or two in the filtering). The frame log's first line says how many pieces the worker painted and its time.
+  a level or two in the filtering). The frame log's first line says how many pieces the worker painted and its time. A lamp by the switch (`dbgWorkerLamp`, `gworkLamp`; since
+  v252) is green (ON) while the worker paints and red (OFF) when it doesn't: switched off, not started yet, or failed
+  (its tooltip says which).
 - **Art as bitmaps** (`dbgArtBmp`, `DEBUG.artBmp`, remembered; since v239) — an experiment: on a PC on battery with
   the GPU on, Profile rendering by a house gave the house walls 176 ms of a 200 ms frame and the roof (a single
   draw) 27 ms, as if those canvases went to the GPU anew each frame. With this on, the pictures painted once and

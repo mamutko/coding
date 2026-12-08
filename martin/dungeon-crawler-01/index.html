@@ -138,6 +138,8 @@
   #debug.mini > :not(h4):not(#dbgFps):not(#dbgHitch):not(#dbgLogBtns), #debug.mini #dbgTitle { display: none; }
   #debug.mini #dbgHitch { max-height: 4.2em; }
   #dbgLogBtns { display: flex; gap: 6px; }
+  #dbgWorkerLamp { display: inline-block; padding: 0 6px; border-radius: 4px; font: bold 11px sans-serif; color: #fff; background: #c62828; }
+  #dbgWorkerLamp.on { background: #2e7d32; }
   #debug label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
   #minimap { position: absolute; right: 14px; top: 14px; width: 220px; height: 130px; background: rgba(6,4,6,0.55);
     border: 1px solid var(--panel-edge); }
@@ -516,7 +518,7 @@
     <label title="Each frame waits for the GPU to finish drawing it, and the wait is shown as gpu: slower, for measuring only"><input type="checkbox" id="dbgGpu"> GPU wait</label>
     <label title="Every canvas is drawn by the CPU instead of the GPU (willReadFrequently). The page reloads to apply it"><input type="checkbox" id="dbgSoft"> Software rendering (reloads)</label>
     <label title="Houses and fences are drawn from fixed bitmaps of their pictures instead of canvases (an experiment against their GPU cost)"><input type="checkbox" id="dbgArtBmp"> Art as bitmaps</label>
-    <label title="A background thread (a Web Worker) paints the ground's grass and paths, instead of the game's own thread between frames"><input type="checkbox" id="dbgWorker"> Paint the ground in a worker</label>
+    <label title="A background thread (a Web Worker) paints the ground's grass and paths, instead of the game's own thread between frames"><input type="checkbox" id="dbgWorker"> Paint the ground in a worker <span id="dbgWorkerLamp">OFF</span></label>
     <div id="dbgFps">– fps</div>
     <canvas id="dbgGraph" width="300" height="80" title="A bar a frame: update (blue), render (green), surface painting (orange), the rest (grey; red: a hitch). White on top: new surface pieces shown. Yellow line: the cap's period"></canvas>
     <pre id="dbgHitch">no hitches yet</pre><div id="dbgLogBtns"><button id="dbgCopy" title="Copy the hitches and the last frames, to paste into the chat">Copy frame log</button> <button id="dbgClear" title="Forget the hitches and the frames so far: the log starts afresh">Clear frame log</button></div><div id="dbgMusic">music: –</div><div id="dbgNet" style="display:none"></div>
@@ -548,7 +550,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 251;
+const VERSION = 252;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2598,6 +2600,12 @@ function pathsNearSegs(x0, x1, y0, y1) {   // the paths near a piece, each cut d
 // fails, the main thread paints as before (GWORK.ok false). A piece waiting for the worker has no steps but e.wait
 // (pieceBusy: not finished). A jump (PAINT.urgent: the view painted at once) paints on the main thread.
 const GWORK = { w: null, ok: null, ready: false, q: [], busy: 0, max: 2, jobs: new Map(), id: 0, ms: [], n: 0, err: '' };
+function gworkLamp() {   // the debug panel's lamp by the switch: green while the worker paints, red when it doesn't (off, not ready, failed)
+  const l = $('dbgWorkerLamp'); if (!l) return; const on = !!(DEBUG.worker && GWORK.ok && GWORK.ready);
+  l.classList.toggle('on', on); l.textContent = on ? 'ON' : 'OFF';
+  l.title = on ? `The worker paints the ground (${GWORK.n} pieces so far)` : !DEBUG.worker ? 'Switched off: the ground is painted on the game\'s thread'
+    : GWORK.ok === false ? 'The worker failed (' + GWORK.err + '): the ground is painted on the game\'s thread' : 'Not started yet (it starts with the first piece of ground on the surface)';
+}
 function gworkText() { if (!DEBUG.worker) return ' · ground on the main thread'; if (GWORK.ok === false) return ' · ground worker failed (' + GWORK.err + ')';
   const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker: ${GWORK.n} pieces` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : ''); }
 const pieceBusy = e => e.steps.length > 0 || !!e.wait;
@@ -5736,7 +5744,7 @@ $('dbgGlide').addEventListener('change', e => { DEBUG.slide = e.target.checked; 
 $('dbgGpu').checked = !!DEBUG.gpuWait;   // (FGRAPH.gpuWait)
 $('dbgGpu').addEventListener('change', e => { DEBUG.gpuWait = e.target.checked; saveDebug(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgWorker').checked = !!DEBUG.worker;   // (GWORK)
-$('dbgWorker').addEventListener('change', e => { DEBUG.worker = e.target.checked; saveDebug(); surfaceBakeReset(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
+$('dbgWorker').addEventListener('change', e => { DEBUG.worker = e.target.checked; saveDebug(); surfaceBakeReset(); gworkLamp(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgArtBmp').checked = !!DEBUG.artBmp;   // (ARTS)
 $('dbgArtBmp').addEventListener('change', e => { DEBUG.artBmp = e.target.checked; saveDebug(); FGRAPH.hitch = []; FGRAPH.nHitch = 0; e.target.blur(); });
 $('dbgSoft').checked = SOFT;   // (applies from the next load: see SOFT)
@@ -8428,6 +8436,7 @@ const FGRAPH = { a: [], hitch: [], nHitch: 0, cur: null, n: 0, cbN: 0, late: 0, 
       if (c.fresh) { x.fillStyle = '#fff'; x.fillRect(i * bw, 0, bw - 0.5, 3); } });
     x.fillStyle = '#ffd54f'; x.fillRect(0, H - per * sc, W, 1); x.fillRect(0, H - per * 1.5 * sc, W, 0.5);
     // (the hitches, newest first, the first line led by how many there were since the log was cleared; minimized just that line)
+    gworkLamp();
     $('dbgHitch').textContent = this.hitch.length ? this.hitch.slice(0, DEBUG.mini ? 1 : 6).map((c, i) => (i ? '' : this.nHitch + ' hitch' + (this.nHitch > 1 ? 'es' : '') + ', last: ') + this.line(c)).join('\n') : 'no hitches yet';
   },
   text() { return `v${VERSION} · pieces: ${DEBUG.pieces}${glideOn() ? '' : WEBKIT ? ' · glide off (WebKit)' : ' · glide off'}${gworkText()}${DEBUG.gpuWait ? ' · GPU wait on' : ''}${SOFT ? ' · software rendering' : ''} · idle ${window.requestIdleCallback ? 'measured' : 'not measured (no requestIdleCallback)'} · long frames ${this.loafOk ? 'measured' : 'not measured'} · ${navigator.userAgent}\n${perfText()}\nhitches, newest first:\n` + this.hitch.map(c => this.line(c)).join('\n') +
@@ -8489,7 +8498,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=251'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=252'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
