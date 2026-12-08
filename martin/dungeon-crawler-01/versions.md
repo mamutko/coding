@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v255 — the worker on the CPU (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 255`)*
+
+- The debug panel's **Worker draws on**: Auto (the browser's choice) or CPU, separate from Software rendering on
+  the game's thread.
+
 ## v254 — HITCH lamp, frame rate in the title (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 254`)*
+Commit: 7fff500
 
 - The debug overlay's title shows the frame rate and a yellow HITCH lamp that flashes at every hitch (also when
   minimized).

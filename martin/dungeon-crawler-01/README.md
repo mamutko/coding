@@ -3176,6 +3176,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
     atlas the first time); the worker takes about 10 ms a piece or tile. The pictures match: crown tiles exactly,
     ground pieces within a level or two of filtering. Where the graphics card's share of a new piece goes (the
     bitmap's first draw) is to be seen on the devices.
+  - **Worker draws on** (`dbgWorkerCpu`, `DEBUG.workerCpu`, remembered; since v255): *Auto (browser)* leaves the
+    worker's canvases to the browser (the GPU, normally, with hardware acceleration on), *CPU* asks for the CPU
+    (`willReadFrequently`, sent with each job as `d.cpu`), as **Software rendering** does on the game's thread, which
+    doesn't reach the worker. A picture made on one side and drawn on the other crosses between the GPU and memory
+    once (a CPU piece is uploaded at its first draw on a GPU screen). Changing it paints the ground again.
   - The frame log's first line says how many pieces and tiles the worker painted and its time. A lamp by the switch
     (`dbgWorkerLamp`, `gworkLamp`; since v252) is green (ON) while the worker paints and red (OFF) when it doesn't:
     switched off, not started yet, or failed (its tooltip says which).
