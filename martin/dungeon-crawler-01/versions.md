@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v244 — the camera eases the same at any frame rate (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 244`)*
+
+- Fixed: at a low frame rate cap the scrolling jumped with Glide: the camera trailed the hero less the longer the
+  frames, so each new picture landed ahead of where the slide had carried the last one (about 6 px at 10 fps). It
+  now eases exactly the same whatever the frame times.
+
 ## v243 — the camera on whole pixels (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 243`)*
+Commit: d930361
 
 - Fixed: a fine jitter between the tree crowns and the ground: the camera is now on whole screen pixels, like the
   crowns' layer, so every layer moves together (the debug panel's **Camera on whole pixels**, on).

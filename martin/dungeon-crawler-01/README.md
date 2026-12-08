@@ -3203,7 +3203,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
     compositor shows the picture, at its time t, it is moved by where the camera is at t less where it was when the
     picture was drawn. No guess whether a picture will be late (Correct late pictures' shifts are left out with it,
     all but its predict mode); on time, late or held over in-between refreshes, each refresh shows the camera at its
-    own time. A wrong lead only puts the hero a refresh's walk off the camera; the scrolling stays even.
+    own time. A wrong lead only puts the hero a refresh's walk off the camera; the scrolling stays even. It needs
+  the next picture's camera to be where the slide put it: since v244 the camera eases exactly as if continuously
+  while the hero walks evenly between two frames (`camEase`, in `render` and in `camAhead` alike); before, one
+  easing step a frame left it trailing the hero less the longer the frames, so at 10 fps each new picture landed
+  about 6 px ahead of the slide (measured), a jump 10 times a second. *Every in-between refresh* still leaves its
+  start to the browser and runs about half a refresh off at each new picture; *by the frame's time* has no such
+  offset.
 - **GPU wait** (`dbgGpu`, `DEBUG.gpuWait`, remembered; since v228) — for measuring only: every rendered frame then
   waits for the GPU to finish drawing it (a 1-pixel read of the screen into a small canvas, `FGRAPH.gpuWait`) and
   the wait shows as **gpu** in the frame log (cyan in the graph): about how much drawing the GPU still had to do.

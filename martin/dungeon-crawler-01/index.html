@@ -547,7 +547,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 243;
+const VERSION = 244;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -623,13 +623,13 @@ const glideShown = now => !!GLIDE.anim && now - GLIDE.due > PAINT.disp / 2;
 // eases after it as render does (CAM_EASE_MS); simulated in 4 ms steps
 function camAhead(ts) {
   const h = G.hero, z = zoomNow(), sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice(), out = [], step = 4;
-  let px = h.x, py = h.y, cx = G.camX, cy = G.camY, i = 0;
+  let px = h.x, py = h.y, cx = G.camX, cy = G.camY, i = 0, [ax, ay] = iso(px, py);
   for (let t = 0; i < ts.length; t += step) {
     while (i < ts.length && ts[i] <= t) { let dx = -(cx - (G.camDrawX ?? G.camX)) * z, dy = -(cy - (G.camDrawY ?? G.camY)) * z; const m = Math.hypot(dx, dy);
       if (m > OV) { dx *= OV / m; dy *= OV / m; } out.push([dx, dy]); i++; }
     let left = sp * step; while (left > 0 && path.length) { const [tx, ty] = path[0], d = Math.hypot(tx - px, ty - py);
       if (d <= left) { px = tx; py = ty; left -= d; path.shift(); } else { px += (tx - px) / d * left; py += (ty - py) / d * left; left = 0; } }
-    const [hx, hy] = iso(px, py), k = 1 - Math.exp(-step / CAM_EASE_MS); cx += (hx - cx) * k; cy += (hy - 46 - cy) * k;
+    const [hx, hy] = iso(px, py); cx = camEase(cx, ax, hx, step); cy = camEase(cy, ay - 46, hy - 46, step); ax = hx; ay = hy;   // (as render)
   }
   return out;
 }
@@ -2287,7 +2287,7 @@ function shiftSurface() {
   for (const p of G.proj) { mv(p); if (p.x0 != null) { p.x0 -= dx; p.y0 -= dy; p.tx -= dx; p.ty -= dy; } }
   for (const f of G.fires) { mv(f); for (const q of f.parts) mv(q); }
   for (const f of G.fx) mv(f); for (const t of G.texts) mv(t); for (const m of G.monsters) mv(m);
-  const [ix, iy] = iso(dx, dy); G.camX -= ix; G.camY -= iy;
+  const [ix, iy] = iso(dx, dy); G.camX -= ix; G.camY -= iy; if (G.camHX != null) { G.camHX -= ix; G.camHY -= iy; }
   if (MK.o) closeMarket();
   buildSurfaceWindow();
   sv.items = sv.items.filter(fi => !G.items.includes(fi));
@@ -6893,6 +6893,8 @@ function drawDl1(d) {
   else drawProj(d.p);
 }
 const CAM_EASE_MS = 58;
+// the camera c easing (CAM_EASE_MS) after a target that moved evenly from a to b in h ms: exact, for any h
+function camEase(c, a, b, h) { if (!(h > 0)) return c; const e = Math.exp(-h / CAM_EASE_MS), v = (b - a) / h * CAM_EASE_MS; return b - v + (c - a + v) * e; }
 function render() {
   const h = G.hero, m = G.map, z = zoomNow();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -6901,8 +6903,13 @@ function render() {
   // the camera eases after the hero: 1 - e^(-dt / 58 ms) of the way a frame (a quarter at 60 fps), by the time since
   // the last frame (until v233 a quarter every frame, however long it was: a late frame left the hero ahead of the
   // camera and a fast one let it catch up, a shake at every uneven frame)
-  const cn = FRAME_NOW || performance.now(), cdt = G.camT ? Math.min(250, cn - G.camT) : 1000 / 60, ck = G.camSnap ? 1 : 1 - Math.exp(-cdt / CAM_EASE_MS); G.camT = cn;
-  G.camX += (hx - G.camX) * ck; G.camY += (hy - 46 - G.camY) * ck; G.camSnap = false;
+  // Since v244 exactly as if eased continuously while the hero moved evenly from where he was at the last frame to
+  // where he is (camEase): before, one step a frame let the camera trail less the longer the frames (at 10 fps 22 ms
+  // of walk behind instead of 58), so it jumped against Glide's slides, which ease in fine steps
+  const cn = FRAME_NOW || performance.now(), cdt = G.camT ? Math.min(250, cn - G.camT) : 1000 / 60; G.camT = cn;
+  if (G.camSnap || G.camHX == null) { G.camX = hx; G.camY = hy - 46; }
+  else { G.camX = camEase(G.camX, G.camHX, hx, cdt); G.camY = camEase(G.camY, G.camHY - 46, hy - 46, cdt); }
+  G.camHX = hx; G.camHY = hy; G.camSnap = false;
   if (Math.abs(hx - G.camX) > 400) { G.camX = hx; G.camY = hy - 46; }
   const shk = G.shake > 0 ? G.shake * 6 : 0;   // the dragon's roar shakes the view
   // the camera on whole device px (DEBUG.camPx, since v243): the crowns' layer is drawn at whole px (drawCrowns), so
@@ -8451,7 +8458,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=243'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=244'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
