@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v246 — Glide from an anchor: no ghost image on the iPhone (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 246`)*
+
+- Fixed: on the iPhone, walking at 30 fps with Glide showed a ghost copy of the picture, and at 10 fps it jumped
+  back now and then. The picture is now drawn from an anchor that stays put for about 77 px of walking, and one
+  slide carries the view, so a new picture no longer needs a new slide.
+- Fixed: each slide ran a little ahead of the camera (uneven 4.5 and 3.0 px steps at 30 fps).
+
 ## v245 — Glide by the frame's time, on by default (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 245`)*
+Commit: ca19640
 
 - Glide is on at first and always slides by the frame's time, starting at the picture's own game time (the lead
   of 1–2 refreshes froze pictures; 0 was the only smooth setting).

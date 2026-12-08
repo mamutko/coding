@@ -3138,8 +3138,19 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   ahead (`camAhead`): the hero walks his path at his speed and stops at its end, and the camera eases after him
   exactly as `render` does (`camEase`, `CAM_EASE_MS`; exact at any frame time since v244, else each new picture
   landed off the slide at a low frame rate), so near a stop the slide slows and stops where the real frames stop.
-  Standing still, there is no slide. Only the picture slides: the hero and monsters drawn in it move with it and
-  change at the game's rate. The start is pinned to the game time itself (a later start, tried as *Glide lead*
+  Only the picture slides: the hero and monsters drawn in it move with it and change at the game's rate.
+  **Anchor** (since v246): the picture is drawn from an anchor (`G.camDrawX`/`camDrawY`), not from the camera, and
+  the slide carries the camera's whole move from it. `glideAnchor` (in `render`) keeps the anchor while the camera
+  stays within the overscan of it for the next `GLIDE.keep` (300) ms, else sets it ahead of the camera the way it
+  goes, by up to 0.8 of the overscan (a new anchor about every 77 CSS px of walking). `glideFrame` keeps the running
+  slide (`GLIDE.ms`, 1.5 s of keyframes) while it shows the same, within 0.2 px, as the new prediction; a new picture
+  then changes only the hero and what moves by itself. A new slide starts only at a new anchor or when the camera's
+  course changes (a new path, a stop, a zoom), and standing still the last one holds its end. This was needed for
+  Safari on the iPhone, which now and then shows a new picture and a new slide at different refreshes: with a new
+  slide for every picture drawn from the camera (v242–v245), the picture was a refresh's walk off every other
+  refresh at 30 fps (a ghost image) and now and then at 10 fps (a jump back). `camAhead` also lands exactly on each
+  refresh's time since v246 (it used to round up to its 4 ms step, so each slide ran a little ahead: at 30 fps
+  4.5 and 3.0 px steps in turn instead of 3.75). Re-centring the surface map moves the anchor with the world. The start is pinned to the game time itself (a later start, tried as *Glide lead*
   before v245, froze each picture until its slide began, since the slide fills backwards). The panel's title has a
   **GLIDE** mark (since v236), lit by an opacity animation with the slide's own timing, so the compositor lights it
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before

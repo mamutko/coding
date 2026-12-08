@@ -541,7 +541,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 245;
+const VERSION = 246;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -574,48 +574,84 @@ function resize() {
   lc.width = Math.ceil(cv.width * LIGHT_S); lc.height = Math.ceil(cv.height * LIGHT_S);
   cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.left = cv.style.top = -OV + 'px';
 }
-// Glide (the debug panel's switch, DEBUG.slide, on at first; since v231, as it is since v245): the browser's
+// Glide (the debug panel's switch, DEBUG.slide, on at first; since v231, as it is since v246): the browser's
 // compositor, which puts the canvas on the screen without waiting for the page's script or its drawing, slides the
-// last picture on with the camera at every screen refresh until the next picture comes: between the game's pictures
-// when the frame rate cap is below the screen's rate (scrolling at the screen's rate from fewer pictures), and when
-// a picture comes late (the view keeps moving instead of standing still). The slide is pinned to the clock the
-// frames' times come from (a Web Animations transform on the canvas, its startTime the picture's game time,
-// G.camT), a keyframe every refresh: at whatever refresh the compositor shows the picture, at its time t, the
-// picture is moved by where the camera is at t less where it was when drawn (camAhead), so no guess is needed of
-// when or whether a picture will be late. Only the picture slides; the hero, drawn in it, moves with it (the camera
-// follows him), and things that move by themselves change at the game's rate. The canvas is GLIDE.ov CSS px larger
-// than the window on each side (OV; W and H are the canvas's size, the window's plus the overscan, and screenToIso
-// adds OV to a pointer's window coordinates), so a slide shows picture, not an edge. The debug panel's GLIDE mark is
-// lit by an opacity animation with the slide's timing (from half a refresh on), so the compositor lights it while a
-// slide moves the picture.
-const GLIDE = { ov: 48, maxMs: 300, anim: null, mark: null };
-// where the camera will be, as screen offsets of the picture (px, at most OV) for times ts (ms after the frame's time,
-// ascending): the hero goes on along its path at its speed and stops at its end (since v234: not the last speed
-// carried on, which overshot when the hero stopped and the late frame then pulled the view back), and the camera
-// eases after it as render does (CAM_EASE_MS); simulated in 4 ms steps
+// picture with the camera at every screen refresh, so the view scrolls at the screen's rate however few pictures
+// the game draws, and a late picture doesn't stand still. The slide is a Web Animations transform on the canvas
+// pinned to the clock the frames' times come from (its startTime a picture's game time, G.camT), a keyframe every
+// refresh (PAINT.disp): at a refresh at time t the picture is moved by where the camera is at t (camAhead) less where
+// it was drawn from. The canvas is GLIDE.ov CSS px larger than the window on each side (OV; W and H are the canvas's
+// size, the window's plus the overscan, and screenToIso adds OV to a pointer's window coordinates), so a slide shows
+// picture, not an edge.
+// Since v246 the picture is drawn from an anchor (G.camDrawX/Y), not from the camera: it stays put while the camera
+// moves up to the overscan from it (glideAnchor, in render; then it is set ahead of the camera, the way it goes), and
+// the slide carries the camera's whole move from it. While the camera goes on as foreseen the running slide is kept
+// (glideFrame starts a new one only when the anchor moved or the camera's course changed): a new picture then
+// changes only the hero and what moves by itself. Safari (iPhone) shows a new picture and a new slide at different
+// refreshes now and then, so with a slide anew for every picture drawn from the camera (v242-v245) a picture was
+// shown a refresh's walk off every other refresh at 30 fps (a ghost image) and now and then at 10 fps (a jump back).
+// The debug panel's GLIDE mark is lit by an opacity animation with the slide's timing while the slide moves.
+const GLIDE = { ov: 48, ms: 1500, keep: 300, anim: null, mark: null, ax: null, ay: null, z: 0, cams: null, t0: 0, offs: null, k0: 0, disp: 0, n: 0 };
+// where the camera will be (world iso px) at times ts (ms after the frame's time, ascending): the hero goes on
+// along its path at its speed and stops at its end (since v234), and the camera eases after it exactly as render
+// does (camEase, since v244); simulated in steps of at most 4 ms, landing on each asked time
 function camAhead(ts) {
-  const h = G.hero, z = zoomNow(), sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice(), out = [], step = 4;
+  const h = G.hero, sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice(), out = [], step = 4;
   let px = h.x, py = h.y, cx = G.camX, cy = G.camY, i = 0, [ax, ay] = iso(px, py);
-  for (let t = 0; i < ts.length; t += step) {
-    while (i < ts.length && ts[i] <= t) { let dx = -(cx - (G.camDrawX ?? G.camX)) * z, dy = -(cy - (G.camDrawY ?? G.camY)) * z; const m = Math.hypot(dx, dy);
-      if (m > OV) { dx *= OV / m; dy *= OV / m; } out.push([dx, dy]); i++; }
-    let left = sp * step; while (left > 0 && path.length) { const [tx, ty] = path[0], d = Math.hypot(tx - px, ty - py);
+  for (let t = 0; ; ) {
+    while (i < ts.length && ts[i] <= t + 1e-6) { out.push([cx, cy]); i++; }
+    if (i >= ts.length) break;
+    const st = Math.min(step, ts[i] - t); t += st;   // (to each asked time exactly: until v246 to the 4 ms step after it, the camera foreseen a little ahead)
+    let left = sp * st; while (left > 0 && path.length) { const [tx, ty] = path[0], d = Math.hypot(tx - px, ty - py);
       if (d <= left) { px = tx; py = ty; left -= d; path.shift(); } else { px += (tx - px) / d * left; py += (ty - py) / d * left; left = 0; } }
-    const [hx, hy] = iso(px, py); cx = camEase(cx, ax, hx, step); cy = camEase(cy, ay - 46, hy - 46, step); ax = hx; ay = hy;   // (as render)
+    const [hx, hy] = iso(px, py); cx = camEase(cx, ax, hx, st); cy = camEase(cy, ay - 46, hy - 46, st); ax = hx; ay = hy;   // (as render)
   }
   return out;
 }
-function glideFrame(now) {
+// in render, once the camera has eased: where to draw the picture from (the anchor). Kept while the camera stays
+// within the overscan of it for the next GLIDE.keep ms; else set ahead of the camera, the way it will go, by up to
+// 0.8 of the overscan, so the camera crosses nearly twice the overscan before the next one (a 48 px overscan: about
+// 77 CSS px of walking)
+function glideAnchor(tc) {
+  if (!DEBUG.slide || !cv.animate || !G.hero) { GLIDE.cams = null; GLIDE.ax = null; return [G.camX, G.camY]; }
+  const z = zoomNow(), disp = PAINT.disp, n = Math.ceil(GLIDE.ms / disp), kN = Math.min(n, Math.ceil(GLIDE.keep / disp)), lim = OV - 2;
+  const cams = camAhead(Array.from({ length: n + 1 }, (_, j) => j * disp));
+  const fits = (ax, ay) => { for (let j = 0; j <= kN; j++) if (Math.abs(cams[j][0] - ax) * z > lim || Math.abs(cams[j][1] - ay) * z > lim) return false; return true; };
+  GLIDE.cams = cams; GLIDE.t0 = tc;
+  if (GLIDE.ax != null && GLIDE.z === z && fits(GLIDE.ax, GLIDE.ay)) return [GLIDE.ax, GLIDE.ay];
+  const m = Math.min(n, Math.ceil(600 / disp)), dx = cams[m][0] - cams[0][0], dy = cams[m][1] - cams[0][1];
+  const k = Math.min(1, 0.8 * OV / Math.max(1e-6, Math.abs(dx) * z, Math.abs(dy) * z));
+  let ax = cams[0][0] + dx * k, ay = cams[0][1] + dy * k; if (!fits(ax, ay)) { ax = cams[0][0]; ay = cams[0][1]; }
+  GLIDE.z = z; return [ax, ay];
+}
+function glideStop() {
   if (GLIDE.anim) { GLIDE.anim.cancel(); GLIDE.anim = null; }
   if (GLIDE.mark) { GLIDE.mark.cancel(); GLIDE.mark = null; }
-  if (!DEBUG.slide || !G || !G.hero || !cv.animate) return;
-  // (startTime at the picture's own game time: the browser can't show it sooner. Pinned later, as tried in v242, a
-  // picture shown before its slide began stood still for a refresh or two)
-  const disp = PAINT.disp, n = Math.ceil(GLIDE.maxMs / disp), tc = G.camT || now;
-  const keys = camAhead(Array.from({ length: n + 1 }, (_, j) => j * disp)).map(([dx, dy]) => ({ transform: `translate(${dx}px, ${dy}px)` }));
-  const [lx, ly] = keys[n].transform.slice(10, -1).split(',').map(parseFloat); if (Math.abs(lx) + Math.abs(ly) < 0.5) return;   // (hardly moving)
-  GLIDE.anim = cv.animate(keys, { duration: n * disp, easing: 'linear', fill: 'both' }); GLIDE.anim.startTime = tc;
-  GLIDE.mark = $('dbgGlideOn').animate([{ opacity: 1 }, { opacity: 1 }], { delay: disp / 2, duration: n * disp, fill: 'forwards' }); GLIDE.mark.startTime = tc;
+  GLIDE.offs = null;
+}
+// after render: the slide from the anchor the picture was drawn from (G.camDrawX/Y, on whole device px), kept when
+// the running one shows the same (within 0.2 px) for the next GLIDE.keep ms
+function glideFrame(now) {
+  if (!DEBUG.slide || !GLIDE.cams || !G || !G.hero) { glideStop(); return; }
+  const z = zoomNow(), disp = PAINT.disp, tc = GLIDE.t0, cl = v => Math.max(-OV, Math.min(OV, v));
+  const offs = GLIDE.cams.map(([cx, cy]) => [cl(-(cx - G.camDrawX) * z), cl(-(cy - G.camDrawY) * z)]), n = offs.length - 1;
+  const old = GLIDE.offs;
+  if (old && GLIDE.anim) {
+    let same = true; const kN = Math.min(n, Math.ceil(GLIDE.keep / disp));
+    for (let j = 0; j <= kN && same; j++) {   // (the old slide at the same moments; past its end it holds its last place)
+      const u = Math.max(0, Math.min(GLIDE.n, (tc + j * disp - GLIDE.k0) / GLIDE.disp)), i = Math.min(GLIDE.n - 1, Math.floor(u)), f = u - i;
+      const ox = old[i][0] + (old[i + 1][0] - old[i][0]) * f, oy = old[i][1] + (old[i + 1][1] - old[i][1]) * f;
+      if (Math.abs(ox - offs[j][0]) > 0.2 || Math.abs(oy - offs[j][1]) > 0.2) same = false;
+    }
+    if (same) return;
+  }
+  glideStop();
+  if (!cv.animate) return;
+  GLIDE.anim = cv.animate(offs.map(([dx, dy]) => ({ transform: `translate(${dx}px, ${dy}px)` })), { duration: n * disp, easing: 'linear', fill: 'both' });
+  GLIDE.anim.startTime = tc; GLIDE.offs = offs; GLIDE.k0 = tc; GLIDE.disp = disp; GLIDE.n = n;
+  // (the GLIDE mark: lit while the slide moves, from half a refresh on)
+  let last = 0; for (let j = 1; j <= n; j++) if (offs[j][0] !== offs[j - 1][0] || offs[j][1] !== offs[j - 1][1]) last = j;
+  if (last) { GLIDE.mark = $('dbgGlideOn').animate([{ opacity: 1 }, { opacity: 1 }], { delay: disp / 2, duration: last * disp, fill: 'none' }); GLIDE.mark.startTime = tc; }
 }
 // Narrow portrait screens (phones) get the compact HUD (body.narrow); the hotbar and the equipment overlay are
 // scaled down, never up, so they fit the screen width (and the overlay the height too).
@@ -2205,6 +2241,7 @@ function shiftSurface() {
   for (const f of G.fires) { mv(f); for (const q of f.parts) mv(q); }
   for (const f of G.fx) mv(f); for (const t of G.texts) mv(t); for (const m of G.monsters) mv(m);
   const [ix, iy] = iso(dx, dy); G.camX -= ix; G.camY -= iy; if (G.camHX != null) { G.camHX -= ix; G.camHY -= iy; }
+  if (GLIDE.ax != null) { GLIDE.ax -= ix; GLIDE.ay -= iy; }   // (the glide's anchor with the world: the running slide stays right)
   if (MK.o) closeMarket();
   buildSurfaceWindow();
   sv.items = sv.items.filter(fi => !G.items.includes(fi));
@@ -2486,7 +2523,8 @@ function drawSurfaceGround() {
   if (s !== GC.seen) { GC.seen = s; GC.still = 0; } GC.still++;
   if (GC.still === BAKE.settle) PAINT.grace = performance.now() + 1500;   // (a zoom settled: a burst of painting again, no misses counted)
   const { cw, ch, pad } = GROUND, t = ++GC.tick, hw = W / 2 / z + 8, hh = H / 2 / z + 8;
-  const i0 = Math.floor((G.camX + ox - hw) / cw), i1 = Math.floor((G.camX + ox + hw) / cw), j0 = Math.floor((G.camY + oy - hh) / ch), j1 = Math.floor((G.camY + oy + hh) / ch);
+  const dx0 = G.camDrawX + ox, dy0 = G.camDrawY + oy;   // (the tiles around where the picture is drawn from: the glide's anchor)
+  const i0 = Math.floor((dx0 - hw) / cw), i1 = Math.floor((dx0 + hw) / cw), j0 = Math.floor((dy0 - hh) / ch), j1 = Math.floor((dy0 + hh) / ch);
   // where the view is heading (world px: a window move doesn't jump it); a jump (a new surface, a teleport) paints
   // the view at once (PAINT.urgent) instead of showing it bare
   const cx = G.camX + ox, cy = G.camY + oy, mv = GC.mv;
@@ -6814,16 +6852,18 @@ function render() {
   else { G.camX = camEase(G.camX, G.camHX, hx, cdt); G.camY = camEase(G.camY, G.camHY - 46, hy - 46, cdt); }
   G.camHX = hx; G.camHY = hy; G.camSnap = false;
   if (Math.abs(hx - G.camX) > 400) { G.camX = hx; G.camY = hy - 46; }
+  const [dcx, dcy] = glideAnchor(cn);   // (the picture is drawn from the anchor with Glide on, else from the camera)
   const shk = G.shake > 0 ? G.shake * 6 : 0;   // the dragon's roar shakes the view
   // the camera on whole device px (DEBUG.camPx, since v243): the crowns' layer is drawn at whole px (drawCrowns), so
   // with the camera between px the ground and the trunks moved under the crowns by up to half a px, differently each
   // frame (a fine jitter); G.camDrawX/Y: the camera as drawn (the slides measure from it, camAhead)
-  let tx = DPR * (W / 2 - G.camX * z), ty = DPR * (H / 2 - G.camY * z); if (DEBUG.camPx) { tx = Math.round(tx); ty = Math.round(ty); }
+  let tx = DPR * (W / 2 - dcx * z), ty = DPR * (H / 2 - dcy * z); if (DEBUG.camPx) { tx = Math.round(tx); ty = Math.round(ty); }
   G.camDrawX = (W / 2 - tx / DPR) / z; G.camDrawY = (H / 2 - ty / DPR) / z;
+  if (GLIDE.cams) { GLIDE.ax = G.camDrawX; GLIDE.ay = G.camDrawY; }   // (the anchor as drawn, on whole px: kept so from now on)
   const baseT = [DPR * z, 0, 0, DPR * z, tx + DPR * (rnd() - 0.5) * shk, ty + DPR * (rnd() - 0.5) * shk];
   ctx.setTransform(...baseT);
   // visible tile range
-  const cs = [[0, 0], [W, 0], [0, H], [W, H]].map(([sx, sy]) => isoToWorld(...screenToIso(sx, sy)));
+  const cs = [[0, 0], [W, 0], [0, H], [W, H]].map(([sx, sy]) => isoToWorld((sx - W / 2) / z + G.camDrawX, (sy - H / 2) / z + G.camDrawY));
   const x0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[0]))) - 1), x1 = Math.min(m.w - 1, Math.ceil(Math.max(...cs.map(c => c[0]))) + 3);
   const y0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[1]))) - 1), y1 = Math.min(m.h - 1, Math.ceil(Math.max(...cs.map(c => c[1]))) + 3);
   const lightR = 9.5;
@@ -6911,7 +6951,7 @@ function render() {
   const noLight = RPROF.off.has('light') || !DEBUG.shade;   // (the render profiler: lighting left out; the debug switch Night shade off)
   if (!noLight) { lctx.clearRect(0, 0, cv.width, cv.height); lctx.fillStyle = m.surface ? 'rgba(6,10,26,0.62)' : 'rgba(3,1,5,0.93)'; lctx.fillRect(0, 0, cv.width, cv.height); }   // the surface: a moonlit night
   lctx.globalCompositeOperation = 'destination-out';
-  const toDev = (wx, wy, lift = 0) => { const [X, Y] = isoE(wx, wy); return [((X - G.camX) * z + W / 2) * DPR, ((Y - lift - G.camY) * z + H / 2) * DPR]; };   // (on the raised floor there: elevAt)
+  const toDev = (wx, wy, lift = 0) => { const [X, Y] = isoE(wx, wy); return [((X - G.camDrawX) * z + W / 2) * DPR, ((Y - lift - G.camDrawY) * z + H / 2) * DPR]; };   // (on the raised floor there: elevAt)
   const lit = [];   // every light, mirrored into a lake in view afterwards (a light lights its own reflection)
   const hole = (wx, wy, rad, str, lift = 0, mirror = false) => {
     if (!mirror) lit.push([wx, wy, rad, str, lift]);
@@ -8349,7 +8389,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=245'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=246'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
