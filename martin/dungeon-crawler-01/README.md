@@ -1106,7 +1106,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       painting (down to `PAINT_BUDGET_MIN`, 1 ms), and raised by `PAINT_BUDGET_UP` (0.25 ms) after each frame on
       time, up to 60 % of the frame's time (`paintBudget`, at each rendered frame). A step runs only if it fits the
       budget left too (the view's pieces still forced after `PAINT_STARVE_MS`). With the cap on Auto, 4 late frames
-      within 2 s with the budget down to its least lower the cap a step (at most every 2 s; `PAINT.lateT`), and it
+      within 2 s with the budget down to its least, or with hardly any painting on the game's thread (under 1 ms a
+      second: the ground worker paints; since v257), lower the cap a step (at most every 2 s; `PAINT.lateT`), and it
       goes up again only with no late frame in the last 2 s. The frame rate line shows the budget and the late
       frames in the last 2 s (counted with a fixed cap too, since v234).
     - **Warmed** (since v230): a piece's or a tile's last step (`warm`, `pieceWarm`) draws it once, shrunk to 2 × 2
@@ -3169,8 +3170,10 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
     `create…Gradient`, `createPattern`, `addColorStop` and the pattern's `setTransform` at the top of the script),
     paths by their recorded steps (`Path2D` is replaced there by a subclass that keeps them, `_ops`).
   - The worker's source is `wkGround`, `wkPlay` and the noise functions they use, put together in a Blob URL so the
-    game stays one file. At most 2 jobs are with it at once (`GWORK.max`), the rest wait in `GWORK.q`, a dropped piece
-    skipped; a piece waiting for it has no steps but `e.wait` (`pieceBusy`: not finished).
+    game stays one file. Since v257 there are two workers (`GWORK.ws`; one on a machine with 3 or fewer cores), each
+    on a core of its own. At most 2 jobs are with each at once (`GWORK.per`), the rest wait in `GWORK.q`, a dropped
+    piece skipped; a piece the view already shows unfinished (`e.need`, set when it's drawn as a miss) goes to the next
+    free worker before the others. A piece waiting for a worker has no steps but `e.wait` (`pieceBusy`: not finished).
   - A jump (`PAINT.urgent`), a drawing the recorder can't keep (reading pixels back), a browser without
     `OffscreenCanvas` or a failing worker paints on the game's thread as before (`e.redo`).
   - Measured in headless Chromium walking along a path: the game's thread painted 41–46 ms a second without the

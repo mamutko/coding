@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v257 — two ground workers (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 257`)*
+
+- Two ground workers paint side by side (one on machines with 3 or fewer cores); a piece already in view unfinished
+  goes first.
+- With the worker painting, late frames lower the automatic frame rate cap on their own (before, only once the
+  game thread's painting budget was down to its least, which it never is when the worker paints).
+
 ## v256 — the frame rate cap goes up again (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 256`)*
+Commit: 2fed86b
 
 - The automatic frame rate cap steps up when a frame's work fits the faster rate's frame time; before, it had to
   fit a single display frame, so with Software rendering it stayed at 20 fps although 30 fps fitted.

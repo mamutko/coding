@@ -576,7 +576,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 256;
+const VERSION = 257;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2378,9 +2378,9 @@ function paintControl(now, work) {   // after a rendered frame: work, its own ms
     if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);   // (raised too soon last time: wait longer next time)
     P.div++; P.lastChange = P.lastDown = now; P.missDown = n; P.missT = []; P.stepsSince = 0; return;
   }
-  // frames keep coming late (4 in 2 s) although the painting's budget is down to its least: a step slower (at most
-  // every 2 s)
-  if (P.lateT.length >= 4 && P.budget <= PAINT_BUDGET_MIN * 2 && P.div < P.maxDiv && now - P.lastChange > 2000) { P.lateT = [];
+  // frames keep coming late (4 in 2 s) although the painting's budget is down to its least, or there's hardly any
+  // painting on the game's thread (the worker paints: since v257): a step slower (at most every 2 s)
+  if (P.lateT.length >= 4 && (P.budget <= PAINT_BUDGET_MIN * 2 || P.rate < 1) && P.div < P.maxDiv && now - P.lastChange > 2000) { P.lateT = [];
     if (now - P.lastRaise < 10000) P.hold = Math.min(60000, P.hold * 2);
     P.div++; P.lastChange = P.lastDown = now; P.stepsSince = 0; return;
   }
@@ -2555,7 +2555,7 @@ function drawSurfaceGround() {
     if (PAINT.urgent) jobRun(e);
     e.t = t; const X = i * cw - pad - ox, Y = j * ch - pad - oy;
     if (e.grass) { ctx.drawImage(pieceSrc(e), X, Y, cw + 2 * pad, ch + 2 * pad); if (!e.shown) { e.shown = 1; PAINT.fresh++; } } else fb.push([X, Y, cw + 2 * pad, ch + 2 * pad]);
-    if (pieceBusy(e)) { miss.push([X, Y, cw + 2 * pad, ch + 2 * pad]); if (e.steps.length) paintWant(e.grass ? 1 : 0, dist(i, j), e); }   // (not ready in time: a miss)
+    if (pieceBusy(e)) { miss.push([X, Y, cw + 2 * pad, ch + 2 * pad]); if (e.wait) e.need = performance.now(); if (e.steps.length) paintWant(e.grass ? 1 : 0, dist(i, j), e); }   // (not ready in time: a miss)
     if (e.next && e.next.steps.length) paintWant(2, dist(i, j), e.next);
   }
   if (fb.length) groundFallback(fb);
@@ -2631,12 +2631,14 @@ function pathsNearSegs(x0, x1, y0, y1) {   // the paths near a piece, each cut d
 // of a canvas, which keeps their drawing commands; the worker plays them back (wkPlay). The pictures they draw from
 // (sprite sheets, cached canvases) go to the worker once each as ImageBitmaps (gworkImg); gradients and patterns are
 // told by their recipes (RECIPE) and paths by their recorded steps (Path2D, see the top of the script). The worker is
-// made from the source of wkGround, wkPlay and the noise functions they use (a Blob URL: the game stays one file). At
-// most GWORK.max jobs are with it at once, the rest wait in GWORK.q (a dropped piece is skipped). A piece waiting for
+// made from the source of wkGround, wkPlay and the noise functions they use (a Blob URL: the game stays one file); since
+// v257 there are two of them (GWORK.ws; one with 3 or fewer cores), each painting on a core of its own. At most
+// GWORK.per jobs are with each at once, the rest wait in GWORK.q (a dropped piece is skipped); a piece the view
+// already shows unfinished (e.need, set by drawSurfaceGround and drawCrowns) goes before the others. A piece waiting for
 // the worker has no steps but e.wait (pieceBusy: not finished). A jump (PAINT.urgent: the view painted at once), a
 // drawing the recorder can't keep (reading pixels back), a browser without OffscreenCanvas or a failing worker paints
 // on the game's thread as before (e.redo).
-const GWORK = { w: null, ok: null, ready: false, q: [], busy: 0, max: 2, jobs: new Map(), id: 0, ms: [], n: 0, err: '', imgId: new WeakMap(), imgN: 0, imgP: new Map(), recFail: 0 };
+const GWORK = { ws: [], wb: [], ok: null, ready: false, q: [], per: 2, jobs: new Map(), id: 0, ms: [], n: 0, err: '', imgId: new WeakMap(), imgN: 0, imgP: new Map(), recFail: 0 };
 function gworkLamp() {   // the debug panel's lamp by the switch: green while the worker paints, red when it doesn't (off, not ready, failed)
   const l = $('dbgWorkerLamp'); if (!l) return; const on = !!(DEBUG.worker && GWORK.ok && GWORK.ready);
   l.classList.toggle('on', on); l.textContent = on ? 'ON' : 'OFF';
@@ -2644,7 +2646,7 @@ function gworkLamp() {   // the debug panel's lamp by the switch: green while th
     : GWORK.ok === false ? 'The worker failed (' + GWORK.err + '): the ground is painted on the game\'s thread' : 'Not started yet (it starts with the first piece of ground on the surface)';
 }
 function gworkText() { if (!DEBUG.worker) return ' · ground on the main thread'; if (GWORK.ok === false) return ' · ground worker failed (' + GWORK.err + ')';
-  const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker${DEBUG.workerCpu ? ' (CPU)' : ''}: ${GWORK.n} pieces and tiles` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : '') +
+  const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker${GWORK.ws.length > 1 ? 's x' + GWORK.ws.length : ''}${DEBUG.workerCpu ? ' (CPU)' : ''}: ${GWORK.n} pieces and tiles` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : '') +
     (GWORK.recFail ? `, ${GWORK.recFail} not recordable (${GWORK.err})` : ''); }
 const pieceBusy = e => e.steps.length > 0 || !!e.wait;
 function gworkOn() {
@@ -2660,12 +2662,13 @@ onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d
     if (d.ops && d.ops.length) { const g = c.getContext('2d', d.cpu ? { willReadFrequently: true } : undefined); g.setTransform(1, 0, 0, 1, 0, 0); wkPlay(g, d.ops); }
     bmp = c.transferToImageBitmap(); } catch (x) { err = String(x && x.message || x); }
   postMessage({ id: d.id, bmp, err, ms: performance.now() - t }, bmp ? [bmp] : []); };`;
-    const w = GWORK.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    w.onmessage = gworkDone; w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); };
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), n = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 2));
+    for (let k = 0; k < n; k++) { const w = new Worker(url); GWORK.ws.push(w); GWORK.wb.push(0);
+      w.onmessage = ev => gworkDone(ev, k); w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); }; }
     const keys = ['grassA', 'grassB', 'path_light', 'path_mid', 'path_worn'];
     Promise.all(keys.map(k => createImageBitmap(IMG[k]))).then(bs => {
       const pats = {}; keys.forEach((k, i) => { pats[k] = bs[i]; });
-      w.postMessage({ init: true, pnoise: PNOISE.slice(), pats }); GWORK.ready = true; gworkLamp(); gworkPump(); }, x => { GWORK.err = String(x); gworkFail(); });
+      GWORK.ws.forEach(w => w.postMessage({ init: true, pnoise: PNOISE.slice(), pats })); GWORK.ready = true; gworkLamp(); gworkPump(); }, x => { GWORK.err = String(x); gworkFail(); });
     GWORK.ok = true;
   } catch (x) { GWORK.err = String(x && x.message || x); GWORK.ok = false; }
   return GWORK.ok;
@@ -2677,7 +2680,7 @@ function gworkImg(v) {
   id = ++GWORK.imgN; GWORK.imgId.set(v, id);
   const t = performance.now(), w = v.naturalWidth || v.width, h = v.naturalHeight || v.height;
   const p = createImageBitmap(v); PAINT.notes.push(`picture ${w}x${h} to the worker ${(performance.now() - t).toFixed(1)} ms`);
-  GWORK.imgP.set(id, p.then(b => { if (GWORK.w) GWORK.w.postMessage({ img: id, bmp: b }, [b]); }));
+  GWORK.imgP.set(id, p.then(b => { GWORK.ws.forEach(w => w.postMessage({ img: id, bmp: b })); }));
   return id;
 }
 // The recorder: a stand-in for a 2D context that keeps the drawing commands (REC.ctx; transforms kept as the whole
@@ -2734,18 +2737,20 @@ function gworkPost(e, d, imgs, redo) {
 function gworkPump() {
   if (!GWORK.ready) return;
   GWORK.q = GWORK.q.filter(q => !q.e.dead && q.e.job === q.d.id);
-  for (let k = 0; k < GWORK.q.length && GWORK.busy < GWORK.max; ) { const q = GWORK.q[k]; if (!q.ready) { k++; continue; }
-    GWORK.q.splice(k, 1); GWORK.jobs.set(q.d.id, q.e); GWORK.busy++; GWORK.w.postMessage(q.d); }
+  const now = performance.now();
+  for (let k = 0; k < GWORK.ws.length; k++) while (GWORK.wb[k] < GWORK.per) {   // (each worker its next job: one the view shows unfinished first, else the oldest)
+    let b = -1; for (let n = 0; n < GWORK.q.length; n++) { const q = GWORK.q[n]; if (!q.ready) continue; if (b < 0) b = n; if (now - (q.e.need || -1e9) < 500) { b = n; break; } }
+    if (b < 0) return; const q = GWORK.q.splice(b, 1)[0]; GWORK.jobs.set(q.d.id, q.e); GWORK.wb[k]++; GWORK.ws[k].postMessage(q.d); }
 }
 function gworkRedo(e) {   // painted on the game's thread after all
   if (e.dead || !e.wait) return; const r = e.redo; e.wait = false; e.redo = null; e.job = 0; e.steps = [['prep', r]];
 }
 function gworkFail() {   // the worker failed: everything it had, or was to get, painted on the game's thread
-  GWORK.ok = false; GWORK.ready = false; try { GWORK.w.terminate(); } catch (x) {} GWORK.w = null; gworkLamp();
-  GWORK.jobs.forEach(gworkRedo); GWORK.q.forEach(q => gworkRedo(q.e)); GWORK.jobs.clear(); GWORK.q = []; GWORK.busy = 0;
+  GWORK.ok = false; GWORK.ready = false; GWORK.ws.forEach(w => { try { w.terminate(); } catch (x) {} }); GWORK.ws = []; GWORK.wb = []; gworkLamp();
+  GWORK.jobs.forEach(gworkRedo); GWORK.q.forEach(q => gworkRedo(q.e)); GWORK.jobs.clear(); GWORK.q = [];
 }
-function gworkDone(ev) {
-  const { id, bmp, err, ms } = ev.data, e = GWORK.jobs.get(id); GWORK.jobs.delete(id); GWORK.busy--;
+function gworkDone(ev, k) {   // k: which worker
+  const { id, bmp, err, ms } = ev.data, e = GWORK.jobs.get(id); GWORK.jobs.delete(id); if (GWORK.wb[k]) GWORK.wb[k]--;
   GWORK.ms.push(ms); if (GWORK.ms.length > 30) GWORK.ms.shift(); GWORK.n++;
   if (!e || e.dead || e.job !== id) { if (bmp) bmp.close(); }
   else if (err || !bmp) { GWORK.err = err || 'no picture'; if (bmp) bmp.close(); gworkRedo(e); }
@@ -2988,7 +2993,7 @@ function drawCrowns(x0, x1, y0, y1, T0) {   // T0: the frame's transform (render
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const key = i + ',' + j; let e = C.m.get(key); if (!e) C.m.set(key, e = crownEntry(i, j, S));
     if (PAINT.urgent) jobRun(e);
-    e.t = t; if (!pieceBusy(e)) { if (e.c || e.bmp) { ctx.drawImage(pieceSrc(e), i * T + offX, j * T + offY); if (!e.shown) { e.shown = 1; PAINT.fresh++; } } } else { miss.push([i, j]); if (e.steps.length) paintWant(1, dist(i, j), e); }
+    e.t = t; if (!pieceBusy(e)) { if (e.c || e.bmp) { ctx.drawImage(pieceSrc(e), i * T + offX, j * T + offY); if (!e.shown) { e.shown = 1; PAINT.fresh++; } } } else { miss.push([i, j]); if (e.wait) e.need = performance.now(); if (e.steps.length) paintWant(1, dist(i, j), e); }
   }
   let real = miss;   // (missing tiles the old scale's tiles cover are no miss)
   if (miss.length && C.old) {
@@ -8629,7 +8634,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=256'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=257'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
