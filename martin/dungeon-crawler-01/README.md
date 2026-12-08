@@ -3151,6 +3151,18 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
   v245 the panel also had *Draw one frame ahead* (v236), *Correct late pictures* (v238–v240) and other slide
   timings (v231, v241): stepping stones, removed.
+- **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; a prototype since v251) — a
+  Web Worker paints each ground piece's grass and paths (the slowest of its steps: about 2 ms and up to 8 ms on a PC)
+  on an `OffscreenCanvas`, off the game's own thread, and sends the picture back as an `ImageBitmap` (`GWORK`,
+  `gworkOn`, `wkGround`). The main thread draws it onto the piece (step `wdraw`, under a ms) and paints the rest (what
+  lies flat on it, the lake's shore) as before. The worker's source is `wkGround` and the noise functions it uses
+  (`srand`, `vnoise`, `pathNoise`), put together in a Blob URL so the game stays one file; it gets the grass and path
+  textures as bitmaps and `PNOISE` once. At most 2 pieces are with it at once (`GWORK.max`), the rest wait in
+  `GWORK.q`, a dropped piece skipped; a piece waiting for it has no steps but `e.wait` (`pieceBusy`: not finished).
+  A jump (`PAINT.urgent`), a browser without `OffscreenCanvas` or a failing worker paints on the main thread as
+  before. Measured in headless Chromium walking along a path: the main thread's painting went from 43–50 to 14–26 ms a
+  second, its longest step from 7 to 2.5 ms; the worker takes about 15 ms a piece. The pictures match (differences of
+  a level or two in the filtering). The frame log's first line says how many pieces the worker painted and its time.
 - **Art as bitmaps** (`dbgArtBmp`, `DEBUG.artBmp`, remembered; since v239) — an experiment: on a PC on battery with
   the GPU on, Profile rendering by a house gave the house walls 176 ms of a 200 ms frame and the roof (a single
   draw) 27 ms, as if those canvases went to the GPU anew each frame. With this on, the pictures painted once and
