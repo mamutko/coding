@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v243 — the camera on whole pixels (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 243`)*
+
+- Fixed: a fine jitter between the tree crowns and the ground: the camera is now on whole screen pixels, like the
+  crowns' layer, so every layer moves together (the debug panel's **Camera on whole pixels**, on).
+
 ## v242 — Glide by the frame's time (2026-12-07)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 242`)*
+Commit: c3162c3
 
 - **Glide slides** is a choice: on late frames, every in-between refresh, or **by the frame's time**: the slide is
   pinned to the clock, so whenever a picture is shown it is moved by how far the camera has gone since it was

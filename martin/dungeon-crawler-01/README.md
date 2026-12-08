@@ -3119,6 +3119,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   display frames (vsyncs) the interval spanned with how many of them the browser never called the game for
   (*dropped*: usually the GPU was not done with the frame before). In the graph the rest is split into busy (light
   grey) and idle (dark grey), and a purple mark at the foot shows dropped vsyncs.
+- **Camera on whole pixels** (`dbgCamPx`, `DEBUG.camPx`, remembered, on at first; since v243) — `render` puts the
+  camera's offset on whole device px (`baseT`), so every layer moves by the same whole px: the crowns' layer is
+  drawn at whole px (`drawCrowns`), and with the camera between px the ground and the trunks moved under the
+  crowns by up to half a px, differently each frame (a fine jitter, seen once Glide made the scrolling smooth).
+  `G.camDrawX`/`camDrawY` keep the camera as drawn; the slides and corrections measure from it (`camAhead`).
 - **Glide on late frames** (`dbgGlide`, `DEBUG.glide`, remembered; since v231) — an experiment against the stutter
   while the view scrolls: when a frame comes late, the browser's compositor (which puts the canvas on the screen
   without waiting for the page's script or its drawing) slides the last picture on at the camera's speed, so the

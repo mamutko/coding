@@ -505,6 +505,7 @@
     <label>Look <select id="dbgLook"></select></label>
     <label>Frame rate cap <select id="dbgCap"><option value="0">Auto</option><option value="60">60 fps</option><option value="30">30 fps</option><option value="20">20 fps</option><option value="10">10 fps</option></select></label>
     <label>Surface pieces <select id="dbgPieces"><option value="canvas">Canvas</option><option value="bitmap">Bitmap</option><option value="pool">Reused canvases</option><option value="both">Bitmap + reused</option></select></label>
+    <label title="The camera on whole screen pixels, so every layer (the ground, the trunks, the crowns) moves by the same whole pixels"><input type="checkbox" id="dbgCamPx"> Camera on whole pixels</label>
     <label title="When a frame comes late, the last picture slides on at the camera's speed (the canvas is a little larger than the window)"><input type="checkbox" id="dbgGlide"> Glide on late frames</label>
     <label title="When the glide's slide starts: only when the next picture is late; on every refresh between the game's pictures; or pinned to the clock, so each refresh shows the camera at its own time">Glide slides <select id="dbgGlideMode"><option value="late">on late frames</option><option value="every">every in-between refresh</option><option value="time">by the frame's time</option></select></label>
     <label title="By the frame's time: how many refreshes after its game time a picture is usually shown">Glide lead <select id="dbgGlideLead"><option>0</option><option>1</option><option>2</option></select> refreshes</label>
@@ -546,7 +547,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 242;
+const VERSION = 243;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -624,7 +625,7 @@ function camAhead(ts) {
   const h = G.hero, z = zoomNow(), sp = h.moving ? h.st.speed * (h.speedMul || 1) / 1000 : 0, path = (h.path || []).slice(), out = [], step = 4;
   let px = h.x, py = h.y, cx = G.camX, cy = G.camY, i = 0;
   for (let t = 0; i < ts.length; t += step) {
-    while (i < ts.length && ts[i] <= t) { let dx = -(cx - G.camX) * z, dy = -(cy - G.camY) * z; const m = Math.hypot(dx, dy);
+    while (i < ts.length && ts[i] <= t) { let dx = -(cx - (G.camDrawX ?? G.camX)) * z, dy = -(cy - (G.camDrawY ?? G.camY)) * z; const m = Math.hypot(dx, dy);
       if (m > OV) { dx *= OV / m; dy *= OV / m; } out.push([dx, dy]); i++; }
     let left = sp * step; while (left > 0 && path.length) { const [tx, ty] = path[0], d = Math.hypot(tx - px, ty - py);
       if (d <= left) { px = tx; py = ty; left -= d; path.shift(); } else { px += (tx - px) / d * left; py += (ty - py) / d * left; left = 0; } }
@@ -5672,12 +5673,14 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, glide: false, glideMode: 'late', glideLead: 1, soft: false, ahead: false, lateFix: '', lateMargin: 2, lateX8: false, artBmp: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, camPx: true, glide: false, glideMode: 'late', glideLead: 1, soft: false, ahead: false, lateFix: '', lateMargin: 2, lateX8: false, artBmp: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
 $('dbgShade').checked = DEBUG.shade;   // off: no darkness layer (render: the lighting pass's shade and its light pools)
 $('dbgShade').addEventListener('change', e => { DEBUG.shade = e.target.checked; saveDebug(); e.target.blur(); });
+$('dbgCamPx').checked = !!DEBUG.camPx;
+$('dbgCamPx').addEventListener('change', e => { DEBUG.camPx = e.target.checked; saveDebug(); e.target.blur(); });
 $('dbgGlide').checked = !!DEBUG.glide;   // (GLIDE)
 if (DEBUG.glide) resize();
 $('dbgGlide').addEventListener('change', e => { DEBUG.glide = e.target.checked; saveDebug(); glideFrame(0); resize(); FGRAPH.hitch = []; e.target.blur(); });
@@ -6902,7 +6905,12 @@ function render() {
   G.camX += (hx - G.camX) * ck; G.camY += (hy - 46 - G.camY) * ck; G.camSnap = false;
   if (Math.abs(hx - G.camX) > 400) { G.camX = hx; G.camY = hy - 46; }
   const shk = G.shake > 0 ? G.shake * 6 : 0;   // the dragon's roar shakes the view
-  const baseT = [DPR * z, 0, 0, DPR * z, DPR * (W / 2 - G.camX * z + (rnd() - 0.5) * shk), DPR * (H / 2 - G.camY * z + (rnd() - 0.5) * shk)];
+  // the camera on whole device px (DEBUG.camPx, since v243): the crowns' layer is drawn at whole px (drawCrowns), so
+  // with the camera between px the ground and the trunks moved under the crowns by up to half a px, differently each
+  // frame (a fine jitter); G.camDrawX/Y: the camera as drawn (the slides measure from it, camAhead)
+  let tx = DPR * (W / 2 - G.camX * z), ty = DPR * (H / 2 - G.camY * z); if (DEBUG.camPx) { tx = Math.round(tx); ty = Math.round(ty); }
+  G.camDrawX = (W / 2 - tx / DPR) / z; G.camDrawY = (H / 2 - ty / DPR) / z;
+  const baseT = [DPR * z, 0, 0, DPR * z, tx + DPR * (rnd() - 0.5) * shk, ty + DPR * (rnd() - 0.5) * shk];
   ctx.setTransform(...baseT);
   // visible tile range
   const cs = [[0, 0], [W, 0], [0, H], [W, H]].map(([sx, sy]) => isoToWorld(...screenToIso(sx, sy)));
@@ -8443,7 +8451,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=242'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=243'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
