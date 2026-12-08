@@ -507,6 +507,7 @@
     <label>Surface pieces <select id="dbgPieces"><option value="canvas">Canvas</option><option value="bitmap">Bitmap</option><option value="pool">Reused canvases</option><option value="both">Bitmap + reused</option></select></label>
     <label title="The camera on whole screen pixels, so every layer (the ground, the trunks, the crowns) moves by the same whole pixels"><input type="checkbox" id="dbgCamPx"> Camera on whole pixels</label>
     <label title="Between the game's pictures, and when one comes late, the browser slides the last picture on with the camera, at every screen refresh (the canvas is a little larger than the window)"><input type="checkbox" id="dbgGlide"> Glide</label>
+    <label title="Who moves the picture at each refresh: the browser's compositor (a Web Animation, also while the game is busy drawing) or the game's script (the canvas's transform set at every refresh, together with the picture)">Glide runs in <select id="dbgGlideBy"><option value="comp">the compositor</option><option value="script">the game's script</option></select></label>
     <label title="Each frame waits for the GPU to finish drawing it, and the wait is shown as gpu: slower, for measuring only"><input type="checkbox" id="dbgGpu"> GPU wait</label>
     <label title="Every canvas is drawn by the CPU instead of the GPU (willReadFrequently). The page reloads to apply it"><input type="checkbox" id="dbgSoft"> Software rendering (reloads)</label>
     <label title="Houses and fences are drawn from fixed bitmaps of their pictures instead of canvases (an experiment against their GPU cost)"><input type="checkbox" id="dbgArtBmp"> Art as bitmaps</label>
@@ -541,7 +542,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 246;
+const VERSION = 247;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -627,7 +628,18 @@ function glideAnchor(tc) {
 function glideStop() {
   if (GLIDE.anim) { GLIDE.anim.cancel(); GLIDE.anim = null; }
   if (GLIDE.mark) { GLIDE.mark.cancel(); GLIDE.mark = null; }
-  GLIDE.offs = null;
+  GLIDE.offs = null; cv.style.transform = ''; $('dbgGlideOn').style.opacity = '';
+}
+// Glide runs in the game's script (DEBUG.glideBy 'script', since v247): at every refresh, rendered or skipped by the
+// frame rate cap, the canvas's transform is set to the slide's place at the refresh's time, so the picture and its
+// place change in the same screen update (on the iPhone the compositor's slide showed a ghost image at 30 fps even
+// with one slide kept running, v246). It can't move the picture while a long frame keeps the script busy.
+function glideTick(now) {
+  const o = GLIDE.offs; if (DEBUG.glideBy !== 'script' || !o) return;
+  const u = Math.max(0, Math.min(GLIDE.n, (now - GLIDE.k0) / GLIDE.disp)), i = Math.min(GLIDE.n - 1, Math.floor(u)), f = u - i;
+  const x = o[i][0] + (o[i + 1][0] - o[i][0]) * f, y = o[i][1] + (o[i + 1][1] - o[i][1]) * f;
+  cv.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+  const mv = u > 0 && u < GLIDE.n && (o[i + 1][0] !== o[i][0] || o[i + 1][1] !== o[i][1]); $('dbgGlideOn').style.opacity = mv ? '1' : '';
 }
 // after render: the slide from the anchor the picture was drawn from (G.camDrawX/Y, on whole device px), kept when
 // the running one shows the same (within 0.2 px) for the next GLIDE.keep ms
@@ -635,6 +647,7 @@ function glideFrame(now) {
   if (!DEBUG.slide || !GLIDE.cams || !G || !G.hero) { glideStop(); return; }
   const z = zoomNow(), disp = PAINT.disp, tc = GLIDE.t0, cl = v => Math.max(-OV, Math.min(OV, v));
   const offs = GLIDE.cams.map(([cx, cy]) => [cl(-(cx - G.camDrawX) * z), cl(-(cy - G.camDrawY) * z)]), n = offs.length - 1;
+  if (DEBUG.glideBy === 'script') { if (GLIDE.anim) glideStop(); GLIDE.offs = offs; GLIDE.k0 = tc; GLIDE.disp = disp; GLIDE.n = n; glideTick(now); return; }
   const old = GLIDE.offs;
   if (old && GLIDE.anim) {
     let same = true; const kN = Math.min(n, Math.ceil(GLIDE.keep / disp));
@@ -5628,7 +5641,7 @@ function rightAction(ref, fresh) {
   }
 }
 // Debug overlay (Ctrl+D): developer switches, remembered in localStorage (dc01-debug).
-const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, camPx: true, slide: true, soft: false, artBmp: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
+const DEBUG = (() => { const d = { pursuit: false, autoRes: true, shade: true, cap: 0, pieces: 'canvas', gpuWait: false, camPx: true, slide: true, glideBy: 'comp', soft: false, artBmp: false }; try { return Object.assign(d, JSON.parse(localStorage.getItem('dc01-debug')) || {}); } catch (e) { return d; } })();
 const saveDebug = () => { try { localStorage.setItem('dc01-debug', JSON.stringify(DEBUG)); } catch (e) {} };
 $('dbgPursuit').checked = DEBUG.pursuit;
 $('dbgPursuit').addEventListener('change', e => { DEBUG.pursuit = e.target.checked; saveDebug(); });
@@ -5648,6 +5661,8 @@ $('dbgSoft').checked = SOFT;   // (applies from the next load: see SOFT)
 $('dbgSoft').addEventListener('change', e => { DEBUG.soft = e.target.checked; saveDebug(); location.reload(); });
 $('dbgPieces').value = DEBUG.pieces;   // how finished surface pieces are drawn (pieceSrc): an experiment
 $('dbgPieces').addEventListener('change', e => { DEBUG.pieces = e.target.value; saveDebug(); PIECE_POOL.clear(); FGRAPH.hitch = []; if (G && G.map && G.map.surface) surfaceBakeReset(); e.target.blur(); });
+$('dbgGlideBy').value = DEBUG.glideBy === 'script' ? 'script' : 'comp';
+$('dbgGlideBy').addEventListener('change', e => { DEBUG.glideBy = e.target.value; saveDebug(); glideStop(); e.target.blur(); });
 $('dbgCap').value = String(DEBUG.cap || 0);   // the frame rate cap: Auto (PAINT's own) or fixed, for testing
 $('dbgCap').addEventListener('change', e => { DEBUG.cap = +e.target.value; saveDebug(); PAINT.div = DEBUG.cap ? paintCapDiv() : 1; PAINT.lastChange = performance.now(); e.target.blur(); });
 $('dbgAutoRes').checked = DEBUG.autoRes;
@@ -8339,7 +8354,7 @@ function frame(now) {
   paintClock(now);
   const P = PAINT;
   // (a skipped frame paints until the next rendered frame is due: its callback may start late, after a long render)
-  if (P.lastRender && now - P.lastRender < P.div * P.disp - P.disp / 2) { try { if (P.jobs.length) paintRun(P.lastRender + P.div * P.disp - P.margin); } catch (e) { console.error(e); } return; }
+  if (P.lastRender && now - P.lastRender < P.div * P.disp - P.disp / 2) { try { glideTick(now); } catch (e) {} try { if (P.jobs.length) paintRun(P.lastRender + P.div * P.disp - P.margin); } catch (e) { console.error(e); } return; }
   if (P.lastRender) paintBudget(now - P.lastRender);
   FGRAPH.start(now); P.lastRender = now;
   FRAME_NOW = now;
@@ -8389,7 +8404,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=246'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=247'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

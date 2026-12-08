@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v246 — Glide from an anchor: no ghost image on the iPhone (2026-12-08)
+## v247 — Glide run by the game's script, to try on the iPhone (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 246`)*
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 247`)*
+
+- The debug panel's **Glide runs in**: the compositor (as before) or the game's script, which moves the picture
+  itself at every screen refresh. v246 still showed the ghost image on the iPhone at 30 fps.
+
+## v246 — Glide from an anchor (2026-12-08)
+
+Commit: b826a65
 
 - Fixed: on the iPhone, walking at 30 fps with Glide showed a ghost copy of the picture, and at 10 fps it jumped
   back now and then. The picture is now drawn from an anchor that stays put for about 77 px of walking, and one
