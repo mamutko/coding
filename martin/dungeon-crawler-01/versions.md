@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v259 — Night shade by default off on the surface (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 259`)*
+
+- The debug panel's **Night shade and the hero's light** is a choice: Default (off on the surface, on below), On or
+  Off. The setting saved before is reset to Default.
+
 ## v258 — Walk 2× fast; warm pieces are no miss (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 258`)*
+Commit: 3b95d59
 
 - The debug panel's **Walk 2× fast**.
 - A ground piece or crown tile finished but for its warm step isn't shown as a miss any more (it was tinted red

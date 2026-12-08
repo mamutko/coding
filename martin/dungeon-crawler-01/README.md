@@ -3237,7 +3237,8 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 - **Auto resolution** (on by default) — the automatic render scale of [Main loop](#main-loop). Switching it off
   puts the scale back to `min(2, devicePixelRatio)` at once and keeps it there, and turns ripple refraction back
   on (the frame-time fix, real game speed at a low frame rate, stays on either way).
-- **Night shade and the hero's light** (on by default; `DEBUG.shade`) — off, the lighting pass's darkness layer is
+- **Night shade and the hero's light** (`DEBUG.shade`: *Default*, the default since v259: off on the surface, on
+  below; *On*; *Off*. A switch saved before v259 is reset to Default) — off, the lighting pass's darkness layer is
   not drawn (on the surface the moonlit night, below the dark), and with it the pools of light cut into it: the
   hero's glow, the windows', the crypt door's, fires', braziers'. The added warm and coloured glows (the hearth's
   through a lifted roof, portals, braziers, fires) still show. For looking at the art in full light.
