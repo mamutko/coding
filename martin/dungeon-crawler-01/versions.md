@@ -9,12 +9,13 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
-## v257 — two ground workers (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
+## v257 — the worker's queue nearest first (2026-12-08; branch `claude/dungeon-crawler-multiplayer-chat-cwbr3e`)
 
 Commit: *(the next version records it; until then, the latest commit that set `VERSION = 257`)*
 
-- Two ground workers paint side by side (one on machines with 3 or fewer cores); a piece already in view unfinished
-  goes first.
+- The ground worker takes its queue nearest first: a piece already in view unfinished, then the nearest to where
+  the view will be in a second at its speed and heading (`viewAhead`; before, the queue went in the order the
+  pieces were asked for, and "a second ahead" was 60 frames, 2 s at 30 fps).
 - With the worker painting, late frames lower the automatic frame rate cap on their own (before, only once the
   game thread's painting budget was down to its least, which it never is when the worker paints).
 

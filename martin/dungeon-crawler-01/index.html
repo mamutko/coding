@@ -2476,7 +2476,7 @@ function grassPats() {
   for (const p of [grassPatA, grassPatB]) p.setTransform(new DOMMatrix().scale(4 / 512));
 }
 function groundEntry(i, j, s) {   // the piece of ground (i, j): world screen px [i·cw, (i+1)·cw) x [j·ch, (j+1)·ch), at scale s
-  const e = { i, j, s, c: null, grass: false, t: 0, steps: [] };
+  const e = { i, j, s, c: null, grass: false, t: 0, steps: [], mx: (i + 0.5) * GROUND.cw, my: (j + 0.5) * GROUND.ch };   // (mx, my: its middle, as groundCache.mv)
   e.steps.push(['prep', () => groundPrep(e)]); return e;
 }
 function groundPrep(e, mainOnly) {
@@ -2533,6 +2533,11 @@ function groundFallback(rects) {
     ctx.fillStyle = grassPatA; ctx.fillRect(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) - Math.min(...xs) + 2, Math.max(...ys) - Math.min(...ys) + 2); }
   ctx.restore();
 }
+// where the view will be in VIEW_AHEAD_MS at the speed and heading it moves now (world px, as groundCache.mv): the
+// pieces nearest to it are painted first (on the game's thread and by the worker). Before v257 the frames' count
+// (60 of them) stood for a second, so at 30 fps it looked 2 s ahead
+const VIEW_AHEAD_MS = 1000;
+function viewAhead() { const mv = groundCache.mv; return mv ? [mv.x + mv.vx * VIEW_AHEAD_MS, mv.y + mv.vy * VIEW_AHEAD_MS] : [0, 0]; }
 function drawSurfaceGround() {
   const sv = G.surf, z = zoomNow(), s = Math.min(GROUND.maxS, Math.ceil(DPR * z * 4) / 4), [ox, oy] = iso(sv.ox, sv.oy), GC = groundCache;
   if (s !== GC.seen) { GC.seen = s; GC.still = 0; } GC.still++;
@@ -2543,9 +2548,11 @@ function drawSurfaceGround() {
   // where the view is heading (world px: a window move doesn't jump it); a jump (a new surface, a teleport) paints
   // the view at once (PAINT.urgent) instead of showing it bare
   const cx = G.camX + ox, cy = G.camY + oy, mv = GC.mv;
-  if (!mv || Math.abs(cx - mv.x) + Math.abs(cy - mv.y) > 200) { GC.mv = { x: cx, y: cy, vx: 0, vy: 0 }; PAINT.urgent = true; PAINT.grace = performance.now() + 1500; }
-  else { mv.vx = mv.vx * 0.9 + (cx - mv.x) * 0.1; mv.vy = mv.vy * 0.9 + (cy - mv.y) * 0.1; mv.x = cx; mv.y = cy; }
-  const ax = cx + GC.mv.vx * 60, ay = cy + GC.mv.vy * 60, dist = (i, j) => Math.hypot((i + 0.5) * cw - ax, ((j + 0.5) * ch - ay) * 2);   // (where the view is in about a second)
+  const now = performance.now();
+  if (!mv || Math.abs(cx - mv.x) + Math.abs(cy - mv.y) > 200) { GC.mv = { x: cx, y: cy, vx: 0, vy: 0, t: now }; PAINT.urgent = true; PAINT.grace = now + 1500; }
+  else { const dt = Math.min(200, Math.max(1, now - mv.t));   // (its velocity in px per ms, smoothed over about 10 frames)
+    mv.vx = mv.vx * 0.9 + (cx - mv.x) / dt * 0.1; mv.vy = mv.vy * 0.9 + (cy - mv.y) / dt * 0.1; mv.x = cx; mv.y = cy; mv.t = now; }
+  const [ax, ay] = viewAhead(), dist = (i, j) => Math.hypot((i + 0.5) * cw - ax, ((j + 0.5) * ch - ay) * 2);
   const fb = [], miss = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const key = i + ',' + j; let e = GC.m.get(key);
@@ -2631,14 +2638,14 @@ function pathsNearSegs(x0, x1, y0, y1) {   // the paths near a piece, each cut d
 // of a canvas, which keeps their drawing commands; the worker plays them back (wkPlay). The pictures they draw from
 // (sprite sheets, cached canvases) go to the worker once each as ImageBitmaps (gworkImg); gradients and patterns are
 // told by their recipes (RECIPE) and paths by their recorded steps (Path2D, see the top of the script). The worker is
-// made from the source of wkGround, wkPlay and the noise functions they use (a Blob URL: the game stays one file); since
-// v257 there are two of them (GWORK.ws; one with 3 or fewer cores), each painting on a core of its own. At most
-// GWORK.per jobs are with each at once, the rest wait in GWORK.q (a dropped piece is skipped); a piece the view
-// already shows unfinished (e.need, set by drawSurfaceGround and drawCrowns) goes before the others. A piece waiting for
+// made from the source of wkGround, wkPlay and the noise functions they use (a Blob URL: the game stays one file). At
+// most GWORK.max jobs are with it at once, the rest wait in GWORK.q (a dropped piece is skipped), taken nearest first
+// (since v257): a piece the view already shows unfinished (e.need, set by drawSurfaceGround and drawCrowns) before
+// the others, then by the distance of its middle (e.mx, e.my) from where the view will be in a second (viewAhead). A piece waiting for
 // the worker has no steps but e.wait (pieceBusy: not finished). A jump (PAINT.urgent: the view painted at once), a
 // drawing the recorder can't keep (reading pixels back), a browser without OffscreenCanvas or a failing worker paints
 // on the game's thread as before (e.redo).
-const GWORK = { ws: [], wb: [], ok: null, ready: false, q: [], per: 2, jobs: new Map(), id: 0, ms: [], n: 0, err: '', imgId: new WeakMap(), imgN: 0, imgP: new Map(), recFail: 0 };
+const GWORK = { w: null, ok: null, ready: false, q: [], busy: 0, max: 2, jobs: new Map(), id: 0, ms: [], n: 0, err: '', imgId: new WeakMap(), imgN: 0, imgP: new Map(), recFail: 0 };
 function gworkLamp() {   // the debug panel's lamp by the switch: green while the worker paints, red when it doesn't (off, not ready, failed)
   const l = $('dbgWorkerLamp'); if (!l) return; const on = !!(DEBUG.worker && GWORK.ok && GWORK.ready);
   l.classList.toggle('on', on); l.textContent = on ? 'ON' : 'OFF';
@@ -2646,7 +2653,7 @@ function gworkLamp() {   // the debug panel's lamp by the switch: green while th
     : GWORK.ok === false ? 'The worker failed (' + GWORK.err + '): the ground is painted on the game\'s thread' : 'Not started yet (it starts with the first piece of ground on the surface)';
 }
 function gworkText() { if (!DEBUG.worker) return ' · ground on the main thread'; if (GWORK.ok === false) return ' · ground worker failed (' + GWORK.err + ')';
-  const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker${GWORK.ws.length > 1 ? 's x' + GWORK.ws.length : ''}${DEBUG.workerCpu ? ' (CPU)' : ''}: ${GWORK.n} pieces and tiles` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : '') +
+  const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker${DEBUG.workerCpu ? ' (CPU)' : ''}: ${GWORK.n} pieces and tiles` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : '') +
     (GWORK.recFail ? `, ${GWORK.recFail} not recordable (${GWORK.err})` : ''); }
 const pieceBusy = e => e.steps.length > 0 || !!e.wait;
 function gworkOn() {
@@ -2662,13 +2669,12 @@ onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d
     if (d.ops && d.ops.length) { const g = c.getContext('2d', d.cpu ? { willReadFrequently: true } : undefined); g.setTransform(1, 0, 0, 1, 0, 0); wkPlay(g, d.ops); }
     bmp = c.transferToImageBitmap(); } catch (x) { err = String(x && x.message || x); }
   postMessage({ id: d.id, bmp, err, ms: performance.now() - t }, bmp ? [bmp] : []); };`;
-    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), n = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 2));
-    for (let k = 0; k < n; k++) { const w = new Worker(url); GWORK.ws.push(w); GWORK.wb.push(0);
-      w.onmessage = ev => gworkDone(ev, k); w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); }; }
+    const w = GWORK.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = gworkDone; w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); };
     const keys = ['grassA', 'grassB', 'path_light', 'path_mid', 'path_worn'];
     Promise.all(keys.map(k => createImageBitmap(IMG[k]))).then(bs => {
       const pats = {}; keys.forEach((k, i) => { pats[k] = bs[i]; });
-      GWORK.ws.forEach(w => w.postMessage({ init: true, pnoise: PNOISE.slice(), pats })); GWORK.ready = true; gworkLamp(); gworkPump(); }, x => { GWORK.err = String(x); gworkFail(); });
+      w.postMessage({ init: true, pnoise: PNOISE.slice(), pats }); GWORK.ready = true; gworkLamp(); gworkPump(); }, x => { GWORK.err = String(x); gworkFail(); });
     GWORK.ok = true;
   } catch (x) { GWORK.err = String(x && x.message || x); GWORK.ok = false; }
   return GWORK.ok;
@@ -2680,7 +2686,7 @@ function gworkImg(v) {
   id = ++GWORK.imgN; GWORK.imgId.set(v, id);
   const t = performance.now(), w = v.naturalWidth || v.width, h = v.naturalHeight || v.height;
   const p = createImageBitmap(v); PAINT.notes.push(`picture ${w}x${h} to the worker ${(performance.now() - t).toFixed(1)} ms`);
-  GWORK.imgP.set(id, p.then(b => { GWORK.ws.forEach(w => w.postMessage({ img: id, bmp: b })); }));
+  GWORK.imgP.set(id, p.then(b => { if (GWORK.w) GWORK.w.postMessage({ img: id, bmp: b }, [b]); }));
   return id;
 }
 // The recorder: a stand-in for a 2D context that keeps the drawing commands (REC.ctx; transforms kept as the whole
@@ -2737,20 +2743,21 @@ function gworkPost(e, d, imgs, redo) {
 function gworkPump() {
   if (!GWORK.ready) return;
   GWORK.q = GWORK.q.filter(q => !q.e.dead && q.e.job === q.d.id);
-  const now = performance.now();
-  for (let k = 0; k < GWORK.ws.length; k++) while (GWORK.wb[k] < GWORK.per) {   // (each worker its next job: one the view shows unfinished first, else the oldest)
-    let b = -1; for (let n = 0; n < GWORK.q.length; n++) { const q = GWORK.q[n]; if (!q.ready) continue; if (b < 0) b = n; if (now - (q.e.need || -1e9) < 500) { b = n; break; } }
-    if (b < 0) return; const q = GWORK.q.splice(b, 1)[0]; GWORK.jobs.set(q.d.id, q.e); GWORK.wb[k]++; GWORK.ws[k].postMessage(q.d); }
+  const now = performance.now(), [ax, ay] = viewAhead();
+  const pri = e => (now - (e.need || -1e9) < 500 ? 0 : 1e9) + Math.hypot(e.mx - ax, (e.my - ay) * 2);   // (in view unfinished first, then nearest; y counts twice, as the iso view is half as high)
+  while (GWORK.busy < GWORK.max) {
+    let b = -1, bp = Infinity; for (let n = 0; n < GWORK.q.length; n++) { const q = GWORK.q[n]; if (!q.ready) continue; const v = pri(q.e); if (v < bp) { bp = v; b = n; } }
+    if (b < 0) return; const q = GWORK.q.splice(b, 1)[0]; GWORK.jobs.set(q.d.id, q.e); GWORK.busy++; GWORK.w.postMessage(q.d); }
 }
 function gworkRedo(e) {   // painted on the game's thread after all
   if (e.dead || !e.wait) return; const r = e.redo; e.wait = false; e.redo = null; e.job = 0; e.steps = [['prep', r]];
 }
 function gworkFail() {   // the worker failed: everything it had, or was to get, painted on the game's thread
-  GWORK.ok = false; GWORK.ready = false; GWORK.ws.forEach(w => { try { w.terminate(); } catch (x) {} }); GWORK.ws = []; GWORK.wb = []; gworkLamp();
-  GWORK.jobs.forEach(gworkRedo); GWORK.q.forEach(q => gworkRedo(q.e)); GWORK.jobs.clear(); GWORK.q = [];
+  GWORK.ok = false; GWORK.ready = false; try { GWORK.w.terminate(); } catch (x) {} GWORK.w = null; gworkLamp();
+  GWORK.jobs.forEach(gworkRedo); GWORK.q.forEach(q => gworkRedo(q.e)); GWORK.jobs.clear(); GWORK.q = []; GWORK.busy = 0;
 }
-function gworkDone(ev, k) {   // k: which worker
-  const { id, bmp, err, ms } = ev.data, e = GWORK.jobs.get(id); GWORK.jobs.delete(id); if (GWORK.wb[k]) GWORK.wb[k]--;
+function gworkDone(ev) {
+  const { id, bmp, err, ms } = ev.data, e = GWORK.jobs.get(id); GWORK.jobs.delete(id); GWORK.busy--;
   GWORK.ms.push(ms); if (GWORK.ms.length > 30) GWORK.ms.shift(); GWORK.n++;
   if (!e || e.dead || e.job !== id) { if (bmp) bmp.close(); }
   else if (err || !bmp) { GWORK.err = err || 'no picture'; if (bmp) bmp.close(); gworkRedo(e); }
@@ -2956,7 +2963,7 @@ function drawBigTree(o, part) {
 // old ones drawn scaled where the new ones aren't ready yet.
 const crownCache = { S: 0, m: new Map(), old: null, tick: 0, seen: 0, still: 0 };
 function crownEntry(i, j, S) {
-  const e = { i, j, S, c: null, t: 0, steps: [] };
+  const e = { i, j, S, c: null, t: 0, steps: [], mx: (i + 0.5) * BAKE.crownT / S, my: (j + 0.5) * BAKE.crownT / S };   // (mx, my: its middle, as groundCache.mv)
   const cprep = mainOnly => {
     const T = BAKE.crownT, X0 = i * T / S, Y0 = j * T / S, X1 = (i + 1) * T / S, Y1 = (j + 1) * T / S;
     const cs = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]].map(([X, Y]) => isoToWorld(X, Y)), xs = cs.map(q => q[0]), ys = cs.map(q => q[1]);
@@ -2987,7 +2994,7 @@ function drawCrowns(x0, x1, y0, y1, T0) {   // T0: the frame's transform (render
     C.old = C.m.size ? { S: C.S, m: C.m } : null; C.m = new Map(); C.S = S; PAINT.grace = performance.now() + 1500; }
   const offX = Math.round(T0[4] - ox * S), offY = Math.round(T0[5] - oy * S);   // where world px (0, 0) is, in device px
   const t = ++C.tick, i0 = Math.floor(-offX / T), i1 = Math.floor((cv.width - 1 - offX) / T), j0 = Math.floor(-offY / T), j1 = Math.floor((cv.height - 1 - offY) / T);
-  const mv = groundCache.mv || { x: 0, y: 0, vx: 0, vy: 0 }, ax = (mv.x + mv.vx * 60) * S, ay = (mv.y + mv.vy * 60) * S, dist = (i, j) => Math.hypot((i + 0.5) * T - ax, (j + 0.5) * T - ay);
+  const [vax, vay] = viewAhead(), ax = vax * S, ay = vay * S, dist = (i, j) => Math.hypot((i + 0.5) * T - ax, (j + 0.5) * T - ay);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   const miss = [];
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {

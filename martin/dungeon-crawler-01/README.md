@@ -1044,7 +1044,8 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     layer, cut that to the mask and lay it over the screen: about 70 % of a frame on the surface). The pieces are
     painted in the background, in short steps (see Painting in the background below): the ring just outside the
     view ahead, so walking seldom waits for a piece, the piece nearest to where the view will be in about a second
-    first (the view's smoothed motion in world px). A piece is drawn once its grass is painted; its paths and what
+    first (`viewAhead`: the view's smoothed speed and heading in world px per ms, times `VIEW_AHEAD_MS` = 1000; before
+    v257 60 frames stood for the second, 2 s at 30 fps). A piece is drawn once its grass is painted; its paths and what
     lies flat on it follow. The pieces in view and the ring are kept, plus 12 more (the least recently drawn go
     first). A new render scale (after a zoom, once it has been still for `BAKE.settle` = 20 frames) paints the
     pieces in view again, the old one drawn, scaled, until its new one is finished.
@@ -3170,10 +3171,11 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
     `create…Gradient`, `createPattern`, `addColorStop` and the pattern's `setTransform` at the top of the script),
     paths by their recorded steps (`Path2D` is replaced there by a subclass that keeps them, `_ops`).
   - The worker's source is `wkGround`, `wkPlay` and the noise functions they use, put together in a Blob URL so the
-    game stays one file. Since v257 there are two workers (`GWORK.ws`; one on a machine with 3 or fewer cores), each
-    on a core of its own. At most 2 jobs are with each at once (`GWORK.per`), the rest wait in `GWORK.q`, a dropped
-    piece skipped; a piece the view already shows unfinished (`e.need`, set when it's drawn as a miss) goes to the next
-    free worker before the others. A piece waiting for a worker has no steps but `e.wait` (`pieceBusy`: not finished).
+    game stays one file. At most 2 jobs are with it at once (`GWORK.max`), the rest wait in `GWORK.q`, a dropped
+    piece skipped. Since v257 the queue is taken nearest first: a piece the view already shows unfinished (`e.need`,
+    set when it's drawn as a miss) before the others, then by the distance of its middle (`e.mx`, `e.my`) from where
+    the view will be in a second (`viewAhead`, above), y counted twice as the iso view is half as high. A piece
+    waiting for the worker has no steps but `e.wait` (`pieceBusy`: not finished).
   - A jump (`PAINT.urgent`), a drawing the recorder can't keep (reading pixels back), a browser without
     `OffscreenCanvas` or a failing worker paints on the game's thread as before (`e.redo`).
   - Measured in headless Chromium walking along a path: the game's thread painted 41–46 ms a second without the
