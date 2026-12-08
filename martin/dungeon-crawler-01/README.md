@@ -3151,20 +3151,34 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before
   v245 the panel also had *Draw one frame ahead* (v236), *Correct late pictures* (v238–v240) and other slide
   timings (v231, v241): stepping stones, removed.
-- **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; a prototype since v251) — a
-  Web Worker paints each ground piece's grass and paths (the slowest of its steps: about 2 ms and up to 8 ms on a PC)
-  on an `OffscreenCanvas`, off the game's own thread, and sends the picture back as an `ImageBitmap` (`GWORK`,
-  `gworkOn`, `wkGround`). The main thread draws it onto the piece (step `wdraw`, under a ms) and paints the rest (what
-  lies flat on it, the lake's shore) as before. The worker's source is `wkGround` and the noise functions it uses
-  (`srand`, `vnoise`, `pathNoise`), put together in a Blob URL so the game stays one file; it gets the grass and path
-  textures as bitmaps and `PNOISE` once. At most 2 pieces are with it at once (`GWORK.max`), the rest wait in
-  `GWORK.q`, a dropped piece skipped; a piece waiting for it has no steps but `e.wait` (`pieceBusy`: not finished).
-  A jump (`PAINT.urgent`), a browser without `OffscreenCanvas` or a failing worker paints on the main thread as
-  before. Measured in headless Chromium walking along a path: the main thread's painting went from 43–50 to 14–26 ms a
-  second, its longest step from 7 to 2.5 ms; the worker takes about 15 ms a piece. The pictures match (differences of
-  a level or two in the filtering). The frame log's first line says how many pieces the worker painted and its time. A lamp by the switch (`dbgWorkerLamp`, `gworkLamp`; since
-  v252) is green (ON) while the worker paints and red (OFF) when it doesn't: switched off, not started yet, or failed
-  (its tooltip says which).
+- **Paint the ground in a worker** (`dbgWorker`, `DEBUG.worker`, remembered, on at first; a prototype since v251,
+  whole pieces and the crowns' tiles since v253) — a Web Worker paints the ground's pieces and the crowns' tiles on
+  `OffscreenCanvas`es, off the game's own thread, and sends each back as an `ImageBitmap`, drawn as the piece
+  (`e.bmp`); all that is left on the game's thread is a piece's preparation and its `warm` step (`GWORK`, `gworkOn`).
+  - A piece's grass and paths are painted by the worker's own code (`wkGround`, the same as the grass step and
+    `pathSteps`).
+  - What lies flat on a piece (roots, ground shadows, flowers, rocks, house floors and rugs), its lake shore and the
+    crowns are drawn by the game's own drawing functions as before, but onto a recorder (`REC`, `gworkRecord`): a
+    stand-in for a 2D context that keeps the drawing commands (transforms as whole matrices), answers what the drawing
+    reads back (the transform, the state, the canvas's size), and makes gradients and patterns on a real context. The
+    worker plays them back (`wkPlay`).
+  - What the commands need goes along: the pictures they draw from (sprite sheets, cached canvases) once each as
+    `ImageBitmap`s (`gworkImg`), gradients and patterns by their recipes (`RECIPE`, kept by wrapping the context's
+    `create…Gradient`, `createPattern`, `addColorStop` and the pattern's `setTransform` at the top of the script),
+    paths by their recorded steps (`Path2D` is replaced there by a subclass that keeps them, `_ops`).
+  - The worker's source is `wkGround`, `wkPlay` and the noise functions they use, put together in a Blob URL so the
+    game stays one file. At most 2 jobs are with it at once (`GWORK.max`), the rest wait in `GWORK.q`, a dropped piece
+    skipped; a piece waiting for it has no steps but `e.wait` (`pieceBusy`: not finished).
+  - A jump (`PAINT.urgent`), a drawing the recorder can't keep (reading pixels back), a browser without
+    `OffscreenCanvas` or a failing worker paints on the game's thread as before (`e.redo`).
+  - Measured in headless Chromium walking along a path: the game's thread painted 41–46 ms a second without the
+    worker, 3–16 with it; its longest step went from 5–6 to under 0.5 ms (once 6 ms: a tree's crown cut out of the
+    atlas the first time); the worker takes about 10 ms a piece or tile. The pictures match: crown tiles exactly,
+    ground pieces within a level or two of filtering. Where the graphics card's share of a new piece goes (the
+    bitmap's first draw) is to be seen on the devices.
+  - The frame log's first line says how many pieces and tiles the worker painted and its time. A lamp by the switch
+    (`dbgWorkerLamp`, `gworkLamp`; since v252) is green (ON) while the worker paints and red (OFF) when it doesn't:
+    switched off, not started yet, or failed (its tooltip says which).
 - **Art as bitmaps** (`dbgArtBmp`, `DEBUG.artBmp`, remembered; since v239) — an experiment: on a PC on battery with
   the GPU on, Profile rendering by a house gave the house walls 176 ms of a 200 ms frame and the roof (a single
   draw) 27 ms, as if those canvases went to the GPU anew each frame. With this on, the pictures painted once and
