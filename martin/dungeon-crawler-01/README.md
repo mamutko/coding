@@ -3151,12 +3151,14 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   refresh at 30 fps (a ghost image) and now and then at 10 fps (a jump back). `camAhead` also lands exactly on each
   refresh's time since v246 (it used to round up to its 4 ms step, so each slide ran a little ahead: at 30 fps
   4.5 and 3.0 px steps in turn instead of 3.75). Re-centring the surface map moves the anchor with the world.
-  **Glide runs in** (`dbgGlideBy`, `DEBUG.glideBy`, remembered; since v247): *the compositor* (`comp`, at first: the
-  Web Animation above) or *the game's script* (`script`): then no animation is made, and at every refresh, the ones
+  **Glide runs in** (`dbgGlideBy`, `DEBUG.glideRun`, remembered; since v247): *Auto* (`auto`, at first, since v248:
+  the script in WebKit, i.e. Safari and every browser on the iPhone and iPad, `WEBKIT`; the compositor elsewhere),
+  *the compositor* (`comp`: the Web Animation above) or *the game's script* (`script`): then no animation is made, and at every refresh, the ones
   the frame rate cap skips too, `glideTick` sets the canvas's `transform` to the slide's place at the refresh's time
   (the same keyframes, `GLIDE.offs`), so a picture and its place always change in the same screen update. Made
   because on the iPhone v246 still showed the ghost image at 30 fps with the compositor's slide; the script's slide
-  can't move the picture while a long frame keeps the script busy. The GLIDE mark is then lit by `glideTick`. The start is pinned to the game time itself (a later start, tried as *Glide lead*
+  can't move the picture while a long frame keeps the script busy. The GLIDE mark is then lit by `glideTick`. On the
+  iPhone the ghost was gone with it, hence Auto. The start is pinned to the game time itself (a later start, tried as *Glide lead*
   before v245, froze each picture until its slide began, since the slide fills backwards). The panel's title has a
   **GLIDE** mark (since v236), lit by an opacity animation with the slide's own timing, so the compositor lights it
   while a slide moves the picture. Found best on a PC on battery with Software rendering, at 30 and 10 fps. Before

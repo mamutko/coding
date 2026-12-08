@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v248 — no ghost image on the iPhone (2026-12-08)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 248`)*
+
+- Fixed: on the iPhone (and in Safari) walking at 30 fps showed a ghost copy of the picture: Glide now runs in the
+  game's script there (the debug panel's **Glide runs in**, *Auto* at first), and in the compositor elsewhere.
+
 ## v247 — Glide run by the game's script, to try on the iPhone (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 247`)*
+Commit: 6acaaec
 
 - The debug panel's **Glide runs in**: the compositor (as before) or the game's script, which moves the picture
   itself at every screen refresh. v246 still showed the ghost image on the iPhone at 30 fps.
