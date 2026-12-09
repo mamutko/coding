@@ -3192,7 +3192,13 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
   `OffscreenCanvas`es, off the game's own thread, and sends each back as an `ImageBitmap`, drawn as the piece
   (`e.bmp`); all that is left on the game's thread is a piece's preparation and its `warm` step (`GWORK`, `gworkOn`).
   - A piece's grass and paths are painted by the worker's own code (`wkGround`, the same as the grass step and
-    `pathSteps`).
+    `pathSteps`). Its in-between canvases (the grass B mask and layer, the paths' masks and layer) are drawn onto
+    each other as `ImageBitmap`s (`wkDraw`, since v264): Safari on an iPhone drew an `OffscreenCanvas` given straight
+    to `drawImage` as nothing, without an error, so the worker's pieces had no grass B and a straight edge showed
+    where they met pieces painted on the game's thread. When the worker starts it runs that compositing once on a
+    tiny picture and reads it back (`wkSelfTest`); where it comes out wrong there is no worker (`gworkFail`: the
+    ground is painted on the game's thread), and where only drawing a canvas straight fails the debug panel's
+    worker line says so (*canvases drawn as bitmaps*).
   - What lies flat on a piece (roots, ground shadows, flowers, rocks, house floors and rugs), its lake shore and the
     crowns are drawn by the game's own drawing functions as before, but onto a recorder (`REC`, `gworkRecord`): a
     stand-in for a 2D context that keeps the drawing commands (transforms as whole matrices), answers what the drawing
@@ -3202,7 +3208,7 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
     `ImageBitmap`s (`gworkImg`), gradients and patterns by their recipes (`RECIPE`, kept by wrapping the context's
     `create…Gradient`, `createPattern`, `addColorStop` and the pattern's `setTransform` at the top of the script),
     paths by their recorded steps (`Path2D` is replaced there by a subclass that keeps them, `_ops`).
-  - The worker's source is `wkGround`, `wkPlay` and the noise functions they use, put together in a Blob URL so the
+  - The worker's source is `wkGround`, `wkDraw`, `wkSelfTest`, `wkPlay` and the noise functions they use, put together in a Blob URL so the
     game stays one file. At most 2 jobs are with it at once (`GWORK.max`), the rest wait in `GWORK.q`, a dropped
     piece skipped. Since v257 the queue is taken nearest first: a piece the view already shows unfinished (`e.need`,
     set when it's drawn as a miss) before the others, then by the distance of its middle (`e.mx`, `e.my`) from where

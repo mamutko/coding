@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v264 — grass B on an iPhone's worker pieces (2026-12-09)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 264`)*
+
+- On an iPhone the ground worker's pieces lacked the second grass (a straight edge between two shades of grass that
+  never went away): its in-between canvases are now drawn as bitmaps. A self-test when the worker starts sends the
+  ground back to the game's thread on a browser where the worker's drawing comes out wrong.
+
 ## v263 — flights of stairs (2026-12-09)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 263`)*
+Commit: 745ada1
 
 - The stairs up and down are flights 2 × 3 tiles, twice as big, turned to the grid, against a room's back wall,
   with walls on their back and sides so they are entered only from the front. The hero is seen climbing the stairs

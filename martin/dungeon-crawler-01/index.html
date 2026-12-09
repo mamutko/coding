@@ -577,7 +577,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 263;
+const VERSION = 264;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2663,7 +2663,7 @@ function gworkLamp() {   // the debug panel's lamp by the switch: green while th
 }
 function gworkText() { if (!DEBUG.worker) return ' · ground on the main thread'; if (GWORK.ok === false) return ' · ground worker failed (' + GWORK.err + ')';
   const m = GWORK.ms.slice().sort((a, b) => a - b); return ` · ground worker${DEBUG.workerCpu ? ' (CPU)' : ''}: ${GWORK.n} pieces and tiles` + (m.length ? `, ${Math.round(m[m.length >> 1])} ms each (max ${Math.round(m[m.length - 1])})` : '') +
-    (GWORK.recFail ? `, ${GWORK.recFail} not recordable (${GWORK.err})` : ''); }
+    (GWORK.recFail ? `, ${GWORK.recFail} not recordable (${GWORK.err})` : '') + (GWORK.selftest && !GWORK.selftest.cv ? ', canvases drawn as bitmaps (this browser draws a worker canvas as nothing)' : ''); }
 const pieceBusy = e => e.steps.length > 0 || !!e.wait;
 // a piece finished but for its warm step (a first draw, ahead of need, so the GPU has it): in view it's whole and is
 // drawn anyway, so it's no miss (before v258 it was tinted red as one, and crown tiles were left out until warmed)
@@ -2673,16 +2673,17 @@ function gworkOn() {
   if (GWORK.ok !== null) return GWORK.ok;
   try {
     if (!window.OffscreenCanvas || !window.Worker || !window.createImageBitmap || !new OffscreenCanvas(1, 1).getContext('2d')) throw new Error('no OffscreenCanvas');
-    const src = [srand, vnoise, pathNoise, wkGround, wkPlay, wkDe, wkPath].map(f => f.toString()).join('\n') + `
+    const src = [srand, vnoise, pathNoise, wkGround, wkDraw, wkSelfTest, wkPlay, wkDe, wkPath].map(f => f.toString()).join('\n') + `
 const PATH_WEAR = ${JSON.stringify(PATH_WEAR)}; const SURF = { seed: 0 }; let PNOISE = null, PATS = null; const IMGS = new Map();
-onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d.pats; return; } if (d.img) { IMGS.set(d.img, d.bmp); return; }
+onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d.pats; postMessage({ selftest: wkSelfTest() }); return; } if (d.img) { IMGS.set(d.img, d.bmp); return; }
   SURF.seed = d.seed; const t = performance.now(); let bmp = null, err = '';
   try { const c = d.kind === 'ground' ? wkGround(d, PATS) : new OffscreenCanvas(d.w, d.h);
     if (d.ops && d.ops.length) { const g = c.getContext('2d', d.cpu ? { willReadFrequently: true } : undefined); g.setTransform(1, 0, 0, 1, 0, 0); wkPlay(g, d.ops); }
     bmp = c.transferToImageBitmap(); } catch (x) { err = String(x && x.message || x); }
   postMessage({ id: d.id, bmp, err, ms: performance.now() - t }, bmp ? [bmp] : []); };`;
     const w = GWORK.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    w.onmessage = gworkDone; w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); };
+    w.onmessage = ev => { const t = ev.data.selftest; if (!t) return gworkDone(ev);
+      GWORK.selftest = t; if (!t.ok) { GWORK.err = 'this browser composites wrongly in a worker'; gworkFail(); } }; w.onerror = ev => { GWORK.err = ev.message || 'worker error'; gworkFail(); };
     const keys = ['grassA', 'grassB', 'path_light', 'path_mid', 'path_worn'];
     Promise.all(keys.map(k => createImageBitmap(IMG[k]))).then(bs => {
       const pats = {}; keys.forEach((k, i) => { pats[k] = bs[i]; });
@@ -2788,8 +2789,8 @@ function wkGround(d, pats) {
   mc.putImageData(img, 0, 0);
   const L = new OffscreenCanvas(w, h), lg = L.getContext('2d', o2);
   lg.setTransform(T); lg.fillStyle = pat(lg, 'grassB'); lg.fillRect(x0, y0, x1 - x0, y1 - y0);
-  lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(mk, x0 - 1.5, y0 - 1.5, nw, nh);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0);
+  lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; wkDraw(lg, mk, x0 - 1.5, y0 - 1.5, nw, nh);
+  g.setTransform(1, 0, 0, 1, 0, 0); wkDraw(g, L, 0, 0);
   if (near.length) {   // the paths (as pathSteps)
     const mw = Math.ceil(w / grid), mh = Math.ceil(h / grid), inv = T.inverse(), N = mw * mh;
     const wx = new Float32Array(N), wy = new Float32Array(N), nz = new Float32Array(N), hz = new Float32Array(N), need = new Uint8Array(N);
@@ -2822,11 +2823,30 @@ function wkGround(d, pats) {
       lg.globalCompositeOperation = 'source-over'; lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(rx, ry, rw, rh);
       lg.save(); lg.beginPath(); lg.rect(rx, ry, rw, rh); lg.clip(); lg.setTransform(T); lg.fillStyle = pat(lg, 'path_' + tex); lg.fillRect(x0, y0, x1 - x0, y1 - y0); lg.restore();
       lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true;
-      lg.drawImage(pm, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
-      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, rx, ry, rw, rh, rx, ry, rw, rh);
+      wkDraw(lg, pm, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
+      g.setTransform(1, 0, 0, 1, 0, 0); wkDraw(g, L, rx, ry, rw, rh, rx, ry, rw, rh);
     }
   }
   return c;
+}
+// in the worker: one of its own canvases drawn onto another as an ImageBitmap (since v264): Safari on an iPhone drew an
+// OffscreenCanvas given straight to drawImage as nothing, without an error, so the pieces it painted had no grass B
+// (a straight edge where they met the game thread's). The canvas is left blank (as its layers are cleared anyway)
+function wkDraw(g, k, ...a) { const b = k.transferToImageBitmap(); g.drawImage(b, ...a); b.close(); }
+// in the worker, once (since v264): the grass step's compositing on a tiny picture, read back. A browser where it comes
+// out wrong gets no worker (the ground painted on the game's thread: gworkFail). cv: also drawn the old way, an
+// OffscreenCanvas straight to drawImage, for the debug panel's message
+function wkSelfTest() {
+  const run = cv => { const c = new OffscreenCanvas(16, 16), g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#f00'; g.fillRect(0, 0, 16, 16);
+    const mk = new OffscreenCanvas(2, 2), mc = mk.getContext('2d'), im = mc.createImageData(2, 2); for (let i = 0; i < 4; i++) im.data[i * 4 + 3] = 255; mc.putImageData(im, 0, 0);
+    const L = new OffscreenCanvas(16, 16), lg = L.getContext('2d'); lg.setTransform(2, 1, -2, 1, 8, 0); lg.fillStyle = '#00f'; lg.fillRect(-10, -10, 20, 20);
+    lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true;
+    if (cv) lg.drawImage(mk, -1, -1, 4, 4); else wkDraw(lg, mk, -1, -1, 4, 4);
+    g.setTransform(1, 0, 0, 1, 0, 0); if (cv) g.drawImage(L, 0, 0); else wkDraw(g, L, 0, 0);
+    const p = g.getImageData(8, 3, 1, 1).data, q = g.getImageData(8, 13, 1, 1).data;   // (inside the mask: blue; outside it: cut away, red)
+    return p[2] > 200 && p[0] < 50 && q[0] > 200 && q[2] < 50; };
+  let ok = false, cv = false; try { ok = run(false); } catch (x) {} try { cv = run(true); } catch (x) {}
+  return { ok, cv };
 }
 // in the worker: recorded drawing commands played back onto g (['=', property, value] or [method, args])
 function wkPlay(g, ops) { for (const [k, a, v] of ops) { if (k === '=') g[a] = wkDe(g, v); else g[k](...wkDe(g, a)); } }
@@ -8778,7 +8798,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=263'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=264'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
