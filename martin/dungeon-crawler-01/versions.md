@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v262 — stairs up (2026-12-09)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 262`)*
+
+- Every crypt depth has stairs up beside where the hero comes in: back to the depth above, made anew (monsters and
+  all; none right by the stairs down where the hero arrives), or from depth 1 out onto the surface. New prop
+  `stairsup` (`tools/add_stairsup.py`, `tools/raw/stairs_up.png`).
+
 ## v261 — twinblades weakened (2026-12-08)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 261`)*
+Commit: b7865da
 
 - Twinblades are a weak choice: Twinblade 7–12, Dervish Blade 15–25, Moonsteel Twinblade 19–31 (about 70 % of an
   axe's damage of their depth; they were the hardest hitting weapons of their depth). Those already found are

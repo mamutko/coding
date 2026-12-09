@@ -43,7 +43,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/raw/cast_design1.png`, `cast_design2.png` | The cast's front-view design sheets (4 × 1 each, on magenta). |
 | `assets/spider.webp`, `wraith.webp`, `demon.webp` | 8-direction × 4-frame monster sprite sheets (transparent). |
 | `assets/items.webp` | 6 × 10 atlas of 96 px item icons (`ATLAS_W` × `ATLAS_H`; rows 1–4 from `process_art.py`, rows 5–10 from `add_items.py`). |
-| `assets/props.webp` | Props: row 1 has the chest, open chest, door, stairs, brazier, bones, urn and gold, and the boss-room furnishings (throne, altar, candelabrum, skull pile, banner, pillar, sarcophagus), from `process_art.py`; row 2 has the searched bones (`bonesused`) and the door leaves (`doorA`, `doorB`), from `add_props.py`; rows 3 on have the four Keepers of the Crypt (`keeper1`–`keeper4`) and their stall's furnishings (`mtable`, `mrack`, `mchest`, `mshelf`, `mcrates`, `mbarrel`, `mlantern`, `mrug`), from `add_market.py`; the last row has the satchel (`satchel`, `satchelopen`), from `add_satchel.py`. |
+| `assets/props.webp` | Props: row 1 has the chest, open chest, door, stairs, brazier, bones, urn and gold, and the boss-room furnishings (throne, altar, candelabrum, skull pile, banner, pillar, sarcophagus), from `process_art.py`; row 2 has the searched bones (`bonesused`) and the door leaves (`doorA`, `doorB`), from `add_props.py`; rows 3 on have the four Keepers of the Crypt (`keeper1`–`keeper4`) and their stall's furnishings (`mtable`, `mrack`, `mchest`, `mshelf`, `mcrates`, `mbarrel`, `mlantern`, `mrug`), from `add_market.py`; the last row has the satchel (`satchel`, `satchelopen`), from `add_satchel.py`.; a row of its own at the bottom has the stairs up (`stairsup`), from `add_stairsup.py` |
 | `assets/floor.jpg`, `assets/wall.jpg` | 512 px seamless floor and wall textures. |
 | `assets/grass_a.jpg`, `assets/grass_b.jpg` | 512 px seamless grass textures of the surface (lush dark green; patchy olive meadow). See [The surface](#the-surface-depth-0). |
 | `assets/surface.webp` | The surface's sprites: four bushes, four ground details (flowers, rocks, mushrooms, a grass tuft), the crypt and the village house. Coordinates in `META.surface`. It still holds the four retired small trees (`tree1`–`tree4`: oak, fir, dead tree, birch), no longer used. |
@@ -70,6 +70,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/add_market.py`, `tools/raw/keepers.png`, `keeper_decor.png` | Adds the Keepers of the Crypt and their furnishings to `assets/props.webp` (the rows after row 2) and updates `assets/meta.json` and the inline `META`. See [Keepers of the Crypt](#keepers-of-the-crypt-the-market). |
 | `tools/add_satchel.py`, `tools/raw/satchels.png` | Adds the satchel (closed and opened) in a row of its own at the bottom of `assets/props.webp`, keeps all six designs in `assets/unused/satchels`, and updates `assets/meta.json` and the inline `META`. Run it again after `add_props.py` or `add_market.py`, which rebuild the rows they own. See [Assets](#assets). |
 | `tools/add_props.py`, `tools/raw/bones_searched.png`, `doors.png`, `dirt_b.png` | Adds row 2 of `assets/props.webp` (searched bones, door leaves) and makes `assets/dirt.jpg` seamless; updates `assets/meta.json` and the inline `META`. |
+| `tools/add_stairsup.py`, `tools/raw/stairs_up.png` | Adds the stairs up (`stairsup`) in a row of its own at the bottom of `assets/props.webp` (the same place when run again; run it after the other props scripts, which rebuild their rows); updates `assets/meta.json` and the inline `META`. |
 | `tools/cut_sfx.py`, `tools/raw/sfx/` | Cuts the AI-voiced ghoul takes into the clips in `assets/sfx/`. |
 | `assets/sfx/` | Ghoul moans and grunts, and the scrolls' incantations in the male and female heroes' voices: frost (`incantm1.mp3`, `incantf1.mp3`), surface escape (`escapem1.mp3`, `escapef1.mp3`) and return (`returnm1.mp3`, `returnf1.mp3`) (MP3). |
 | `assets/music/explore-instrumental.mp3`, `combat-instrumental.mp3`, `explore.mp3`, `combat.mp3`, `surface-1.mp3`, `surface-2.mp3` | The music: exploration and combat loops, each instrumental and with a Latin choir, and two cheerful instrumental surface tracks. See [Music](#music). |
@@ -383,7 +384,7 @@ the `?v=` when it inlines the scripts.
 | Input | Action |
 |---|---|
 | Left click on floor | Walk there (A* pathfinding). Holding the button keeps walking toward the cursor. |
-| Left click on chest / door / urn / bones / gold / item / stairs | Walk to it and act on it: open, break, search, pick up, or descend. |
+| Left click on chest / door / urn / bones / gold / item / stairs | Walk to it and act on it: open, break, search, pick up, descend, or climb back up. |
 | Left click on a Keeper of the Crypt | Walk up to it and open the market (see [Keepers of the Crypt](#keepers-of-the-crypt-the-market)); `Esc`, ✕ or walking away closes it. If the story gives it something to say, it talks first (see [Dialogue](#dialogue)). |
 | Left click on a character with something to say | Walk to its talking distance and start (or pick up) a conversation (see [Dialogue](#dialogue)). |
 | Click / tap on the dialogue panel | Show the whole line at once, then move on to the next; a click on a choice picks it. |
@@ -1717,6 +1718,12 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
 - **Stairs down** are placed in the centre of the room farthest from the start room (by BFS walking distance),
   never the boss room or the big room.
   The hero starts in the centre of the first room, which never has monsters or chests.
+- **Stairs up** (since v262; `stairsup`, a standing prop that blocks its tile) stand beside where the hero comes in,
+  on the first free floor tile of the start room diagonally behind, behind, beside or in front of its centre (not
+  by a doorway). Using them (`ascend`) goes back to depth − 1, or from depth 1 out onto the surface by the crypt's
+  door. Levels aren't kept, so the depth above is made anew, its monsters and loot too: the hero arrives beside its
+  stairs down, facing south, with its monsters within `ASCEND_CLEAR` (7) tiles left out (a guardian or the dragon
+  stays). No experience, and the game is saved. On the minimap they are pale blue (the stairs down gold).
 - **Props per room:**
   - brazier: 75 % chance, always in the start room; blocking
   - chest: 38 % chance; blocking
@@ -3584,6 +3591,10 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
     cloth grip) is the Twinblade (`twinblade`), cell 1 (brass guards) the Dervish Blade (`dervishblade`), cell 2
     (blackened steel, a moonstone in the grip) the Moonsteel Twinblade (`moonblade`); row 10 of `items.webp`.
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
+- **Stairs up** (built by `tools/add_stairsup.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
+  `gemini-3.1-flash-image` `edit` (1K, 1:1) with the stairs down (on magenta) as the style reference: "a NEW
+  dungeon prop: a STAIRCASE GOING UP. A short flight of about six worn stone steps ... between two low stone side
+  walls ..., ending at the top in a dark arched opening ..., on a flat solid pure magenta (#FF00FF) background".
 - **Dirt and searched bones** (built by `tools/add_props.py`, ~$0.14 for the two used images, ~$0.26 with the
   rejected dirt and the replaced arch-door sheet):
   - `tools/raw/dirt_b.png`: Google `gemini-3.1-flash-image` `edit` (1K, 1:1) with `wall.jpg` and `floor.jpg` as
