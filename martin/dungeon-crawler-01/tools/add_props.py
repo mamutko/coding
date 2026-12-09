@@ -2,8 +2,10 @@
 
 Usage:  python tools/add_props.py            (run from the game folder; needs Pillow + NumPy)
 
-The original props (row 0 of assets/props.webp, from process_art.py) are kept as they are; this script
-rebuilds row 1 from the raw sheets below, so running it again gives the same atlas:
+Every other prop in assets/props.webp is kept as it is (row 0 from process_art.py, and the rows after this one's from
+add_market.py, add_satchel.py, add_stairsup.py). Running it again puts its pieces back in their places in row 1 (the
+same pictures, so the same sizes); a piece of a new size moves all three to a new row at the bottom (before v262 it
+rebuilt the atlas from row 0, dropping the later scripts' props). The pieces, from the raw sheets below:
 
   bones_searched.png  Google gemini-3.1-flash-image edit of the original bone pile: the same bones searched
                       through, flatter and spread out. Saved as the prop "bonesused".
@@ -61,18 +63,27 @@ def main():
     bones = bones.resize((BONES_W, round(bones.height * BONES_W / bones.width)), Image.LANCZOS)
 
     meta = json.loads((GAME / "assets" / "meta.json").read_text())
-    base_h = max(v[3] for v in meta["props"].values() if v[1] == 0)
     props = Image.open(GAME / "assets" / "props.webp").convert("RGBA")
     pieces = [("bonesused", bones), ("doorA", leaves[0]), ("doorB", leaves[1])]
-    meta["props"] = {k: v for k, v in meta["props"].items() if v[1] == 0}
-    row_h = max(p.height for _, p in pieces)
-    atlas = Image.new("RGBA", (max(props.width, sum(p.width + 2 for _, p in pieces)), base_h + 2 + row_h))
-    atlas.paste(props.crop((0, 0, props.width, base_h)), (0, 0))
-    x = 0
-    for n, im in pieces:
-        atlas.paste(im, (x, base_h + 2))
-        meta["props"][n] = [x, base_h + 2, im.width, im.height]
-        x += im.width + 2
+    # each piece back in its own place when it is the same size (running again: the same pictures); else all three
+    # in a new row below everything (the other scripts' props, rows 3 on, are never touched)
+    same = all(n in meta["props"] and meta["props"][n][2:] == [im.width, im.height] for n, im in pieces)
+    atlas = props
+    if same:
+        for n, im in pieces:
+            x, y, w, h = meta["props"][n]
+            atlas.paste(Image.new("RGBA", (w, h)), (x, y)); atlas.paste(im, (x, y))
+    else:
+        for n, _ in pieces: meta["props"].pop(n, None)
+        bottom = max(v[1] + v[3] for v in meta["props"].values())
+        row_h = max(p.height for _, p in pieces)
+        atlas = Image.new("RGBA", (max(props.width, sum(p.width + 2 for _, p in pieces)), bottom + 2 + row_h))
+        atlas.paste(props.crop((0, 0, props.width, min(bottom, props.height))), (0, 0))
+        x = 0
+        for n, im in pieces:
+            atlas.paste(im, (x, bottom + 2))
+            meta["props"][n] = [x, bottom + 2, im.width, im.height]
+            x += im.width + 2
     atlas.save(GAME / "assets" / "props.webp", quality=90, method=6)
     meta.pop("doorHole", None)
     seamless(Image.open(RAW / DIRT)).save(GAME / "assets" / "dirt.jpg", quality=88)
