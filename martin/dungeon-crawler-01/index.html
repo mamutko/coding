@@ -40,6 +40,11 @@
 
   /* ---------- HUD ---------- */
   #hud { position: fixed; inset: 0; pointer-events: none; }
+  :root { --hs: 1; }   /* the HUD's scale on a large display (HUD_S, set by fitUI); each element grows from its corner */
+  #topleft { transform: scale(var(--hs)); transform-origin: 0 0; }
+  #minimap { transform: scale(var(--hs)); transform-origin: 100% 0; }
+  #orb, #orbLabel { transform: scale(var(--hs)); transform-origin: 100% 100%; }
+  #atk, #atkLabel { transform: scale(var(--hs)); transform-origin: 0 100%; }
   #orb { position: absolute; left: 22px; bottom: 22px; width: 120px; height: 120px; border-radius: 50%;
     background: radial-gradient(circle at 50% 40%, #1a0d10, #070305 70%);
     border: 3px solid var(--gold-dim); box-shadow: 0 0 0 2px #1b130b, 0 0 24px rgba(0,0,0,0.9), inset 0 0 18px #000;
@@ -70,7 +75,7 @@
   #atkFx, #atkRim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
   /* the dialogue panel: light, so the game stays in view (it keeps running) */
-  #dlg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 132px; width: min(520px, calc(100vw - 32px)); display: flex; gap: 10px;
+  #dlg { position: absolute; left: 50%; transform: translateX(-50%) scale(var(--hs)); transform-origin: 50% 100%; bottom: calc(14px + 118px * var(--hs)); width: min(520px, calc(100vw - 32px)); display: flex; gap: 10px;
     align-items: flex-start; padding: 8px 12px 8px 8px; background: linear-gradient(rgba(14,9,11,0.5), rgba(14,9,11,0.72)); border: 1px solid rgba(201,164,92,0.32);
     border-radius: 3px; box-shadow: 0 0 18px rgba(0,0,0,0.55); pointer-events: auto; cursor: pointer; transition: border-color 0.3s, background 0.3s; user-select: none; }
   #dlg.hidden { display: none; }
@@ -106,13 +111,13 @@
   #depthSub { font-size: 12px; color: var(--ink-dim); margin-top: 2px; }
   #goldText { font-size: 13px; color: #e3c060; margin-top: 4px; }
 
-  #target { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); width: 320px; text-align: center;
+  #target { position: absolute; left: 50%; top: 14px; transform: translateX(-50%) scale(var(--hs)); transform-origin: 50% 0; width: 320px; text-align: center;
     font-family: Cinzel, serif; text-shadow: 0 0 4px #000; }
   #targetName { font-size: 15px; margin-bottom: 3px; }
   #targetBar { height: 10px; background: #1b0b0c; border: 1px solid #5a2a22; position: relative; }
   #targetFill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#c4291f, #5c0d0a); }
 
-  #log { position: absolute; left: 22px; bottom: 166px; width: 360px; font-size: 14px; display: flex; flex-direction: column-reverse;
+  #log { position: absolute; left: 22px; bottom: calc(22px + 144px * var(--hs)); transform: scale(var(--hs)); transform-origin: 0 100%; width: 360px; font-size: 14px; display: flex; flex-direction: column-reverse;
     gap: 2px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
   #log div { transition: opacity 1s; }
 
@@ -393,6 +398,10 @@
   #heroCfg button.danger:hover { border-color: #e04a3a; color: #fff; }
   #fade { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 0; z-index: 30; }
   #eqClose { padding: 3px 10px; font-size: 15px; }
+  #eqExit { padding: 3px 12px; font-size: 14px; }
+  #exitAsk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 4px; padding: 8px 10px; border: 1px solid #7a3a2a;
+    background: rgba(48, 14, 10, 0.85); color: #f0c8b0; font-size: 14px; }
+  #exitAsk span { flex: 1 1 260px; }
   .eqHead .right { display: flex; align-items: baseline; gap: 12px; }
 
   /* ---------- Short landscape screens (phones turned sideways): a smaller orb and attack button ---------- */
@@ -455,7 +464,8 @@
 <div id="flash"></div>
 
 <div id="equip" class="hidden">
-  <div class="eqHead"><h2 id="eqTitle">Equipment</h2><div class="right"><span class="hint">I / Tab / Esc to close — the world does not wait for you.</span><button id="eqClose" title="Close">✕</button></div></div>
+  <div class="eqHead"><h2 id="eqTitle">Equipment</h2><div class="right"><span class="hint">I / Tab / Esc to close — the world does not wait for you.</span><button id="eqExit">Exit</button><button id="eqClose" title="Close">✕</button></div></div>
+  <div id="exitAsk" class="hidden"><span id="exitAskText"></span><button id="exitYes">Exit anyway</button><button id="exitNo">Stay</button></div>
   <div class="eqBody">
     <div>
       <div id="doll"><canvas id="portrait" width="128" height="128"></canvas></div>
@@ -577,7 +587,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 265;
+const VERSION = 266;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -664,9 +674,19 @@ function glideFrame(now) {
 }
 // Narrow portrait screens (phones) get the compact HUD (body.narrow); the hotbar and the equipment overlay are
 // scaled down, never up, so they fit the screen width (and the overlay the height too).
+// Large displays (since v266): the HUD and the view grow with the display, but less than it does (DISPLAY_GROW: the
+// display's size, the shorter of its height and its width's 16:9 height, over DISPLAY_REF px, to the power
+// DISPLAY_EXP; never below 1): a Full HD browser window about 1.19 (full screen 1.27), 1440p about 1.42, a 4K screen at 100 % about 1.9;
+// phones and tablets 1. HUD_S scales the HUD (--hs: each corner's elements from their corner, the hotbar and the
+// overlays with fitUI; the phones' narrow layout never), VIEW_S the view's zoom (zoomNow: the start zoom, and the
+// mouse wheel's and pinch's range with it), so a large display shows a little more around the hero, not all it could.
+const DISPLAY_REF = 720, DISPLAY_EXP = 0.6;
+let HUD_S = 1, VIEW_S = 1;
+const displayGrow = () => Math.max(1, (Math.min(innerWidth * 9 / 16, innerHeight) / DISPLAY_REF) ** DISPLAY_EXP);
 function fitUI() {
   const narrow = innerWidth < 700 && innerHeight > innerWidth;
   document.body.classList.toggle('narrow', narrow);
+  VIEW_S = displayGrow(); HUD_S = narrow ? 1 : VIEW_S; document.documentElement.style.setProperty('--hs', HUD_S.toFixed(3));
   const bottom = document.getElementById('bottom'), eq = document.getElementById('equip');
   // the hotbar sits centred unless that would put it over the orb / attack button (left) or the Equipment
   // button (right): then it is centred in the gap between them, and scaled down (never up) to fit the gap
@@ -677,14 +697,14 @@ function fitUI() {
   }
   // a gap too small for all ten quick keys at 70 % shows only keys 1-5 (like the narrow layout)
   document.body.classList.remove('fewkeys');
-  if (!narrow && (R - L) / bottom.offsetWidth < 0.7) document.body.classList.add('fewkeys');
-  const bw = bottom.offsetWidth, fits = innerWidth / 2 - bw / 2 >= L && innerWidth / 2 + bw / 2 <= R;
-  const cx = fits ? innerWidth / 2 : (L + R) / 2, bs = fits ? 1 : Math.min(1, (R - L) / bw);
+  if (!narrow && (R - L) / (bottom.offsetWidth * HUD_S) < 0.7) document.body.classList.add('fewkeys');
+  const bw = bottom.offsetWidth * HUD_S, fits = innerWidth / 2 - bw / 2 >= L && innerWidth / 2 + bw / 2 <= R;
+  const cx = fits ? innerWidth / 2 : (L + R) / 2, bs = HUD_S * (fits ? 1 : Math.min(1, (R - L) / bw));
   bottom.style.left = cx + 'px';
   bottom.style.transform = `translateX(-50%) scale(${bs})`;
   for (const el of [eq, document.getElementById('market')]) if (!el.classList.contains('hidden')) {   // equipment, market
-    const es = Math.min(1, (innerWidth - 12) / el.offsetWidth, (innerHeight - 12) / el.offsetHeight);
-    el.style.transform = narrow || es < 1 ? `translate(-50%, -50%) scale(${es})` : '';
+    const es = Math.min(HUD_S, (innerWidth - 12) / el.offsetWidth, (innerHeight - 12) / el.offsetHeight);
+    el.style.transform = narrow || es !== 1 ? `translate(-50%, -50%) scale(${es})` : '';
   }
   if (G) refreshUI();   // icon sizes depend on the layout
 }
@@ -4538,7 +4558,7 @@ function drawHeroBar(h) {
   if (k > 0) {   // the glow: a blurred red halo, larger and stronger as life runs out, pulsing
     const pulse = 0.75 + 0.25 * Math.sin(G.time * (4 + 6 * k));
     ctx.shadowColor = `rgba(255,${Math.round(60 - 40 * k)},30,${(0.45 + 0.55 * k) * pulse})`;
-    ctx.shadowBlur = (8 + 30 * k) * G.zoom * DPR;
+    ctx.shadowBlur = (8 + 30 * k) * zoomNow() * DPR;
     // the halo's shape is the bar's own outline, which the bar's background then covers: only the blur shows
     shape(x - 1, y - 1, w + 2, bh + 2, 4); ctx.fillStyle = '#ff3220';
     for (let i = 0; i < 1 + Math.round(4 * k); i++) ctx.fill();   // up to five passes: a stronger halo
@@ -5531,6 +5551,7 @@ function buildUI() {
   addEventListener('pointerdown', e => { const t = $('tooltip'); if ((tipPinned() || e.pointerType === 'touch') && !t.contains(e.target)) hideTip(); }, true);
   hudTap($('menuBtn'), toggleEquip);
   $('eqClose').addEventListener('click', toggleEquip);
+  $('eqExit').addEventListener('click', exitAsk); $('exitYes').addEventListener('click', exitGame); $('exitNo').addEventListener('click', () => { $('exitAsk').classList.add('hidden'); fitUI(); });
   // Sound sliders: Music sets the music bus (updateMusic picks it up), Effects the master gain of sfx; a short
   // sound on release lets the player hear the new effects level; the slider then gives the keyboard back.
   for (const [id, key] of [['volMusic', 'music'], ['volFx', 'fx'], ['volVoice', 'voice']]) {
@@ -5765,7 +5786,31 @@ function refreshUI() {
   $('stats').innerHTML = rows.map(r => `<div class="row${r[2] ? ' temp' : ''}"><span class="lbl">${r[0]}</span><span class="val">${r[1]}</span></div>`).join('');
   if (G.uiHover && !tipPinned()) showRefTip(G.uiHover);
 }
-function toggleEquip() { const e = $('equip'); e.classList.toggle('hidden'); if (e.classList.contains('hidden')) { G.uiHover = null; hideTip(); } else { refreshUI(); fitUI(); } }
+function toggleEquip() { const e = $('equip'); e.classList.toggle('hidden'); $('exitAsk').classList.add('hidden'); if (e.classList.contains('hidden')) { G.uiHover = null; hideTip(); } else { refreshUI(); fitUI(); } }
+// The equipment overlay's Exit (since v266): back to the title screen. On the surface the hero is saved first (not
+// where he stands: a hero resumed on the surface starts before the crypt's door, buildSurface). In the crypt and in
+// the Rift nothing is saved (only at a level's start: descend, ascend; the Rift never), so it asks first: what was
+// gained on this level (experience, items found) is lost, and the hero goes on from that save.
+function exitAsk() {
+  const h = G.hero;
+  if (!G.rift && G.depth === 0) return exitGame();
+  const e = getEntry(h.saveId), back = e ? (e.depth ? 'the start of depth ' + e.depth : e.hero && e.hero.surfAt === 'portal' ? 'the surface, before the portal' : 'the surface, before the crypt') : 'the last save';
+  $('exitAskText').textContent = (G.rift ? 'Nothing is saved in the Rift: ' : "This level isn't saved: ") +
+    `the experience and items gained since ${G.rift ? 'stepping through the portal' : 'arriving here'} will be lost. ${h.name} will go on from ${back}.`;
+  $('exitAsk').classList.remove('hidden'); fitUI();
+}
+function exitGame() {
+  const h = G.hero, surf = !G.rift && G.depth === 0;
+  const saved = surf && saveHero();
+  const where = G.rift ? 'the Rift of ' + G.rift.name : surf ? 'the surface' : 'depth ' + G.depth;
+  if (G.rift) { netLeave(); G.heroes = [G.hero]; }
+  leaveLevel(); $('equip').classList.add('hidden'); $('exitAsk').classList.add('hidden'); G.uiHover = null; hideTip();
+  G.running = false; pickSel = h.saveId;
+  $('screenText').textContent = surf ? (saved ? `${h.name} is saved and will start again before the crypt's door.` : `${h.name} could not be saved (browser storage unavailable).`)
+    : `${h.name} left ${where}. What was gained there is lost.`;
+  $('screenText').classList.remove('fallen');
+  $('screen').classList.remove('hidden'); titleRefresh();
+}
 function equipOpen() { return !$('equip').classList.contains('hidden'); }
 const logEl = $('log');
 function log(msg, color = '#e8dcc4') {
@@ -5886,7 +5931,7 @@ function updateHud() {
 // =====================================================================================
 //  Input
 // =====================================================================================
-const zoomNow = () => G.zoom * (G.fightZ || 1);   // the player's zoom, drawn back while the dragon fights (G.fightZ, see updateDragon)
+const zoomNow = () => G.zoom * VIEW_S * (G.fightZ || 1);   // the player's zoom (on a large display a larger start: VIEW_S), drawn back while the dragon fights (G.fightZ, see updateDragon)
 function screenToIso(mx, my) { mx += OV; my += OV; return [(mx - W / 2) / zoomNow() + G.camX, (my - H / 2) / zoomNow() + G.camY]; }
 function isoToWorld(X, Y) { return [(X / HW + Y / HH) / 2, (Y / HH - X / HW) / 2]; }
 function pickAt(mx, my) {
@@ -7257,7 +7302,10 @@ function render() {
   const x0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[0]))) - 1), x1 = Math.min(m.w - 1, Math.ceil(Math.max(...cs.map(c => c[0]))) + 3);
   const y0 = Math.max(0, Math.floor(Math.min(...cs.map(c => c[1]))) - 1), y1 = Math.min(m.h - 1, Math.ceil(Math.max(...cs.map(c => c[1]))) + 3);
   const lightR = 9.5;
-  const nearHero = (x, y) => Math.abs(x - h.x) < lightR + 4 && Math.abs(y - h.y) < lightR + 4;
+  // unseen tiles are drawn within nearR of the hero (in each axis): the light's reach and more, and since v266 at
+  // least to the view's corners (a large display showed where the drawing stopped)
+  const nearR = Math.max(lightR + 4, ...cs.map(c => Math.max(Math.abs(c[0] - h.x), Math.abs(c[1] - h.y)) + 1.5));
+  const nearHero = (x, y) => Math.abs(x - h.x) < nearR && Math.abs(y - h.y) < nearR;
 
   // depth-sorted drawables
   dl.length = 0;
@@ -7413,7 +7461,7 @@ function render() {
     const tr = itemTier(fi.item), col = itemHex(fi.item);
     ctx.font = (tr >= 2 ? 'bold ' : '') + (tr === 3 ? 15 : 13) + 'px "IM Fell English", serif';
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.strokeText(label, sx, sy - 51);
-    if (tr === 3) { ctx.shadowColor = col; ctx.shadowBlur = 10 * G.zoom * DPR; }
+    if (tr === 3) { ctx.shadowColor = col; ctx.shadowBlur = 10 * zoomNow() * DPR; }
     ctx.fillStyle = col; ctx.fillText(label, sx, sy - 51);
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
@@ -8799,7 +8847,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=265'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=266'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

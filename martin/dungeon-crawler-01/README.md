@@ -397,7 +397,7 @@ the `?v=` when it inlines the scripts.
 | `N` | Toggle sound (effects and music). |
 | `F5` (or the title screen's **Full screen** button) | Toggle full screen, where the browser supports it (see [Home screen app](#home-screen-app)). F5 no longer reloads the page. |
 | `Ctrl` + `D` (touch: hold the minimap and the life orb together; title screen: double-click or long-press the version) | Toggle the debug overlay (see [Debug overlay](#debug-overlay)). |
-| Mouse wheel, or pinch with two fingers (touch) | Zoom (0.6×–1.5×). |
+| Mouse wheel, or pinch with two fingers (touch) | Zoom (0.6×–1.5× of the display's start zoom, `VIEW_S`: see HUD, Large displays). |
 
 **Touchpads and touch screens.** A *modifier* turns any left click or tap into a right click, everywhere a
 right click does something: attacking in the game view, dropping a pack item and clearing a quick key in the
@@ -468,6 +468,12 @@ and the picker shows no saved heroes.
   where on the surface a hero resumed from this save stands (before the portal when saved on entering or leaving
   the Rift, else before the crypt's door). The hero is also saved on entering the Rift (on the surface, before going) and on leaving it;
   never inside it.
+- **Exit** (since v266; the Equipment overlay's header, `exitAsk`, `exitGame`): back to the title screen. On the
+  surface the hero is saved first, but not where he stands: resumed, he starts before the crypt's door (as any save
+  on the surface). In the crypt and in the Rift nothing is saved, so the overlay first warns that the experience and
+  items gained on this level (since stepping through the portal) will be lost and where the hero will go on from
+  (the start of the depth, or the surface), with **Exit anyway** and **Stay**. The title screen then says what
+  happened.
 - **The title screen** (since v162; laid out anew in v165) has the title, one line of story, and the **current hero**
   in a card (`titleRefresh`): its portrait (its look's sprite standing, facing south), name, level, depth (or *The
   surface*), its gold, where it is kept (*Kept on this device* / *Kept on the server*), and since v168 a small grid of
@@ -734,7 +740,8 @@ are stored row by row: `map.t[y * map.w + x]`.
   for a wall of no width: a character near the end of an edge can sort on the wrong side of it (the houses sort by
   boxes instead: see The surface, A house).
 - **Fog / exploration.** Tiles within ~6.8 tiles of the hero become "seen". Unseen tiles more than ~13 tiles
-  away are not drawn.
+  away are not drawn (in each axis; since v266 at least out to the view's corners, `nearR`, so a large display doesn't
+  show where the drawing stops; out there they are under the night's near-black).
 - **Lighting.** An offscreen canvas at half the render scale (`LIGHT_S`: it is all soft gradients, and a quarter
   of the pixels to clear, fill and lay over the picture each frame; stretched over the screen) is filled with 93 % near-black. Elliptical radial "holes" are then cut
   into it (`destination-out`): a 7.2-tile radius around the hero, about 4.2 tiles of flickering light per
@@ -3009,7 +3016,7 @@ depth, so a reload goes back to the story as it was then. Exported heroes carry 
 ## Equipment overlay
 
 Opened with `I` / `C` / `Tab` or the **Equipment** button (the grid square at the end of the quick-key bar), closed with the same keys, `Esc`, the button,
-or the **✕** in its header (for touch screens). It is a partly transparent dark panel
+or the **✕** in its header (for touch screens). Its header also has **Exit**, back to the title screen (see Saving). It is a partly transparent dark panel
 (`rgba(16, 11, 14, 0.78)`); **the game keeps running underneath** and can still be played around it.
 If it doesn't fit the screen it is scaled down to fit (see HUD, Phones).
 
@@ -3306,6 +3313,15 @@ screens the minimap takes touches for this (so touching it doesn't walk there). 
 
 ## HUD
 
+- **Large displays** (since v266; `displayGrow`, `HUD_S`, `VIEW_S`): the display's size is the shorter of its
+  height and its width's 16:9 height (CSS px); above `DISPLAY_REF` (720) the HUD and the view grow by
+  (size / 720)^`DISPLAY_EXP` (0.6), less than the display does: a Full HD browser window about 1.19× (full screen
+  1.27×), 1440p about 1.42×, a 4K screen at 100 % about 1.9×; phones and tablets stay at 1. `HUD_S` (`--hs`)
+  scales the HUD: the depth and gold (top left), the minimap (top right), the orb and the attack button with their
+  labels (bottom corners), the log (above the attack button), the target bar, the dialogue panel, the quick-key
+  bar (`fitUI`) and the Equipment and market overlays, each from its own corner; the phones' narrow layout never.
+  `VIEW_S` is the zoom's start (`zoomNow`), so the mouse wheel's and pinch's 0.6×–1.5× are of it too: a large
+  display shows a little more around the hero, not all it could, and can't be zoomed out as far as before.
 - **Dialogue panel** (`#dlg`): above the quick bar while a conversation plays; see [Dialogue](#dialogue).
 - **Hero life bar** (`drawHeroBar`, `HERO_BAR`): a bar over the hero's head, shown for 2 s after each hit
   (`hurtAt`, set in `damageHero`) and then fading out over 0.8 s, whatever the hero's life (low life included).

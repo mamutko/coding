@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v266 — Exit, and large displays (2026-12-09)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 266`)*
+
+- **Exit** in the Equipment overlay: back to the title screen. On the surface the hero is saved (resuming before
+  the crypt's door); in the crypt and in the Rift a warning first that what was gained on the level is lost.
+- On large displays the HUD is larger (a Full HD window about 1.2×, growing more slowly than the display) and the
+  view starts closer (it showed much more of the world than on smaller screens; zooming out goes less far too).
+  Phones are unchanged. The dungeon is drawn out to the view's corners (a large display showed where it stopped).
+
 ## v265 — the grass painted without a layer (2026-12-09)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 265`)*
+Commit: b4a8691
 
 - The two grasses are blended on the piece itself (grass B cut to its mask, grass A behind), without the shared
   layer canvas, the same picture. On an iPhone just up from the crypt, pieces painted on the game's thread
