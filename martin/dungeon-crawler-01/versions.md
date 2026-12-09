@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v265 — the grass painted without a layer (2026-12-09)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 265`)*
+
+- The two grasses are blended on the piece itself (grass B cut to its mask, grass A behind), without the shared
+  layer canvas, the same picture. On an iPhone just up from the crypt, pieces painted on the game's thread
+  sometimes had only grass A (a straight edge between two shades of grass until they were painted again); the
+  layer, which Safari can leave blank without an error, is the likely cause.
+
 ## v264 — grass B on an iPhone's worker pieces (2026-12-09)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 264`)*
+Commit: 16b6c13
 
 - On an iPhone the ground worker's pieces lacked the second grass (a straight edge between two shades of grass that
   never went away): its in-between canvases are now drawn as bitmaps. A self-test when the worker starts sends the

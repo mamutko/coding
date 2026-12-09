@@ -577,7 +577,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 264;
+const VERSION = 265;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2498,19 +2498,20 @@ function groundPrep(e, mainOnly) {
   const x0 = Math.floor(Math.min(...cs.map(q => q[0]))) - 1, x1 = Math.ceil(Math.max(...cs.map(q => q[0]))) + 1;
   const y0 = Math.floor(Math.min(...cs.map(q => q[1]))) - 1, y1 = Math.ceil(Math.max(...cs.map(q => q[1]))) + 1;
   if (!wk) e.steps.push(['grass', () => {
-    g.setTransform(T); g.fillStyle = grassPatA; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    // (since v265 without a layer: grass B, cut to the mask, then grass A under it, the same picture; v264 and before
+    // had grass B on a shared layer (GLAYER), which on an iPhone just up from the crypt was sometimes drawn as nothing,
+    // e.g. when the canvas couldn't get memory, so a piece showed grass A only, a straight edge to its neighbours)
     // the mask (one pixel per tile, plus a border so the edges smooth too)
     const nw = x1 - x0 + 3, nh = y1 - y0 + 3; if (GMASK.width !== nw || GMASK.height !== nh) { GMASK.width = nw; GMASK.height = nh; }
     const mc = GMASK.getContext('2d'), img = mc.createImageData(nw, nh);
     for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) { const v = vnoise(x0 - 1 + ii + 0.5, y0 - 1 + jj + 0.5, 7, 2);
       img.data[(jj * nw + ii) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
     mc.putImageData(img, 0, 0);
-    // grass B on a layer, cut to the mask, then onto the piece (GMASK and GLAYER are shared: the step is whole)
-    if (GLAYER.width < w || GLAYER.height < h) { GLAYER.width = Math.max(w, GLAYER.width); GLAYER.height = Math.max(h, GLAYER.height); }
-    const lg = GLAYER.getContext('2d'); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, w, h);
-    lg.setTransform(T); lg.fillStyle = grassPatB; lg.fillRect(x0, y0, x1 - x0, y1 - y0);
-    lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; lg.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(GLAYER, 0, 0, w, h, 0, 0, w, h);
+    // grass B, cut to the mask, then grass A behind it (GMASK is shared: the step is whole)
+    g.setTransform(T); g.globalCompositeOperation = 'source-over'; g.fillStyle = grassPatB; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.drawImage(GMASK, x0 - 1.5, y0 - 1.5, nw, nh);
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = grassPatA; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);
     e.grass = true; }]);
   // the paths (their mask's distances and noise, then a step per texture's layer)
   if (!wk && pathsNear(x0, x1, y0, y1)) pathSteps(g, T, x0, x1, y0, y1).forEach((f, k) => e.steps.push([k ? 'path' : 'pathprep', f]));
@@ -2782,15 +2783,15 @@ function gworkDone(ev) {
 function wkGround(d, pats) {
   const { w, h, x0, x1, y0, y1, grid, near } = d, T = new DOMMatrix(d.T), o2 = d.cpu ? { willReadFrequently: true } : undefined, c = new OffscreenCanvas(w, h), g = c.getContext('2d', o2);   // (o2: the debug panel's Worker draws on CPU)
   const pat = (cx, k) => { const p = cx.createPattern(pats[k], 'repeat'); p.setTransform(new DOMMatrix().scale(4 / 512)); return p; };
-  g.setTransform(T); g.fillStyle = pat(g, 'grassA'); g.fillRect(x0, y0, x1 - x0, y1 - y0);
   const nw = x1 - x0 + 3, nh = y1 - y0 + 3, mk = new OffscreenCanvas(nw, nh), mc = mk.getContext('2d', o2), img = mc.createImageData(nw, nh);
   for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) { const v = vnoise(x0 - 1 + ii + 0.5, y0 - 1 + jj + 0.5, 7, 2);
     img.data[(jj * nw + ii) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, (v - 0.32) / 0.4))); }
   mc.putImageData(img, 0, 0);
-  const L = new OffscreenCanvas(w, h), lg = L.getContext('2d', o2);
-  lg.setTransform(T); lg.fillStyle = pat(lg, 'grassB'); lg.fillRect(x0, y0, x1 - x0, y1 - y0);
-  lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true; wkDraw(lg, mk, x0 - 1.5, y0 - 1.5, nw, nh);
-  g.setTransform(1, 0, 0, 1, 0, 0); wkDraw(g, L, 0, 0);
+  g.setTransform(T); g.fillStyle = pat(g, 'grassB'); g.fillRect(x0, y0, x1 - x0, y1 - y0);   // (as the grass step: grass B cut to the mask, grass A behind)
+  g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; wkDraw(g, mk, x0 - 1.5, y0 - 1.5, nw, nh);
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = pat(g, 'grassA'); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);
+  const L = new OffscreenCanvas(w, h), lg = L.getContext('2d', o2);   // (the paths' layer)
   if (near.length) {   // the paths (as pathSteps)
     const mw = Math.ceil(w / grid), mh = Math.ceil(h / grid), inv = T.inverse(), N = mw * mh;
     const wx = new Float32Array(N), wy = new Float32Array(N), nz = new Float32Array(N), hz = new Float32Array(N), need = new Uint8Array(N);
@@ -2877,7 +2878,7 @@ function pathSteps(g, T, x0, x1, y0, y1) {
   let W, H, grid, mw, mh, inv, mask, mc, lay, lc2, wx, wy, nz, hz, dist;
   const prep = () => {
   W = g.canvas.width; H = g.canvas.height; grid = PATH_GRID * T.a / HW; mw = Math.ceil(W / grid); mh = Math.ceil(H / grid);   // (grid: PATH_GRID world px, whatever the scale)
-  inv = T.inverse(); mask = PMASK; mc = mask.getContext('2d'); lay = GLAYER; lc2 = lay.getContext('2d');   // (GLAYER: the grass step's, at least W x H)
+  inv = T.inverse(); mask = PMASK; mc = mask.getContext('2d'); lay = GLAYER; if (lay.width < W || lay.height < H) { lay.width = Math.max(W, lay.width); lay.height = Math.max(H, lay.height); } lc2 = lay.getContext('2d');   // (GLAYER: shared, at least W x H)
   // the world tile under each mask px, its distance to each path and (only where a path's layers can reach) its noise
   wx = new Float32Array(mw * mh); wy = new Float32Array(mw * mh); nz = new Float32Array(mw * mh); hz = new Float32Array(mw * mh);
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
@@ -8798,7 +8799,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=264'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=265'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

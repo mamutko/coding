@@ -1037,7 +1037,11 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - **Ground** (`drawSurfaceGround`, `groundPiece`): grass A everywhere, and grass B over it through a smooth mask.
     The mask is a small canvas with one pixel per tile (alpha from a noise with cells 7 tiles across, over world
     tiles), stretched over the tiles with smoothing, so the patches fade into each other. Both textures span 4
-    tiles. Then the paths (`drawPaths`, below). The ground never changes, so it is painted once into **cached
+    tiles. Since v265 it is painted without a layer: grass B, cut to the mask (`destination-in`), then grass A behind
+    it (`destination-over`), the same picture. Before, grass B went through a shared layer canvas (`GLAYER`, now
+    only the paths'), and on an iPhone just up from the crypt that layer was sometimes drawn as nothing (most likely
+    the canvas couldn't get memory, which Safari doesn't report), so a piece painted on the game's thread had grass A
+    only, with a straight edge to its neighbours until it was painted again. Then the paths (`drawPaths`, below). The ground never changes, so it is painted once into **cached
     pieces** (`GROUND`: 512 × 256 screen px of the world each, at a fixed place in world coordinates, painted 2 px
     larger all round so no seam shows where they meet), at the render scale (screen px per world px: the canvas
     scale × zoom, rounded up to a step of 0.25, at most 1.5), and each frame draws only the pieces in view (a few
