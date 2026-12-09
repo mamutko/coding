@@ -43,7 +43,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/raw/cast_design1.png`, `cast_design2.png` | The cast's front-view design sheets (4 × 1 each, on magenta). |
 | `assets/spider.webp`, `wraith.webp`, `demon.webp` | 8-direction × 4-frame monster sprite sheets (transparent). |
 | `assets/items.webp` | 6 × 10 atlas of 96 px item icons (`ATLAS_W` × `ATLAS_H`; rows 1–4 from `process_art.py`, rows 5–10 from `add_items.py`). |
-| `assets/props.webp` | Props: row 1 has the chest, open chest, door, stairs, brazier, bones, urn and gold, and the boss-room furnishings (throne, altar, candelabrum, skull pile, banner, pillar, sarcophagus), from `process_art.py`; row 2 has the searched bones (`bonesused`) and the door leaves (`doorA`, `doorB`), from `add_props.py`; rows 3 on have the four Keepers of the Crypt (`keeper1`–`keeper4`) and their stall's furnishings (`mtable`, `mrack`, `mchest`, `mshelf`, `mcrates`, `mbarrel`, `mlantern`, `mrug`), from `add_market.py`; the last row has the satchel (`satchel`, `satchelopen`), from `add_satchel.py`.; a row of its own at the bottom has the stairs up (`stairsup`), from `add_stairsup.py` |
+| `assets/props.webp` | Props: row 1 has the chest, open chest, door, stairs, brazier, bones, urn and gold, and the boss-room furnishings (throne, altar, candelabrum, skull pile, banner, pillar, sarcophagus), from `process_art.py`; row 2 has the searched bones (`bonesused`) and the door leaves (`doorA`, `doorB`), from `add_props.py`; rows 3 on have the four Keepers of the Crypt (`keeper1`–`keeper4`) and their stall's furnishings (`mtable`, `mrack`, `mchest`, `mshelf`, `mcrates`, `mbarrel`, `mlantern`, `mrug`), from `add_market.py`; the last row has the satchel (`satchel`, `satchelopen`), from `add_satchel.py`.; a row of its own at the bottom has the stairs up and down as flights (`stairsup`, `stairsdown`), from `add_stairs.py` |
 | `assets/floor.jpg`, `assets/wall.jpg` | 512 px seamless floor and wall textures. |
 | `assets/grass_a.jpg`, `assets/grass_b.jpg` | 512 px seamless grass textures of the surface (lush dark green; patchy olive meadow). See [The surface](#the-surface-depth-0). |
 | `assets/surface.webp` | The surface's sprites: four bushes, four ground details (flowers, rocks, mushrooms, a grass tuft), the crypt and the village house. Coordinates in `META.surface`. It still holds the four retired small trees (`tree1`–`tree4`: oak, fir, dead tree, birch), no longer used. |
@@ -70,7 +70,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/add_market.py`, `tools/raw/keepers.png`, `keeper_decor.png` | Adds the Keepers of the Crypt and their furnishings to `assets/props.webp` (the rows after row 2) and updates `assets/meta.json` and the inline `META`. See [Keepers of the Crypt](#keepers-of-the-crypt-the-market). |
 | `tools/add_satchel.py`, `tools/raw/satchels.png` | Adds the satchel (closed and opened) in a row of its own at the bottom of `assets/props.webp`, keeps all six designs in `assets/unused/satchels`, and updates `assets/meta.json` and the inline `META`. Run it again after `add_props.py` or `add_market.py`, which rebuild the rows they own. See [Assets](#assets). |
 | `tools/add_props.py`, `tools/raw/bones_searched.png`, `doors.png`, `dirt_b.png` | Adds row 2 of `assets/props.webp` (searched bones, door leaves; run again, back in their places, every other prop kept: since v262) and makes `assets/dirt.jpg` seamless; updates `assets/meta.json` and the inline `META`. |
-| `tools/add_stairsup.py`, `tools/raw/stairs_up.png` | Adds the stairs up (`stairsup`) in a row of its own at the bottom of `assets/props.webp` (the same place when run again; the other props kept); updates `assets/meta.json` and the inline `META`. |
+| `tools/add_stairs.py`, `tools/raw/stairs_up.png`, `tools/raw/stairs_down.png` | Fits the stairs up and down to a 2 × 3 tile footprint (turned to the grid: the stairs down by an affine fit of their outline's corners, the stairs up kept upright) and puts them in a row of its own at the bottom of `assets/props.webp` (`stairsup`, `stairsdown`; the same place when run again, the other props kept); writes `META.stairsFit` (each picture's offset from the footprint's north corner, its scale, its depth in tiles) to `assets/meta.json` and the inline `META`. |
 | `tools/cut_sfx.py`, `tools/raw/sfx/` | Cuts the AI-voiced ghoul takes into the clips in `assets/sfx/`. |
 | `assets/sfx/` | Ghoul moans and grunts, and the scrolls' incantations in the male and female heroes' voices: frost (`incantm1.mp3`, `incantf1.mp3`), surface escape (`escapem1.mp3`, `escapef1.mp3`) and return (`returnm1.mp3`, `returnf1.mp3`) (MP3). |
 | `assets/music/explore-instrumental.mp3`, `combat-instrumental.mp3`, `explore.mp3`, `combat.mp3`, `surface-1.mp3`, `surface-2.mp3` | The music: exploration and combat loops, each instrumental and with a Latin choir, and two cheerful instrumental surface tracks. See [Music](#music). |
@@ -1688,7 +1688,7 @@ different realm from the same dial without it.
 
 Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, above).
 
-- Map size `min(44 + 2d, 80)` square (16 tiles more at the lake room's depths, see below). Up to `min(9 + ⌊d/2⌋, 18)` rectangular rooms of 5–10 × 5–10 tiles,
+- Map size `min(44 + 2d, 80)` square (16 tiles more at the lake room's depths, see below). Up to `min(9 + ⌊d/2⌋, 18)` rectangular rooms of 5–10 × 5–10 tiles (the start room 7–10, for its stairs up),
   kept at least 3 tiles apart.
 - Each room is joined to the nearest earlier room by an L-shaped corridor, so the whole level is connected.
   `2 + ⌊d/4⌋` extra random corridors add loops. A corridor is 1 tile wide, or 2 wide with 65 % chance
@@ -1715,15 +1715,28 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
   A wandering skeleton next to a closed door opens it now and then (0.25 a second, `DOOR_WANDER`; wandering runs
   only within 30 tiles of a hero). No monster closes a door. In the Rift a monster's door is handled like its
   player's: ours is announced, another player's is asked of its owner (`netMonDoor`).
-- **Stairs down** are placed in the centre of the room farthest from the start room (by BFS walking distance),
-  never the boss room or the big room.
-  The hero starts in the centre of the first room, which never has monsters or chests.
-- **Stairs up** (since v262; `stairsup`, a standing prop that blocks its tile) stand beside where the hero comes in,
-  on the first free floor tile of the start room diagonally behind, behind, beside or in front of its centre (not
-  by a doorway). Using them (`ascend`) goes back to depth − 1, or from depth 1 out onto the surface by the crypt's
-  door. Levels aren't kept, so the depth above is made anew, its monsters and loot too: the hero arrives beside its
-  stairs down, facing south, with its monsters within `ASCEND_CLEAR` (7) tiles left out (a guardian or the dragon
-  stays). No experience, and the game is saved. On the minimap they are pale blue (the stairs down gold).
+- **Stairs** (since v263 flights of stairs, `FLIGHT`, `flightObj`): the **stairs down** stand in the room farthest
+  from the start room (by BFS walking distance; never the boss room, the big room or the lake room; else the next
+  farthest), the **stairs up** (since v262, `stairsup`) in the start room (else the nearest room they fit in). The
+  hero starts in the centre of the first room, which never has monsters or chests.
+  - Each is a 2 × 3 tile footprint (`FLIGHT.w` × `FLIGHT.d`) against its room's north-east wall, as far west as it
+    fits (`flightSpot`): its tiles floor, free and no doorway's, the wall behind it whole, and the row in front of it
+    floor and kept free. Walk-only edge walls (`EDGE_FENCE`) close its back and both sides, so it is entered only
+    from the front. Where no room has space, the stairs down fall back to the old one-tile pit in the far room's centre.
+  - The floor's height follows the steps (a `stairs` mound, `FLIGHT.up` / `FLIGHT.down`): the stairs up rise from 0
+    at 2.26 tiles from the back to 42 px at 0.75; the stairs down sink from 0 at 2.75 to −64 px at 0.8 (a negative
+    mound wins over the floor: `elevAt` takes the lowest of those below 0). So the hero is seen climbing up, or
+    going down into the hole: below the floor, whatever stands there is cut to what shows through the hole's opening,
+    above its near rims (`holeClip`, `FLIGHT_RIM` 0.25 in from the footprint's edges). The stairs up are
+    depth-sorted just in front of the wall behind them and whatever stands on them in front of them (`flightKey`); the
+    stairs down are drawn flat.
+  - The hero leaves the level only at the top or bottom: within 0.6 tiles of the stairs up's back, 0.95 of the stairs
+    down's (`FLIGHT.leaveUp`, `leaveDown`; `flightUpdate`). Clicking a flight walks the hero there (`o.fx`, `o.fy`).
+  - Going up (`ascend`) goes back to depth − 1, or from depth 1 out onto the surface by the crypt's door. Levels
+    aren't kept, so the depth above is made anew, its monsters and loot too: the hero arrives in front of its stairs
+    down, facing south, with its monsters within `ASCEND_CLEAR` (7) tiles left out (a guardian or the dragon stays).
+    No experience, and the game is saved. On the minimap the footprints are pale blue (up) and gold (down). Items
+    never drop onto a flight.
 - **Props per room:**
   - brazier: 75 % chance, always in the start room; blocking
   - chest: 38 % chance; blocking
@@ -3591,10 +3604,13 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
     cloth grip) is the Twinblade (`twinblade`), cell 1 (brass guards) the Dervish Blade (`dervishblade`), cell 2
     (blackened steel, a moonstone in the grip) the Moonsteel Twinblade (`moonblade`); row 10 of `items.webp`.
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
-- **Stairs up** (built by `tools/add_stairsup.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
+- **Stairs up** (built by `tools/add_stairs.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
   `gemini-3.1-flash-image` `edit` (1K, 1:1) with the stairs down (on magenta) as the style reference: "a NEW
   dungeon prop: a STAIRCASE GOING UP. A short flight of about six worn stone steps ... between two low stone side
   walls ..., ending at the top in a dark arched opening ..., on a flat solid pure magenta (#FF00FF) background".
+- **Stairs down** as a flight (v263, `tools/raw/stairs_down.png`, ~$0.14 with one rejected try): Google
+  `gemini-3.1-flash-image` `edit` (1K) with the old one-tile pit (`stairs`) as the only reference: the same open
+  pit with steps going down, larger, on magenta; `tools/add_stairs.py` fits it to the 2 × 3 footprint.
 - **Dirt and searched bones** (built by `tools/add_props.py`, ~$0.14 for the two used images, ~$0.26 with the
   rejected dirt and the replaced arch-door sheet):
   - `tools/raw/dirt_b.png`: Google `gemini-3.1-flash-image` `edit` (1K, 1:1) with `wall.jpg` and `floor.jpg` as

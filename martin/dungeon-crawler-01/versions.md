@@ -9,9 +9,19 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v263 — flights of stairs (2026-12-09)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 263`)*
+
+- The stairs up and down are flights 2 × 3 tiles, twice as big, turned to the grid, against a room's back wall,
+  with walls on their back and sides so they are entered only from the front. The hero is seen climbing the stairs
+  up and going down into the stairs down (cut at the hole's rim), and leaves the level only at the top or bottom.
+  The start room is 7 tiles a side at least. Coming up, the hero arrives in front of the stairs down.
+  New art for the stairs down; `tools/add_stairs.py` replaces `tools/add_stairsup.py`.
+
 ## v262 — stairs up (2026-12-09)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 262`)*
+Commit: 408f0b0 (`tools/add_props.py` fixed after it: b9a3a56)
 
 - Every crypt depth has stairs up beside where the hero comes in: back to the depth above, made anew (monsters and
   all; none right by the stairs down where the hero arrives), or from depth 1 out onto the surface. New prop
