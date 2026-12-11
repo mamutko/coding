@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v267 — the well's roof whole (2026-12-11)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 267`)*
+
+- The garden well's roof had its top-left corner cut off (since the well was made); `tools/village_art.py` now cuts
+  the well from higher up in its picture.
+
 ## v266 — Exit, and large displays (2026-12-09)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 266`)*
+Commit: 1fa5117
 
 - **Exit** in the Equipment overlay: back to the title screen. On the surface the hero is saved (resuming before
   the crypt's door); in the crypt and in the Rift a warning first that what was gained on the level is lost.

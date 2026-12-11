@@ -587,7 +587,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 266;
+const VERSION = 267;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -7760,7 +7760,7 @@ const FURN = { tbench: { a: [0, 0, 235, 190], L: 2, D: 0.45 }, ttable: { a: [237
   // the cottage's garden (its plot's props): assets/garden.webp (tools/village_art.py) at 1.5 atlas px a game px
   gcabbage: { img: 'garden', s: 1.5, a: [0, 0, 288, 185], L: 3, D: 1, back: true }, gcarrot: { img: 'garden', s: 1.5, a: [290, 0, 288, 195], L: 3, D: 1, back: true },
   gpumpkin: { img: 'garden', s: 1.5, a: [580, 0, 288, 188], L: 3, D: 1, back: true }, gbeans: { img: 'garden', s: 1.5, a: [436, 197, 288, 266], L: 3, D: 1, back: true },
-  gwell: { img: 'garden', s: 2.1, a: [0, 197, 288, 347], L: 1, D: 1, back: true, c: true }, gscarecrow: { img: 'garden', s: 1.5, a: [290, 197, 144, 196], L: 1, D: 1, back: true } };
+  gwell: { img: 'garden', s: 2.1, a: [0, 197, 288, 371], L: 1, D: 1, back: true, c: true }, gscarecrow: { img: 'garden', s: 1.5, a: [290, 197, 144, 196], L: 1, D: 1, back: true } };
 // the tiles a piece stands on (blocked): L along x, and ceil(D) rows when it fills whole tiles (back), else its own row
 const furnTiles = (type, x, y) => { const F = FURN[type], out = []; if (!F) return [[x, y]];
   for (let j = 0; j < (F.back ? Math.ceil(F.D) : 1); j++) for (let i = 0; i < F.L; i++) out.push([x + i, y + j]); return out; };
@@ -8847,7 +8847,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=266'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=267'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

@@ -41,6 +41,7 @@ def beam(src, out, w=512, h=48):
 
 S = 1.5   # atlas px per game px
 CUT = {'gcabbage': 440}   # rows of its cell to use (the well's roof reaches up into the cabbage bed's cell)
+TOP = {'gwell': 440 - 512}   # where its cut starts, from its cell's top: the well from row 440, so its roof isn't cut off (since v267)
 ITEMS = [('gcabbage', 0, 0, 3, 1), ('gcarrot', 1, 0, 3, 1), ('gpumpkin', 2, 0, 3, 1),
          ('gwell', 0, 1, 2, 2), ('gscarecrow', 1, 1, 1, 1), ('gbeans', 2, 1, 3, 1)]   # key, column, row, L, D
 
@@ -49,7 +50,7 @@ def garden():
     src = Image.open(RAW + 'garden.png').convert('RGBA'); W, H = src.size
     parts = []
     for key, c, r, L, D in ITEMS:
-        q = src.crop((c * W // 3, r * H // 2, (c + 1) * W // 3, r * H // 2 + CUT.get(key, H // 2)))
+        q = src.crop((c * W // 3, r * H // 2 + TOP.get(key, 0), (c + 1) * W // 3, r * H // 2 + CUT.get(key, H // 2)))
         a = np.asarray(q)[..., 3] > 24; ys, xs = np.where(a)
         q = q.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
         w = round((L + D) * 48 * S); parts.append((key, q.resize((w, round(q.height * w / q.width)), Image.LANCZOS)))
