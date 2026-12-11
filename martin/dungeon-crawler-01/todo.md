@@ -83,7 +83,9 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
       salvage only at the smith, or anywhere from the pack.
 
 19. **Weapon mastery** (suggested 2026-11-30; **in progress**: the mastery itself since v268, see README, Weapon
-    mastery; training with Garrick and the twinblade master to come) — the hero has a separate experience level for each weapon type
+    mastery; Garrick teaches the bow since v269, the Hermit (twinblade master, beyond the lake) since v270; still
+    to do: the balance simulation, teachers for the other weapons (and Expert/Master for them), the hidden Legend
+    level for the late game) — the hero has a separate experience level for each weapon type
     (swords, axes, flails, polearms, twinblades, bows, bare hands), so they can be a *master* archer but a
     *novice* swordsman.
     - **Levels** — e.g. *Novice*, *Apprentice*, *Adept*, *Expert*, *Master*; each improves how well the hero

@@ -6,7 +6,7 @@ is free writing, at whatever level of detail suits each scene: exact lines where
 a description of it in technical terms. The dialogue the game plays is `story.js`, written from this file and kept
 in step with it (see README.md, Dialogue). `demo.md` is an example of the range.
 
-So far the story has one character, Garrick at the crypt's door. A character without conversations behaves as the
+So far the story has two characters: Garrick at the crypt's door, and the Hermit beyond the lake. A character without conversations behaves as the
 game has it (a click on a Keeper of the Crypt opens the market).
 
 Characters the game already places:
@@ -72,3 +72,37 @@ Mid-conversation, he lets the hero go with a dry remark ("Mind the dark, then.")
 ("Where were we?").
 
 The hero's side is voiced too, in both hero voices (male and female, by the hero's look).
+
+## The Hermit, the twinblade master
+
+A very small, wiry old man in a long, worn, hooded grey cloak, a twinblade (a double-ended sword) strapped across
+his back. He lives alone in a shed beyond the lake (south of it, out of the way: few find it) and stands at its
+door; he doesn't walk about. Dry, sardonic, economical with words; a stern teacher with buried kindness. Once a
+master of the twinblade; now he would rather be left alone, but he teaches, for gold. His name is Wren, which he
+gives only when asked (the game calls him "the Hermit"). Like Garrick, he never says the hero's name.
+
+**Voice:** a small old man, thin, dry and slightly raspy, quiet and precise, never hurried, faintly amused.
+
+### The first meeting
+
+When the hero comes within about 4 tiles he calls out from his door (he doesn't walk over): a visitor; few find
+their way round the lake, fewer on purpose. If the hero carries a twinblade, it's held like a shovel; if not,
+they've the look of a fighter, not a good one, yet. He teaches the twinblade: two edges, one grip, no rest; most
+think it a toy, most of them are dead. His lessons aren't free: come back with gold and the feel of the blade in
+their hands. Then the hero can ask (and later, on a click, after "Back again. Still alive. That's a start."):
+
+- **Who are you?** Someone who came here to be left alone; the lake helps, usually. Call him Wren, if they must.
+- **Why the twinblade?** A sword guards one side; a twinblade has no back: you turn, it turns. Done badly, it's a
+  weak weapon; done well, the blade is always coming.
+- **Teach me the twinblade.** (not once he has said there's nothing more)
+  - a Master already: there's nothing more he can teach; they're a master now, try to act like one (not asked again);
+  - not at the training threshold: not yet; their hands don't know the blade; use it, bleed with it, come back;
+  - otherwise the lesson costs (the fee for the next level, see README, Weapon mastery: Teachers); if they can't
+    pay, their purse is too light, come back with the coin. Else they **pay** (the choice names the fee) or say
+    **not now**. A lesson: stand low, lower, let the blade turn you, not you the blade; better, they'll live a
+    little longer now. If they are then ready for the next level too (only at the low levels), he's surprised
+    they've used it so much: they're ready for the next lesson already, and it costs more than the last; the same
+    offer follows.
+- **Goodbye.** Mind the lake on the way; it's deeper than it looks.
+
+Walking away: "Go, then. I was busy anyway."; coming back: "You again. Well?"

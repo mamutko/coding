@@ -188,6 +188,14 @@
    "idle": 4,
    "footY": 128,
    "fpt": 6.89
+  },
+  "master": {
+   "fw": 112,
+   "fh": 152,
+   "frames": 1,
+   "idle": 0,
+   "footY": 140,
+   "fpt": 5
   }
  },
  "items": {

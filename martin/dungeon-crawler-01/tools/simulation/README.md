@@ -7,7 +7,7 @@ each depth. Use it to check a balance change: run it before and after, and compa
 ## Running it
 
 ```
-node tools/simulation/simulate.js [--runs 200] [--depths 6] [--travel 40] [--pot 0.35] [--melee 5] [--json out.json]
+node tools/simulation/simulate.js [--runs 200] [--depths 6] [--travel 40] [--pot 0.35] [--melee 5] [--json out.json] [--no-mastery] [--train]
 ```
 
 Run it from the game folder or from anywhere else; it finds `index.html` itself. It needs Node.js and
@@ -22,6 +22,15 @@ Claude's cloud sessions). 200 runs of 6 depths take a few seconds.
 | `--pot` | 0.35 | The hero drinks a health potion when life falls below this share of max life. |
 | `--melee` | 5 | At most this many monsters attack in melee at once (ranged wraiths always attack). |
 | `--json` | — | Also write the raw per-run, per-depth data to this file. |
+| `--no-mastery` | — | No weapon mastery: the hero's blows earn none (to compare with the game before v268). |
+| `--train` | — | The hero is trained by the game's teachers whenever ready, after each depth: the bow up to Adept (Garrick), the twinblade up to Master (the Hermit); gold isn't modelled. |
+
+Weapon mastery (the game's README, Weapon mastery) is earned as in the game: a swing earns once for its main
+target plus a kill gain for each monster it kills, an arrow a hit or a kill gain (`masteryGain`); damage, attack
+speed (`heroCd`) and critical chance include its bonuses, and the gear scoring too, so a hero keeps to the kinds it
+has mastered. The report's **Weapon mastery** table shows, per depth, the weapon kinds in hand, their mastery
+levels, *m*, the mastery damage bonus and attacks a second. The simulated heroes pick weapons by score only, so
+they rarely use twinblades or bows and `--train` changes little.
 
 The report goes to stdout. To keep a result, save it as a dated file in this folder (e.g.
 `results-2026-11-09.md`, with the time added when there are several on one day) together with the conclusions

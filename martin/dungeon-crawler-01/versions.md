@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v270 — the twinblade master (2026-12-11)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 270`)*
+
+- The Hermit, a cloaked little twinblade master in a shed beyond the lake (new art for both), teaches the twinblade
+  for gold, up to Master (50, 150, 400, 1500, 4000 gold a level); voiced.
+- Sandbox: *The twinblade master* scenario.
+
 ## v269 — Garrick teaches the bow (2026-12-11)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 269`)*
+Commit: 61f6d48
 
 - Garrick the Hunter teaches the bow, for free, up to Adept, from the second meeting on (voiced): not yet while
   the hero hasn't shot enough, twice in a row at the low levels, and nothing more once the hero is an Adept.

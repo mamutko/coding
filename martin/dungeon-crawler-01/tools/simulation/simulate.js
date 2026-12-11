@@ -3,7 +3,11 @@
 // headless browser, so level generation, monster stats, loot, XP and gear stats are the game's own code) and
 // equip the best gear they find. Only the fights are modelled. See README.md in this folder.
 //
-//   node tools/simulation/simulate.js [--runs 200] [--depths 6] [--travel 40] [--json out.json]
+//   node tools/simulation/simulate.js [--runs 200] [--depths 6] [--travel 40] [--json out.json] [--no-mastery] [--train]
+//
+// Weapon mastery (README, Weapon mastery) grows with the hero's blows as in the game (--no-mastery: none). --train:
+// the hero is trained whenever ready, by the game's teachers (the bow up to Adept, the twinblade up to Master; gold
+// is not modelled).
 //
 // Prints a Markdown report (hero vs. monsters per depth, whole-level outcome, damage sources) to stdout.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -12,6 +16,7 @@ try { ({ chromium } = require('playwright')); } catch { console.error('Needs Pla
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const RUNS = +arg('runs', 200), MAXD = +arg('depths', 6), JSON_OUT = arg('json', null);
+const MAST = !process.argv.includes('--no-mastery'), TRAIN = process.argv.includes('--train');
 // Fight-model parameters (see README.md): time step, walking time between rooms (s, regenerating life),
 // health potion threshold (share of max life), max monsters fighting in melee at once, free time a bow gets
 // before monsters reach the hero (s).
@@ -33,13 +38,14 @@ const server = http.createServer((req, res) => {
   await p.addInitScript(() => sessionStorage.setItem('crypt-of-endless-night.localwarned', '1'));   // (no "saved on this device only" box, v186)
   await p.goto(url); await p.waitForSelector('#heroName');   // a fresh browser has no saved heroes: the New Hero name field is open
   await p.fill('#heroName', 'Sim'); await p.press('#heroName', 'Enter'); await p.click('#startBtn'); await p.waitForTimeout(300);
-  const res = await p.evaluate(([RUNS, MAXD, P]) => {
-    window.sfx = () => {}; window.log = () => {};
+  const res = await p.evaluate(([RUNS, MAXD, P, MAST, TRAIN]) => {
+    window.sfx = () => {}; window.log = () => {}; window.floatText = () => {};
+    const TEACH = { bow: 3, twinblade: 5 };   // the game's teachers' levels (Garrick, the Hermit)
     const { DT, TRAVEL, POT_AT, MELEE_MAX, BOW_FREE } = P;
     const ref = d => makeMonster('skeleton', 0, 0, d);   // reference monster for gear scoring
     function dpsVs(h, m) {   // expected single-target DPS of the hero's weapon against monster m
-      const w = weaponOf(h), [mn, mx] = weaponDamageRange(h), c = Math.min(1, h.st.crit / 100);
-      return (mn + mx) / 2 * (1 + 0.75 * c) * (1 - armorReduce(m.armor, h.lvl)) / w.cd;
+      const w = weaponOf(h), [mn, mx] = weaponDamageRange(h), c = Math.min(1, (h.st.crit + masteryBonus(h, w.kind).crit) / 100);
+      return (mn + mx) / 2 * (1 + 0.75 * c) * (1 - armorReduce(m.armor, h.lvl)) / heroCd(h, w);
     }
     const ehp = (h, d) => h.st.maxHp / (1 - armorReduce(h.st.armor, d));
     function score(h, d) { const m = ref(d), w = weaponOf(h); let s = dpsVs(h, m);
@@ -76,12 +82,15 @@ const server = http.createServer((req, res) => {
         const alive = group.filter(m => !m.dead);
         if ((atk -= DT) <= 0) {
           const w = weaponOf(h), [mn, mx] = weaponDamageRange(h);
-          const roll = () => { const c = rnd() * 100 < h.st.crit; return [(mn + rnd() * (mx - mn)) * (c ? 1.75 : 1), c]; };
+          const cr = h.st.crit + masteryBonus(h, w.kind).crit;
+          const roll = () => { const c = rnd() * 100 < cr; return [(mn + rnd() * (mx - mn)) * (c ? 1.75 : 1), c]; };
           const tg = alive.reduce((a, m) => m.hp < a.hp ? m : a);   // focus the weakest
           const [dm, c] = roll(); damageMonster(tg, dm, c);
-          if (w.kind !== 'bow') { const extra = alive.filter(m => m !== tg && !m.dead).slice(0, w.kind === 'axe' ? 2 : 1);
-            for (const m of extra) { const [x, cc] = roll(); damageMonster(m, x * CLEAVE, cc); } }
-          atk = w.cd;
+          if (w.kind === 'bow') { if (MAST) masteryGain('bow', tg, tg.dead); }   // an arrow: a hit or a kill (as the game's)
+          else { const extra = alive.filter(m => m !== tg && !m.dead).slice(0, w.kind === 'axe' ? 2 : 1);
+            for (const m of extra) { const [x, cc] = roll(); damageMonster(m, x * CLEAVE, cc); }
+            if (MAST) { masteryGain(w.kind, tg, false); for (const m of [tg, ...extra]) if (m.dead) masteryGain(w.kind, m, true); } }   // a swing: once, plus each kill (resolveSwing)
+          atk = heroCd(h, w);
         }
         let melee = 0;
         for (const m of alive) {
@@ -103,7 +112,8 @@ const server = http.createServer((req, res) => {
       const mDps = m2 => (m2.dmg[0] + m2.dmg[1]) / 2 * (1 - armorReduce(h.st.armor, m2.lvl)) / m2.b.cd;
       const [mn, mx] = weaponDamageRange(h);
       return { lvl: h.lvl, hp: h.st.maxHp, armor: h.st.armor, dr: armorReduce(h.st.armor, d), weapon: w.kind, wname: w.name,
-        dmin: mn, dmax: mx, aps: 1 / w.cd, crit: h.st.crit, dps, score: score(h, d),
+        dmin: mn, dmax: mx, aps: 1 / heroCd(h, w), crit: h.st.crit + masteryBonus(h, w.kind).crit, dps, score: score(h, d),
+        mast: MASTERY.names[masteryOf(h, w.kind).lvl], mastM: Math.round(masteryOf(h, w.kind).m), mastDmg: masteryBonus(h, w.kind).dmg,
         skelTTK: m.maxHp / dps, skelKillsHero: h.st.maxHp / mDps(m), demonTTK: dm.maxHp / dpsVs(h, dm), demonKillsHero: h.st.maxHp / mDps(dm),
         rarity: Object.values(h.equip).filter(Boolean).map(i => i.rarity[0]).join('') };
     }
@@ -137,13 +147,14 @@ const server = http.createServer((req, res) => {
         }
         for (const o of G.objects.slice()) if (['chest', 'urn', 'bones', 'gold', 'door'].includes(o.type)) act({ kind: 'obj', r: o });
         loot();
+        if (TRAIN) for (const k in TEACH) while (masteryTrain(h, k, TEACH[k]));   // back on the surface: the teachers
         st.exit = snap(h, d); st.potsLeft = { health: (stackOf('health') || { count: 0 }).count, ironskin: (stackOf('ironskin') || { count: 0 }).count };
         runOut.push(st);
       }
       out.push(runOut);
     }
     return { out, MON: { skeleton: MON.skeleton, demon: MON.demon }, SC: { base: MON_BASE, scale: MON_SCALE } };
-  }, [RUNS, MAXD, P]);
+  }, [RUNS, MAXD, P, MAST, TRAIN]);
   await b.close(); server.close();
   if (errs.length) console.error('Page errors:', errs.slice(0, 3));
   if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(res.out));
@@ -172,6 +183,11 @@ function report(r, MONS, SC) {
   for (let d = 0; d < r[0].length; d++) {
     const L = r.map(x => x[d]), g = L.flatMap(x => x.groups);
     out.push(`| ${d + 1} | ${f(mean(L.map(x => x.mons)), 0)} | ${f(mean(L.map(x => x.champs)))} | ${f(mean(g))} / ${Math.max(...g)} | ${f(mean(L.map(x => x.taken / x.enter.hp)))}× | ${f(mean(L.map(x => x.potsFound)))} | ${f(mean(L.map(x => x.pots.health)))} | ${f(mean(L.map(x => x.pots.ironskin)))} | ${f(L.filter(x => x.deaths).length / L.length * 100, 0)} % | ${f(mean(L.map(x => x.deaths)), 2)} |`);
+  }
+  out.push('', '### Weapon mastery (hero leaving the depth)', '', '| Depth | Weapon kinds | Mastery level (with the weapon in hand) | m (median) | Mastery damage (median) | Attacks a second (median) |', '|---|---|---|---|---|---|');
+  for (let d = 0; d < r[0].length; d++) {
+    const L = r.map(x => x[d].exit), share = k => { const c = {}; for (const x of L) c[x[k]] = (c[x[k]] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([n, v]) => n + ' ' + f(v / L.length * 100, 0) + ' %').join(', '); };
+    out.push(`| ${d + 1} | ${share('weapon')} | ${share('mast')} | ${med(L.map(x => x.mastM))} | +${f(med(L.map(x => x.mastDmg)), 0)} % | ${f(med(L.map(x => x.aps)), 2)} |`);
   }
   out.push('', '### Share of damage taken, by source', '', '| Depth | Skeleton | Ghoul | Spider | Wraith | Pit Demon | Champions | Boss |', '|---|---|---|---|---|---|---|---|');
   for (let d = 0; d < r[0].length; d++) {

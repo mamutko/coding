@@ -70,6 +70,7 @@ synthesised with Web Audio, so all of that works either way. Any other local ser
 | `tools/add_market.py`, `tools/raw/keepers.png`, `keeper_decor.png` | Adds the Keepers of the Crypt and their furnishings to `assets/props.webp` (the rows after row 2) and updates `assets/meta.json` and the inline `META`. See [Keepers of the Crypt](#keepers-of-the-crypt-the-market). |
 | `tools/add_satchel.py`, `tools/raw/satchels.png` | Adds the satchel (closed and opened) in a row of its own at the bottom of `assets/props.webp`, keeps all six designs in `assets/unused/satchels`, and updates `assets/meta.json` and the inline `META`. Run it again after `add_props.py` or `add_market.py`, which rebuild the rows they own. See [Assets](#assets). |
 | `tools/add_props.py`, `tools/raw/bones_searched.png`, `doors.png`, `dirt_b.png` | Adds row 2 of `assets/props.webp` (searched bones, door leaves; run again, back in their places, every other prop kept: since v262) and makes `assets/dirt.jpg` seamless; updates `assets/meta.json` and the inline `META`. |
+| `tools/add_master.py`, `tools/raw/master_design.png`, `tools/raw/shed.png` | The twinblade master's sheet (one standing frame, 8 directions, `assets/master.webp`) and his shed's picture (`assets/shed.webp`); see [The twinblade master](#the-twinblade-master-the-hermit). |
 | `tools/add_stairs.py`, `tools/raw/stairs_up.png`, `tools/raw/stairs_down.png` | Fits the stairs up and down to a 2 × 3 tile footprint (turned to the grid: the stairs down by an affine fit of their outline's corners, the stairs up kept upright) and puts them in a row of its own at the bottom of `assets/props.webp` (`stairsup`, `stairsdown`; the same place when run again, the other props kept); writes `META.stairsFit` (each picture's offset from the footprint's north corner, its scale, its depth in tiles) to `assets/meta.json` and the inline `META`. |
 | `tools/cut_sfx.py`, `tools/raw/sfx/` | Cuts the AI-voiced ghoul takes into the clips in `assets/sfx/`. |
 | `assets/sfx/` | Ghoul moans and grunts, and the scrolls' incantations in the male and female heroes' voices: frost (`incantm1.mp3`, `incantf1.mp3`), surface escape (`escapem1.mp3`, `escapef1.mp3`) and return (`returnm1.mp3`, `returnf1.mp3`) (MP3). |
@@ -111,7 +112,10 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   https://claude.ai/artifact/T9nJm2WxgZYWtneTWFVqHa (private to its owner). It is built from the current
   `index.html` and `sandbox.js` by the repo's shared script (see the `artifact-sandbox` skill, which also covers
   publishing and testing):
-  `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline 'assets/*.webp' 'assets/*.jpg'`.
+  `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline $(cd martin/dungeon-crawler-01 && ls assets/*.webp assets/*.jpg | grep -v -e master.webp -e shed.webp)`
+  (from the repo's root). Since v270 the page is at its 16 MB limit (16.37
+  MB), so the twinblade master's and the shed's pictures are kept as files beside it, not embedded; new pictures
+  must be too.
   It removes the document wrapper (the viewer adds its own) and the manifest and touch-icon links, inlines
   `sandbox.js` in place of the loader block (the artifact's address carries no query string) and `story/story.js`
   `story/demo.js` and `story/story.voices.js` in place of their `<script src>`, embeds the 45
@@ -162,6 +166,10 @@ The picker (*Crypt Sandbox*) groups the scenarios:
     number. **Next loop** starts the next play at once (the other surface track).
   - **By the lake** (`sbPond`): a new level-1 hero on the surface, on the first dry tile north of the middle of the
     surface lake (`SURF.lake`), facing it, with 8 scrolls of frost on key 6 (`hotkeys[5]`) to freeze it. See [The surface](#the-surface-depth-0), The lake.
+  - **The twinblade master** (`sbHermit`): a new level-1 hero on the surface 5 tiles south-west of the Hermit at his
+    shed beyond the lake, a common twinblade in hand (key 1), 3000 gold and twinblade mastery 75 (a Novice, ready
+    for two lessons in a row: Apprentice for 50 gold, then Journeyman for 150). Walking up, he calls out. See
+    [Weapon mastery](#weapon-mastery), Teachers.
 - **Fire bombs** (the hero's longsword goes to the pack on key 1; the bombs are equipped, on key 2):
   - **Fire bombs: pack fight** (depth 3, 15 bombs): monsters within 18 tiles are removed, and four skeletons and
     three ghouls (no champions) are placed 5–8 tiles away in sight, already pursuing.
@@ -955,6 +963,13 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
   - Nothing of the above grows on the lake or within 1 tile of its water (`nearLake`); instead each dry tile next
     to the water (not on a path) has a 42 % chance of a tuft of tall grass (5 % rocks): reeds along the shore. The
     lake's own trees (`SURF.lake.trees`) are placed like the fixed big trees.
+  - **The shed** (`SURF.sheds`, `type: 'shed'`): the twinblade master's, beyond the lake (south of it), a 3 × 3-tile
+    building at world tile (−12, 90) (its north corner), its door (painted, not opened) in the middle of its
+    south-west wall. It blocks its footprint, sorts like the crypt (by its west-east diagonal), casts a building
+    shadow (`BUILD_SHADOW.shed`) and shows on the minimap; nothing grows within 3 tiles of it (4 in front of its
+    door: `nearShed`). Its picture (`assets/shed.webp`, `SHED_ART`: its footing's south corner on the footprint's)
+    is made by `tools/add_master.py` from `tools/raw/shed.png` (an OpenAI image edit with the cottage's picture as
+    the style and camera reference, transparent background, ~$0.04). The Hermit stands in front of its door.
   - **The crypt** in super tile (0, 0): a 5 × 5-tile building (`SURF.crypt`, `cryptN`) that blocks its footprint.
     Its doorway tile (`cryptdoor`) is in the middle of its south-west wall, outside it, on the entrance steps.
     Nothing grows within 4 tiles of it, nor on the lawn 11 tiles deep in front of its door.
@@ -2227,8 +2242,17 @@ bare hands; fire bombs have none. Each has a mastery value *m* and a level, save
   the next level's train threshold is below the current cap: Novice → Journeyman (from *m* 70) and Apprentice →
   Adept (from 220); from Journeyman on, never.
 - **Teachers:** *Garrick the Hunter* (an Adept archer) teaches the **bow** for free, up to Adept, from the second
-  meeting on (story/story.md, *Teaching the bow*); a twinblade master is to come. A teacher is a conversation that
-  calls the scope's `canTrain(kind, teacherLevel)` / `train(kind, teacherLevel)` (see [The scope](#the-scope-what-conditions-and-effects-can-use)).
+  meeting on (story/story.md, *Teaching the bow*). **The Hermit** (Wren, a cloaked little man in a shed beyond the
+  lake; story/story.md, *The Hermit*) is a Master of the **twinblade** and teaches it for gold, up to Master: the
+  fee to train from each level to the next is `MASTERY.fee`: 50 (to Apprentice), 150, 400, 1500, 4000 (to Master).
+  (A hero who clears every level has gathered about 1200 gold by depth 4, 4700 by depth 7 and 11600 by depth 10,
+  before selling anything.) This is what makes the twinblade, otherwise a weaker weapon, a good one: early access
+  to a Master teacher, while the other weapons stop at Adept for now. A teacher is a conversation that calls the
+  scope's `canTrain(kind, teacherLevel)` / `train(kind, teacherLevel)` and, for a paid one, `fee(kind)` (see
+  [The scope](#the-scope-what-conditions-and-effects-can-use)).
+- **Balance:** the simulation (`tools/simulation`, since v270) earns mastery as the game does. With it (40 runs,
+  `results-2026-12-11.md`) the heroes leave depth 10 as Adepts (*m* about 1300, +32 % damage) and die about half as
+  often at depths 8–10 as with `--no-mastery`.
 
 | Level | Cap | Train to next at | Rises by itself at | Damage at cap | Attack speed | Critical |
 |---|---|---|---|---|---|---|
@@ -2960,7 +2984,7 @@ The expressions are JavaScript, run with these names in reach (`storyScope`):
 | `heal()`, `xp(n)`, `log(text, color)`, `sound(name)` | Full life, experience, a log line, a sound effect. |
 | `market()` | End the conversation and open this keeper's market. |
 | `attack()` | This character, a monster, attacks (wakes and pursues the hero). |
-| `skill(kind)`, `canTrain(kind, tl)`, `train(kind, tl)` | Weapon mastery (see [Weapon mastery](#weapon-mastery)): the hero's level with a kind of weapon (`bow`, `sword`, … 0 = Novice); whether a teacher of level `tl` can train it one level now; train it (false if not). |
+| `skill(kind)`, `canTrain(kind, tl)`, `train(kind, tl)`, `fee(kind)` | Weapon mastery (see [Weapon mastery](#weapon-mastery)): the hero's level with a kind of weapon (`bow`, `sword`, … 0 = Novice); whether a teacher of level `tl` can train it one level now; train it (false if not); a paid teacher's fee for its next level (`MASTERY.fee`). |
 | `end()` | End the conversation. |
 | `hero`, `npc`, `G` | The hero, the character's game entity, the whole game state: anything else, at your own risk. |
 
@@ -3913,6 +3937,17 @@ The four keepers (Aldric, Borin, Mirela, Old Tobias) walk with the same pipeline
   striding; the front and back views alternate only roughly. The hunter has been redone (see The cast); the
   others still have it.
 - **Cost:** 21 images, about $1.58.
+
+#### The twinblade master (the Hermit)
+
+A cloaked little man with a twinblade across his back, the story NPC `master` (sheet `master`, `CAST_SCALE` 0.8),
+standing still at his shed's door (README, The surface: The shed; `SURF.npcs`). He doesn't walk, so his sheet
+(`assets/master.webp`, `META.characters.master`: 112 × 152, `footY` 140) has **one frame** in each of the 8 rows.
+`tools/add_master.py` makes it from `tools/raw/master_design.png`, five standing views in one row (S, SW, W, NW,
+N; an OpenAI image edit with `cast_design2.png` as the style reference, transparent background, ~$0.03), each cut
+by its columns of opaque pixels, scaled so hood to soles is 112 px, its feet on `footY` and its cloak's middle in
+the frame's middle; NE, E and SE are NW, W and SW mirrored. The script also writes the sheet's entry into
+`assets/meta.json` and `META`, and makes the shed's picture.
 
 #### The cast (villagers and nobles)
 

@@ -50,6 +50,7 @@
     <button class="sc" id="sbTavern"><b>Into the tavern</b>A new level-1 hero on the surface, a step in front of the village tavern's door (10 × 8 tiles, 30 tiles south of the cottage). The road runs past its door. Click the door to open it and walk in: the roof fades, the sign over the door stays up with the walls, and the room inside has the bar counter, the stone hearth with its fire, tables with tankards and benches. The bar shows inside or outside, the roof's fade and the door's swing.</button>
     <button class="sc" id="sbSurface"><b>The surface</b>A new level-1 hero at depth 0, a few steps from the crypt's entrance. Garrick the Hunter calls out and walks over (voiced: turn the sound on). Walk the endless woods around it (the land is made as you go), then click the dark doorway to go down to depth 1.</button>
     <button class="sc" id="sbPond"><b>By the lake</b>A new level-1 hero on the surface, on the north shore of the lake on the big road's west side (below it on screen), west of the village. Still water under the moon: it mirrors the trees, bushes and you (the still things painted ahead, the moving ones each frame), earth banks on its far side, and now and then a fish rises. 8 scrolls of frost on key 6 to freeze it and walk on the ice.</button>
+    <button class="sc" id="sbHermit"><b>The twinblade master</b>A new level-1 hero on the surface by the shed beyond the lake (south of it), a twinblade in hand, 3000 gold and twinblade mastery 75 (a Novice, ready for two lessons in a row). The Hermit, a cloaked little man at his door, calls out (voiced: turn the sound on) and teaches the twinblade for gold, up to Master.</button>
     <h2>Fire bombs</h2>
     <button class="sc" id="sbFirePack"><b>Fire bombs: pack fight</b>Depth 3, 15 fire bombs equipped, four skeletons and three ghouls rushing in. Right-click to throw at a monster or a spot (up to 7 tiles). Key 1 is your longsword, 2 the bombs. Mind the flames: they burn you too.</button>
     <button class="sc" id="sbFireLast"><b>Fire bombs: the last two</b>Only two bombs equipped and three skeletons coming. After the second throw your hands are empty until you equip the longsword (key 1).</button>
@@ -206,6 +207,15 @@
     h.inv[h.inv.indexOf(null)] = makePotion('frost', 8); h.hotkeys[5] = { type: 'use', pot: 'frost' }; refreshUI();   // 8 scrolls of frost on key 6
     shiftSurface(); G.camSnap = true;
     start('surface'); log('Test: the lake. Walk along its shore; press 6 to read a scroll of frost and walk on the ice.', '#c9a45c');
+  };
+  $('sbHermit').onclick = () => {   // two tiles in front of the twinblade master (SURF.npcs), at his shed (SURF.sheds)
+    newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox';
+    const n = SURF.npcs.find(q => q.char === 'master');
+    h.x = n.at[0] + 0.5 - G.surf.ox; h.y = n.at[1] + 5.5 - G.surf.oy; h.dir = 4; h.path = [];
+    h.equip.weapon = mk('twinblade', 'common', 4); h.hotkeys[0] = { type: 'item', id: h.equip.weapon.id };
+    h.gold = 3000; h.mastery = { twinblade: { m: 75, lvl: 0 } }; recalc(); refreshUI();
+    shiftSurface(); G.camSnap = true;
+    start('surface'); log('Test: the twinblade master. Walk up to the Hermit at his door; ask him to teach you.', '#c9a45c');
   };
   $('sbEscape').onclick = () => {
     testHero(5); const h = G.hero, m = G.map;
@@ -598,7 +608,7 @@
       + ` · pursuing ${n}` + (MUSIC.combatT > 0 && n === 0 ? ` · hold ${MUSIC.combatT.toFixed(1)} s` : '') + (demonLevel() ? ' · Pit Demon level' : '');
   }, 200);
   // the scenario buttons work once the game's own start-up (art loaded, first level built) is done
-  const SC = ['sbArmoury', 'sbEdges', 'sbHouse', 'sbTavern', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbPond', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
+  const SC = ['sbArmoury', 'sbEdges', 'sbHouse', 'sbTavern', 'sbTrees', 'sbDragon', 'sbChest', 'sbLooks2', 'sbDialogue', 'sbSurface', 'sbPond', 'sbHermit', 'sbFirePack', 'sbFireLast', 'sbFireYard', 'sbMarket', 'sbKite', 'sbEscape', 'sbReturn', 'sbRift', 'sbXbow', 'sbLake', 'sbFrost', 'sbPack', 'sbDemon'];
   for (const id of SC) $(id).disabled = true;
   // until then the picker says how far loading got, or why start-up failed (the title screen's start button shows
   // the same, but the picker covers it); errors thrown later are listed there too

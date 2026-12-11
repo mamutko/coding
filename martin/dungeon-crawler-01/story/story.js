@@ -9,12 +9,18 @@ STORIES.story = {
       '@leave': [ { say: 'garrick', text: 'Mind the dark, then.', act: "Calling after them as they walk away, gruff and a little worried." } ],
       '@back': [ { say: 'garrick', text: 'Where were we, traveller?', act: "Friendly, picking the conversation back up, a little amused." } ],
     } },
+    // the twinblade master, a hermit in a shed beyond the lake (SURF.npcs; his sheet: tools/add_master.py)
+    master: { name: 'The Hermit', nodes: {
+      '@leave': [ { say: 'master', text: 'Go, then. I was busy anyway.', act: "Dry and unbothered, a small sniff, turning back to his own thoughts." } ],
+      '@back': [ { say: 'master', text: 'You again. Well?', act: "Mildly impatient, but there's a flicker of interest." } ],
+    } },
   },
 
   // the voices the lines are spoken in (tools/story/voice.js; README, Dialogue: Voice-over): each speaker's brief,
   // to which a line's own direction (its `act`) is added as "In this line: …"
   voices: {
     garrick: { voice: 'ash', style: "You are voice-acting Garrick, a weathered hunter in his fifties, in a dark fantasy game. Low, gravelly voice, rural northern English accent; dry humour with warmth underneath. This is a performance, not a narration: you are talking to a young traveller standing right in front of you at the mouth of a haunted crypt, at dusk. Act it like a scene in a film: real feeling, natural pauses and breaths, emphasis, changes of pace and volume." },
+    master: { voice: 'fable', style: "You are voice-acting the Hermit, a very small, wiry old man in a hooded cloak, a retired master of the twinblade, in a dark fantasy game. Thin, dry, slightly raspy voice; quiet, precise and economical with words, never hurried; sardonic and faintly amused, with a teacher's sternness and buried kindness. This is a performance, not a narration: you are standing at the door of your shed by a lake, at dusk, talking to a young adventurer right in front of you. Real feeling, natural pauses, small breaths." },
     hero: {
       m: { voice: 'echo', style: "You are voice-acting a young male adventurer in a dark fantasy game, talking to an old hunter at the mouth of a haunted crypt, at dusk. This is a performance, not a narration: speak to him like a scene in a film, conversational and alive, curiosity and nerves held in check, a hint of bravado." },
       f: { voice: 'shimmer', style: "You are voice-acting a young female adventurer in a dark fantasy game, talking to an old hunter at the mouth of a haunted crypt, at dusk. This is a performance, not a narration: speak to him like a scene in a film, conversational and alive, curiosity and nerves held in check, a hint of bravado." },
@@ -119,6 +125,85 @@ STORIES.story = {
       ],
       bye: [
         { say: 'garrick', text: "Luck go with you, then. I'd like to see you come back out.", act: "Quiet and heartfelt, a touch of worry; you mean every word." },
+      ],
+    } },
+
+    // the twinblade master (README, Weapon mastery: teachers; story/story.md, The Hermit): he calls out once, from his
+    // door; later he waits for a click
+    { id: 'master-first', who: 'master', hail: 4, nodes: {
+      start: [
+        { say: 'master', text: "Mm. A visitor. Few find their way round the lake. Fewer still on purpose.", act: "Quiet, dry, not getting up; sizing them up from under the hood." },
+        { say: 'master', text: "And you carry a twinblade. You hold it like a shovel.", if: "has('twinblade') || has('dervishblade') || has('moonblade')", act: "A dry, disapproving little sniff, faintly amused." },
+        { say: 'master', text: "You've the look of a fighter. Not a good one. Yet.", if: "!(has('twinblade') || has('dervishblade') || has('moonblade'))", act: "Dry and blunt, then a slight softening on 'Yet'." },
+        { say: 'master', text: "I teach the twinblade. Two edges, one grip, no rest. Most think it a toy. Most of them are dead.", act: "Matter-of-fact, almost proud; a dark, quiet emphasis on the last sentence." },
+        { say: 'master', text: "My lessons aren't free. Come back when you have gold, and the feel of the blade in your hands.", act: "Stern and precise, a teacher setting terms." },
+        { go: 'master-ask' },
+      ],
+    } },
+    { id: 'master-again', who: 'master', when: "met('master')", repeat: true, nodes: {
+      start: [
+        { say: 'master', text: "Back again. Still alive. That's a start.", act: "Dry, faintly approving, as if surprised despite himself." },
+        { go: 'master-ask' },
+      ],
+    } },
+    { id: 'master-ask', who: 'master', when: 'false', repeat: true, nodes: {
+      start: [
+        { choose: [
+          { text: 'Who are you?', to: 'who', act: "Curious and a little wary of the strange little man." },
+          { text: 'Why the twinblade?', to: 'why', act: "Genuinely curious, a little sceptical." },
+          { text: 'Teach me the twinblade.', if: '!N.done', to: 'teach', act: "Determined, squaring your shoulders." },
+          { text: 'Goodbye.', to: 'bye', act: "Polite, a little awkward, taking your leave." },
+        ] },
+      ],
+      who: [
+        { say: 'master', text: "Someone who came here to be left alone. The lake helps with that. Usually.", act: "Dry, a pointed little pause before 'Usually'." },
+        { say: 'master', text: "Call me Wren, if you must call me something.", act: "A grudging concession, softer, almost a smile." },
+        { go: 'start' },
+      ],
+      why: [
+        { say: 'master', text: "A sword guards one side. A twinblade has no back. You turn, it turns.", act: "Calm and precise, explaining something he has thought about for fifty years." },
+        { say: 'master', text: "Done badly, it's a weak weapon. Done well, the blade is always coming.", act: "Frank, then quietly intense on 'always coming'." },
+        { go: 'start' },
+      ],
+      teach: [
+        { go: 'done', if: "skill('twinblade') >= 5" },
+        { go: 'notYet', if: "!canTrain('twinblade', 5)" },
+        { go: 'offer' },
+      ],
+      offer: [
+        { say: 'master', if: '!N.more', text: "Very well. That lesson will cost you.", act: "Businesslike, holding out a small hand, palm up." },
+        { do: 'N.more = false' },
+        { say: 'master', text: "And your purse is too light for it. Come back with the coin.", if: "gold < fee('twinblade')", act: "Unimpressed, a dry little click of the tongue." },
+        { go: 'start', if: "gold < fee('twinblade')" },
+        { choose: [
+          { text: "Pay {fee('twinblade')} gold.", to: 'lesson' },
+          { text: 'Not now.', to: 'start', act: "Hesitant, keeping your purse." },
+        ] },
+      ],
+      lesson: [
+        { do: "gold -= fee('twinblade'); train('twinblade', 5)" },
+        { say: 'master', text: "Stand low. Lower. Now let the blade turn you, not you the blade.", act: "Instructing, sharp and exact, a little louder; correcting their stance." },
+        { say: 'master', text: "Better. You'll live a little longer now.", act: "Grudgingly approving, dry humour." },
+        { go: 'again', if: "canTrain('twinblade', 5)" },
+        { go: 'start' },
+      ],
+      again: [
+        { say: 'master', text: "Hm. You've used it more than I thought. You're ready for the next lesson already.", act: "Mildly surprised, reassessing them; genuine interest creeping in." },
+        { say: 'master', text: "It costs more than the last one, of course.", act: "Dry, a little smug, rubbing finger and thumb together." },
+        { do: 'N.more = true' },
+        { go: 'offer' },
+      ],
+      notYet: [
+        { say: 'master', text: "Not yet. Your hands don't know the blade. Use it. Bleed with it. Then come back.", act: "Stern and patient, slow, each sentence a command." },
+        { go: 'start' },
+      ],
+      done: [
+        { do: 'N.done = true' },
+        { say: 'master', text: "There's nothing more I can teach you. You're a master now. Try to act like one.", act: "Quiet, proud underneath the dryness; a rare, small smile in the voice." },
+        { go: 'start' },
+      ],
+      bye: [
+        { say: 'master', text: "Mind the lake on your way. It's deeper than it looks.", act: "Dry, a hint of warning and odd kindness." },
       ],
     } },
   ],
