@@ -9,9 +9,15 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v271 — the Hermit at full size (2026-12-11)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 271`)*
+
+- The twinblade master is drawn about as tall as the hero (a little shorter) instead of as a miniature.
+
 ## v270 — the twinblade master (2026-12-11)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 270`)*
+Commit: abceaab
 
 - The Hermit, a cloaked little twinblade master in a shed beyond the lake (new art for both), teaches the twinblade
   for gold, up to Master (50, 150, 400, 1500, 4000 gold a level); voiced.

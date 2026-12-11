@@ -2242,7 +2242,7 @@ bare hands; fire bombs have none. Each has a mastery value *m* and a level, save
   the next level's train threshold is below the current cap: Novice → Journeyman (from *m* 70) and Apprentice →
   Adept (from 220); from Journeyman on, never.
 - **Teachers:** *Garrick the Hunter* (an Adept archer) teaches the **bow** for free, up to Adept, from the second
-  meeting on (story/story.md, *Teaching the bow*). **The Hermit** (Wren, a cloaked little man in a shed beyond the
+  meeting on (story/story.md, *Teaching the bow*). **The Hermit** (Wren, a slight, cloaked old man in a shed beyond the
   lake; story/story.md, *The Hermit*) is a Master of the **twinblade** and teaches it for gold, up to Master: the
   fee to train from each level to the next is `MASTERY.fee`: 50 (to Apprentice), 150, 400, 1500, 4000 (to Master).
   (A hero who clears every level has gathered about 1200 gold by depth 4, 4700 by depth 7 and 11600 by depth 10,
@@ -3940,12 +3940,13 @@ The four keepers (Aldric, Borin, Mirela, Old Tobias) walk with the same pipeline
 
 #### The twinblade master (the Hermit)
 
-A cloaked little man with a twinblade across his back, the story NPC `master` (sheet `master`, `CAST_SCALE` 0.8),
+A slight, cloaked old man with a twinblade across his back, the story NPC `master` (sheet `master`, drawn at scale 1),
 standing still at his shed's door (README, The surface: The shed; `SURF.npcs`). He doesn't walk, so his sheet
 (`assets/master.webp`, `META.characters.master`: 112 × 152, `footY` 140) has **one frame** in each of the 8 rows.
 `tools/add_master.py` makes it from `tools/raw/master_design.png`, five standing views in one row (S, SW, W, NW,
 N; an OpenAI image edit with `cast_design2.png` as the style reference, transparent background, ~$0.03), each cut
-by its columns of opaque pixels, scaled so hood to soles is 112 px, its feet on `footY` and its cloak's middle in
+by its columns of opaque pixels, scaled so hood to soles is 122 px (a little shorter than the hero's 128, head to soles; v270 drew him at
+0.8 of 112, a miniature), its feet on `footY` and its cloak's middle in
 the frame's middle; NE, E and SE are NW, W and SW mirrored. The script also writes the sheet's entry into
 `assets/meta.json` and `META`, and makes the shed's picture.
 

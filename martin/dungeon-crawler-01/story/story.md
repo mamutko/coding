@@ -75,7 +75,7 @@ The hero's side is voiced too, in both hero voices (male and female, by the hero
 
 ## The Hermit, the twinblade master
 
-A very small, wiry old man in a long, worn, hooded grey cloak, a twinblade (a double-ended sword) strapped across
+A slight, wiry old man, a little shorter than the hero, in a long, worn, hooded grey cloak, a twinblade (a double-ended sword) strapped across
 his back. He lives alone in a shed beyond the lake (south of it, out of the way: few find it) and stands at its
 door; he doesn't walk about. Dry, sardonic, economical with words; a stern teacher with buried kindness. Once a
 master of the twinblade; now he would rather be left alone, but he teaches, for gold. His name is Wren, which he

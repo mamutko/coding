@@ -1,7 +1,7 @@
 """The twinblade master's sheet (README, Weapon mastery: the twinblade master; story/story.md).
 
   tools/raw/master_design.png   (OpenAI gpt-image edit, tools/raw/cast_design2.png as the style reference,
-      transparent background, 2026-12-11, ~$0.034): five views of the cloaked little man in one row, standing
+      transparent background, 2026-12-11, ~$0.034): five views of the cloaked old man in one row, standing
       still: facing S, SW, W, NW, N
     -> assets/master.webp: a character sheet of ONE frame (he doesn't walk) and the usual 8 rows (S, SW, W, NW, N,
        NE, E, SE); NE, E and SE are NW, W and SW mirrored. Each view is cut by its columns of opaque pixels,
@@ -22,7 +22,7 @@ import numpy as np
 
 SRC = 'tools/raw/master_design.png'
 FW, FH, FOOT_Y = 112, 152, 140
-HEIGHT = 112          # hood top to the soles, sheet px
+HEIGHT = 122          # hood top to the soles, sheet px (the hero: about 128, head to soles; v271: a little shorter, not tiny)
 HOOD = 170            # the hood's top in the design (y), for the scale (the blade reaches higher)
 
 

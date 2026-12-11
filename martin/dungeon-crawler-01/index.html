@@ -597,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 270;
+const VERSION = 271;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -737,7 +737,7 @@ const CAST_SRC = { hunter: 'assets/hunter.webp', huntress: 'assets/huntress.webp
   master: 'assets/master.webp' };   // (the twinblade master: one standing frame, he doesn't walk; tools/add_master.py)
 const CAST_NAMES = { hunter: 'Hunter', huntress: 'Huntress', girl: 'Village girl', boy: 'Village boy', duke: 'Duke', princess: 'Princess',
   smithess: 'Blacksmith (female)', sorcerer: 'Sorcerer', master: 'Twinblade master' };
-const CAST_SCALE = { girl: 0.7, boy: 0.74, huntress: 0.97, princess: 0.95, master: 0.8,
+const CAST_SCALE = { girl: 0.7, boy: 0.74, huntress: 0.97, princess: 0.95,
   hero2: 0.96 };   // the stocky knight: its sheet is drawn at full height (the guide normalises it); a little smaller here
 // The hero's looks (see README, Hero looks): the sheet the hero is drawn with, picked per hero (the title screen's
 // cogwheel, or the debug overlay) and saved with it as h.look (none: 'hero'). The other sheets load on demand.
@@ -8957,7 +8957,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=270'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=271'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
