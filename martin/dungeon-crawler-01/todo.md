@@ -82,7 +82,8 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
     - **Open questions:** which special affixes to start with; where the smith stands (surface or keepers' rooms);
       salvage only at the smith, or anywhere from the pack.
 
-19. **Weapon mastery** (suggested 2026-11-30) — the hero has a separate experience level for each weapon type
+19. **Weapon mastery** (suggested 2026-11-30; **in progress**: the mastery itself since v268, see README, Weapon
+    mastery; training with Garrick and the twinblade master to come) — the hero has a separate experience level for each weapon type
     (swords, axes, flails, polearms, twinblades, bows, bare hands), so they can be a *master* archer but a
     *novice* swordsman.
     - **Levels** — e.g. *Novice*, *Apprentice*, *Adept*, *Expert*, *Master*; each improves how well the hero

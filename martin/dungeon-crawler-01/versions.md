@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v268 — weapon mastery (2026-12-11)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 268`)*
+
+- Weapon mastery: the hero gets better with each kind of weapon by using it (Novice, Apprentice, Journeyman, Adept;
+  Expert and Master by training, to come), more damage, attack speed and critical chance, a little with every
+  blow. Shown in the Equipment overlay and in weapon tooltips; saved.
+
 ## v267 — the well's roof whole (2026-12-11)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 267`)*
+Commit: 541646c
 
 - The garden well's roof had its top-left corner cut off (since the well was made); `tools/village_art.py` now cuts
   the well from higher up in its picture.

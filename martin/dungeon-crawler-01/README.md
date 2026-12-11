@@ -2005,8 +2005,9 @@ Each hero is drawn with one of seven walk sheets (`HERO_LOOKS`), its **look**, s
 
 **Damage dealt by the hero:**
 
-`weapon roll (min–max) × (1 + 0.02·STR) × (1 + damage% / 100)`
+`weapon roll (min–max) × (1 + 0.02·STR) × (1 + damage% / 100) × (1 + mastery damage% / 100)`
 
+(mastery: see [Weapon mastery](#weapon-mastery); it also shortens the attack's cooldown and adds critical chance.)
 Bows use DEX instead of STR. One roll is made per target hit. Fire bombs deal no rolled damage: their fire burns
 for a fixed amount (see [Fire bombs](#fire-bombs)).
 
@@ -2207,6 +2208,49 @@ monster has 1.2× them (`MON_BASE`), e.g. a depth-1 skeleton has 31 life and hit
 
 Boss names are drawn from Morgrath, Vexhollow, Ulthane, Skarn, Belmorah, Grisvald, Nythra, Corvane, Drokkar
 and Ashmire.
+
+## Weapon mastery
+
+Since v268 (`MASTERY`, `masteryAdd`, `masteryBonus`): the hero gets better with each kind of weapon by using it.
+There are seven kinds (`MASTERY.kinds`): swords, axes, flails, polearms, twinblades, bows (crossbows included) and
+bare hands; fire bombs have none. Each has a mastery value *m* and a level, saved with the hero (`h.mastery[kind] =
+{ m, lvl }`; older saves start as novices). Mastery only adds: a novice has no bonus and no penalty.
+
+- **Levels:** Novice, Apprentice, Journeyman, Adept, Expert, Master, and a seventh, *Legend*, which is in the
+  tables but which nothing reaches or names yet (`MASTERY.shown` = 6: it is for the late game).
+- **The cap:** each level has a cap that *m* never reaches. Gains are whole up to 60 % of it (`MASTERY.knee`) and
+  then shrink in proportion to the distance left (*m* closes on the cap as `C − (C − m)·e^(−g / (0.4·C))`, the same
+  as many small gains), so near the cap more fighting brings less and less.
+- **Two thresholds a level:** at the *train* threshold a teacher can raise the hero one level (`masteryTrain`;
+  training adds no *m*, it only moves the cap, and a teacher teaches only up to their own level); at the *auto*
+  threshold the level rises by itself, which only goes up to Adept. Two trainings in a row are possible only where
+  the next level's train threshold is below the current cap: Novice → Journeyman (from *m* 70) and Apprentice →
+  Adept (from 220); from Journeyman on, never.
+
+| Level | Cap | Train to next at | Rises by itself at | Damage at cap | Attack speed | Critical |
+|---|---|---|---|---|---|---|
+| Novice | 100 | 40 | 80 | +5 % | +1 % | +0.5 |
+| Apprentice | 300 | 70 | 255 | +12 % | +3 % | +1 |
+| Journeyman | 700 | 220 | 630 | +22 % | +6 % | +2 |
+| Adept | 1,500 | 900 | — | +35 % | +9 % | +3 |
+| Expert | 3,000 | 2,000 | — | +50 % | +14 % | +5 |
+| Master | 6,000 | (4,500, to Legend: not offered) | — | +70 % | +20 % | +8 |
+| *Legend* | *12,000* | — | — | *+90 %* | *+25 %* | *+10* |
+
+- **The bonuses follow *m*, not the level:** straight lines from 0 through each level's cap and its bonus
+  (`masteryBonus`), so the hero improves with every blow. Damage multiplies the hit, attack speed shortens the
+  cooldown (`heroCd`: cooldown ÷ (1 + speed %)), critical adds percentage points. A Master deals about 2× a
+  novice's damage per second; a twinblade (about 70 % of an axe's damage) is good once mastered, but behind any
+  other mastered weapon.
+- **Earning *m*** (`masteryGain`): 0.3 for a swing that lands (once a swing, however many it hits) or an arrow that
+  hits, 1.5 for each kill (×2 a champion, ×5 a boss or the dragon), all × (1 + 0.25·(depth − 1)) (the Rift: the
+  hero's deepest depth). With one weapon only, about 35 kills a depth: Apprentice at depth 2, Journeyman at 3,
+  Adept around 7, trainable to Expert from about depth 8.
+- **Shown** in the Equipment overlay under the portrait (`masteryPanel`): each kind's level and a bar to its cap,
+  with a notch at the train threshold (green once reached) and, up to Adept, a gold notch where the level rises by
+  itself; the equipped weapon's kind lit; hovering a row gives the numbers. A weapon's tooltip says the hero's
+  mastery of its kind and what it adds. The Attributes' damage and critical show mastery's share (gold), and
+  Attack speed includes it. A new level: a floating title over the hero, a log line, the level-up sound.
 
 ## Items
 

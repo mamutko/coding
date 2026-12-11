@@ -207,6 +207,15 @@
   #stats .row { display: flex; justify-content: space-between; border-bottom: 1px dotted #2e2418; }
   #stats .row .val { color: #fff; text-align: right; }
   #stats .parts { font-size: 12px; color: #6d655c; }
+  #stats .pS { color: #e6c27a; }
+  .msHead { margin-top: 10px; }
+  #mastery { font-size: 12px; line-height: 1.2; }
+  #mastery .msRow { display: grid; grid-template-columns: 74px 72px 1fr; align-items: center; gap: 4px; padding: 2px 0; color: #9a9184; }
+  #mastery .msRow.cur { color: #f0e2c4; } #mastery .msRow.cur .msLvl { color: #e6c27a; }
+  #mastery .msBar { position: relative; height: 6px; background: #0c0809; border: 1px solid #3a2d1c; }
+  #mastery .msFill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#c9a45c, #7a5c22); }
+  #mastery .msTr, #mastery .msAu { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #6d655c; }
+  #mastery .msTr.ok { background: #8fd18a; } #mastery .msAu { background: #e6c27a; }
   #stats .pC { color: #b3aba0; } #stats .pR { color: #847b70; } #stats .pM { color: var(--magic); } #stats .pT { color: #e6c84a; }
   #stats .row.temp .lbl, #stats .row.temp .tot { color: #f3dc8a; text-shadow: 0 0 6px rgba(230,200,74,0.9), 0 0 2px rgba(230,200,74,0.8); }
   .hkWrap { margin-top: 10px; border-top: 1px solid #3b2e1d; padding-top: 8px; }
@@ -469,6 +478,7 @@
   <div class="eqBody">
     <div>
       <div id="doll"><canvas id="portrait" width="128" height="128"></canvas></div>
+      <h3 class="msHead">Weapon mastery</h3><div id="mastery"></div>
     </div>
     <div>
       <h3>Inventory</h3>
@@ -587,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 267;
+const VERSION = 268;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -1926,7 +1936,7 @@ function newHero() {
     lvl: 1, xp: 0, base: { str: 10, dex: 10, vit: 10 }, hp: 1, st: {},
     equip: { weapon: null, head: null, chest: null, hands: null, feet: null, ring1: null, ring2: null, amulet: null },
     inv: new Array(30).fill(null), gold: 0, hotkeys: new Array(10).fill(null),
-    atkCd: 0, swing: null, kills: 0, stuckT: 0, repath: 0, lunge: 0, hitT: 0 };
+    atkCd: 0, swing: null, kills: 0, stuckT: 0, repath: 0, lunge: 0, hitT: 0, mastery: {} };
   const sword = genItem(1, 0, 'shortsword', 'common'); sword.name = 'Rusty Short Sword';
   const bow = genItem(1, 0, 'shortbow', 'common');
   h.equip.weapon = sword; h.inv[0] = bow; h.inv[1] = makePotion('health', 3);
@@ -1969,10 +1979,11 @@ function newGame(entry) {
 // entry = { id, name, depth, lvl, saved: <ms timestamp>, hero: { ...the SAVED_FIELDS of the hero } }.
 // A hero is saved when created and on arrival at each new depth; the level layout is never saved.
 const SAVE_KEY = 'crypt-of-endless-night.save';
-const SAVED_FIELDS = ['name', 'lvl', 'xp', 'base', 'equip', 'inv', 'gold', 'hotkeys', 'kills', 'hp', 'look', 'story', 'lastWeapon', 'maxDepth', 'dial', 'surfAt'];   // story: see Dialogue; lastWeapon: see compareTarget; maxDepth: the deepest depth reached
+const SAVED_FIELDS = ['name', 'lvl', 'xp', 'base', 'equip', 'inv', 'gold', 'hotkeys', 'kills', 'hp', 'look', 'story', 'lastWeapon', 'maxDepth', 'dial', 'surfAt', 'mastery'];   // story: see Dialogue; lastWeapon: see compareTarget; maxDepth: the deepest depth reached
 // Older saves kept health potions as a counter (hero.potions) with a { type: 'potion' } quick key: turn them
 // into a stack in the pack (first free cell; dropped at the start if the pack is full) and a 'use' key.
 function migrateHero(h) {
+  if (!h.mastery) h.mastery = {};   // weapon mastery (v268): older saves start as novices with every weapon
   if (typeof h.potions === 'number') {
     if (h.potions > 0) { const st = makePotion('health', h.potions), i = h.inv.indexOf(null); if (i >= 0) h.inv[i] = st; else h.dropAtStart = st; }
     delete h.potions;
@@ -2027,11 +2038,66 @@ function recalc() {
     speed: 4.2 * (1 + s.speed / 100), regen: maxHp * REGEN + s.regen };
   h.hp = Math.min(h.hp, maxHp);
 }
+// ---- Weapon mastery (since v268; README, Weapon mastery): a value m per weapon kind (h.mastery[kind] = { m, lvl }),
+// earned by using it (masteryGain: a hit, more for a kill, by the depth), never lost. Its level (MASTERY.names) caps
+// it: gains are whole up to MASTERY.knee of the level's cap and then shrink with the distance left (m nears the cap
+// and never reaches it). Reaching a level's auto threshold raises the level (up to Adept); reaching its train
+// threshold lets a teacher raise it one level (masteryTrain), which only moves the cap. The bonuses follow m, not the
+// level: straight lines between each level's cap and its bonus (masteryBonus), so every hit counts. Only bonuses: a
+// novice just has none. The last level (Legend) is in the tables but nothing reaches it or names it yet.
+const MASTERY = {
+  kinds: { sword: 'Swords', axe: 'Axes', flail: 'Flails', polearm: 'Polearms', twinblade: 'Twinblades', bow: 'Bows', fist: 'Bare hands' },
+  who: { sword: 'swordsman', axe: 'axeman', flail: 'flail fighter', polearm: 'spearman', twinblade: 'twinblade fighter', bow: 'archer', fist: 'brawler' },
+  names: ['Novice', 'Apprentice', 'Journeyman', 'Adept', 'Expert', 'Master', 'Legend'],
+  shown: 6,                                        // levels the game names (Legend: later, the late game)
+  cap:   [100, 300, 700, 1500, 3000, 6000, 12000],   // the most m can come to at each level
+  train: [40, 70, 220, 900, 2000, 4500, null],      // m needed to be trained to the next level
+  auto:  [80, 255, 630, null, null, null, null],    // m that raises the level by itself (up to Adept)
+  dmg:   [5, 12, 22, 35, 50, 70, 90],              // % damage at each level's cap
+  spd:   [1, 3, 6, 9, 14, 20, 25],                 // % attack speed
+  crit:  [0.5, 1, 2, 3, 5, 8, 10],                 // + critical chance (percentage points)
+  knee: 0.6,                                       // gains whole up to this share of the cap
+  hit: 0.3, kill: 1.5, perDepth: 0.25, champ: 2, boss: 5 };   // gains: a blow, a kill (× champ, boss), × (1 + perDepth·(depth − 1))
+const masteryOf = (h, k) => (h.mastery && h.mastery[k]) || { m: 0, lvl: 0 };
+function masteryBonus(h, kind) {
+  const M = MASTERY, q = masteryOf(h, kind); let m0 = 0;
+  for (let i = 0; i < M.cap.length; i++) {
+    const m1 = M.cap[i], lo = i ? i - 1 : -1, f = Math.min(1, Math.max(0, (q.m - m0) / (m1 - m0)));
+    if (q.m <= m1 || i === M.cap.length - 1) { const at = a => (lo < 0 ? 0 : a[lo]) + (a[i] - (lo < 0 ? 0 : a[lo])) * f; return { dmg: at(M.dmg), spd: at(M.spd), crit: at(M.crit) }; }
+    m0 = m1;
+  }
+}
+// raw mastery g for weapon kind k (after the cap's slow-down: whole up to the knee, then m closes on the cap as
+// C − (C − m)·e^(−g / ((1 − knee)·C)), the same as many small gains at a rate of (C − m) / ((1 − knee)·C))
+function masteryAdd(h, k, g) {
+  const M = MASTERY; if (!M.kinds[k] || !(g > 0)) return;
+  const q = h.mastery[k] || (h.mastery[k] = { m: 0, lvl: 0 }), C = M.cap[q.lvl], knee = M.knee * C;
+  if (q.m < knee) { const d = Math.min(g, knee - q.m); q.m += d; g -= d; }
+  if (g > 0) q.m = C - (C - q.m) * Math.exp(-g / ((1 - M.knee) * C));
+  while (M.auto[q.lvl] != null && q.m >= M.auto[q.lvl]) masteryUp(h, k, false);
+}
+function masteryUp(h, k, trained) {
+  const q = h.mastery[k]; q.lvl++; const nm = MASTERY.names[q.lvl];
+  if (h === G.hero) {
+    floatText(h.x, h.y, nm + ' ' + MASTERY.who[k], '#e6c27a', 1.6, 17);
+    log((trained ? 'Trained: you are now ' : 'Your skill grows: you are now ') + (/^[AEIOU]/.test(nm) ? 'an ' : 'a ') + nm.toLowerCase() + ' ' + MASTERY.who[k] + '.', '#e6c27a');
+    sfx('level'); recalc(); refreshUI();
+  }
+}
+// a blow that landed (kill: it killed; m: the monster) with weapon kind k
+function masteryGain(k, m, kill) {
+  const M = MASTERY, d = Math.max(1, G.rift ? G.hero.maxDepth || 1 : G.depth), f = 1 + M.perDepth * (d - 1);
+  masteryAdd(G.hero, k, (kill ? M.kill * (m.parts || m.boss ? M.boss : m.champ ? M.champ : 1) : M.hit) * f);
+}
+// training (a teacher of level tl): one level up, if m has reached the level's train threshold and the teacher knows more
+const masteryCanTrain = (h, k, tl) => { const q = masteryOf(h, k), M = MASTERY; return q.lvl < tl && q.lvl + 1 < M.shown && M.train[q.lvl] != null && q.m >= M.train[q.lvl]; };
+function masteryTrain(h, k, tl) { if (!masteryCanTrain(h, k, tl)) return false; if (!h.mastery[k]) h.mastery[k] = { m: 0, lvl: 0 }; masteryUp(h, k, true); return true; }
+const heroCd = (h, w) => w.cd / (1 + (w.kind === 'bomb' ? 0 : masteryBonus(h, w.kind).spd) / 100);   // a weapon's cooldown with the hero's mastery
 function weaponOf(h) { return h.equip.weapon || { kind: 'fist', min: 1, max: 3, cd: 0.6, name: 'Bare hands' }; }
 function weaponDamageRange(h) {
   const w = weaponOf(h), stat = w.kind === 'bow' ? h.st.dex : h.st.str;
   if (w.kind === 'bomb') return [0, 0];   // a fire bomb's damage is its fire's (FIRE.dps), not a roll
-  const k = (1 + stat * 0.02) * (1 + h.st.dmgPct / 100);
+  const k = (1 + stat * 0.02) * (1 + h.st.dmgPct / 100) * (1 + masteryBonus(h, w.kind).dmg / 100);
   return [w.min * k, w.max * k];
 }
 function gainXp(n) {
@@ -4316,13 +4382,14 @@ function killMonster(m, drowned = false) {
 function heroAttack(px, py, target) {
   const h = G.hero; if (h.atkCd > 0 || G.dead || h.queue.length) return false;   // queued item uses go first
   const w = weaponOf(h), info = KIND_INFO[w.kind];
-  h.atkCd = w.cd;
+  h.atkCd = heroCd(h, w);
   const tp = target && near(target, h.x, h.y);   // the dragon: aim at its nearest part
   const ax = (target ? tp.x : px) - h.x, ay = (target ? tp.y : py) - h.y;
   setDir(h, ax, ay);
   const ang = Math.atan2(ay, ax);
   const [mn, mx] = weaponDamageRange(h);
-  const roll = () => { const crit = rnd() * 100 < h.st.crit; return [(mn + rnd() * (mx - mn)) * (crit ? 1.75 : 1), crit]; };
+  const mcrit = w.kind === 'bomb' ? 0 : masteryBonus(h, w.kind).crit;
+  const roll = () => { const crit = rnd() * 100 < h.st.crit + mcrit; return [(mn + rnd() * (mx - mn)) * (crit ? 1.75 : 1), crit]; };
   h.path = [];
   if (w.kind === 'bomb') { throwBomb(h, target ? tp.x : px, target ? tp.y : py); return true; }
   if (w.kind === 'bow') {   // the hero stands still drawing the bow, then looses (see releaseArrow); the cooldown runs from now
@@ -4344,7 +4411,7 @@ function releaseArrow(h) {
   const tp = d.target && !d.target.dead ? near(d.target, h.x, h.y) : null, tx = tp ? tp.x : d.x, ty = tp ? tp.y : d.y;
   const ang = Math.atan2(ty - h.y, tx - h.x), sp = 15, [dmg, crit] = d.roll();
   setDir(h, tx - h.x, ty - h.y); sfx('bow');
-  const ar = { type: 'arrow', x: h.x + Math.cos(ang) * 0.4, y: h.y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: KIND_INFO.bow.reach / sp, dmg, crit, friendly: true };
+  const ar = { type: 'arrow', x: h.x + Math.cos(ang) * 0.4, y: h.y + Math.sin(ang) * 0.4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: KIND_INFO.bow.reach / sp, dmg, crit, friendly: true, mk: 'bow' };
   G.proj.push(ar); netArrow(ar);   // the others see it fly (net.js)
 }
 // Charge: a spider or a Pit Demon hit by an arrow while more than CHARGE.from tiles from the hero rushes at
@@ -4384,6 +4451,9 @@ function resolveSwing(h) {
   for (const x of hits) { const [dmg, crit] = s.roll(); if (x.hero) { netPvpHit(x.m, x === main ? dmg : dmg * cl, crit); continue; }
     if (x.m.parts) x.m.hitPart = x.t; damageMonster(x.m, (x === main ? dmg : dmg * cl) * (x.t.head ? DRAGON_HEAD : 1), crit);
     if (s.knock && !x.m.dead && !x.m.parts) knockMonster(x.m, h, s.knock * (x.m.boss ? 0.5 : 1)); }
+  // mastery: the blow (once a swing), and each kill
+  if (!main.hero) masteryGain(s.kind, main.m, false);
+  for (const x of hits) if (!x.hero && x.m.dead && !x.m.owner) masteryGain(s.kind, x.m, true);
 }
 // Knockback (a flail's `knock`, tiles; later also a magic affix): the monster is thrown straight away from the hero
 // over KNOCK_T s, walls stopping it, and does nothing else meanwhile (a windup in progress waits). A boss goes half as
@@ -5636,7 +5706,7 @@ function itemLines(it) {
       (P.words ? `<div><i>“${P.words}”</i></div>` : '') + `<div>${P.desc}</div><div class="ty">${it.endless ? 'The keeper has plenty.' : 'You carry ' + it.count + '.'}</div>`; }
   const b = BASES[it.base]; let s = `<div class="nm" style="color:${rarityHex(it.rarity)}">${it.name}</div>`;
   s += `<div class="ty">${it.rarity !== 'common' ? (it.rarity === 'rare' ? 'Rare ' : 'Magic ') : ''}${it.slot === 'weapon' ? KIND_INFO[it.kind].label : SLOT_LABEL[it.slot]}</div>`;
-  if (it.slot === 'weapon') s += `<div>Damage: <b>${it.min}–${it.max}</b></div><div>Attacks per second: <b>${(1 / it.cd).toFixed(2)}</b></div>`;
+  if (it.slot === 'weapon') s += `<div>Damage: <b>${it.min}–${it.max}</b></div><div>Attacks per second: <b>${(1 / it.cd).toFixed(2)}</b></div>` + masteryLine(it.kind);
   if (it.armor) s += `<div>Armor: <b>${it.armor}</b></div>`;
   for (const k in it.stats) s += `<div class="st">+${it.stats[k]} ${STAT_LABEL[k]}</div>`;
   void b; return s;
@@ -5739,14 +5809,15 @@ function statRows(h) {
   // in that order: the weapon, what the character's own STR / DEX adds, the rest (magic STR / DEX and damage %)
   const w = weaponOf(h), key = w.kind === 'bow' ? 'dex' : 'str', [dn, dx] = weaponDamageRange(h);
   const own = (b[key] + g(R, key)) * 0.02, wpn = [w.min, w.max], ch = wpn.map(v => v * own), tot = [dn, dx];
-  const mg = tot.map((v, i) => v - wpn[i] - ch[i]), rng = a => Math.round(a[0]) + '–' + Math.round(a[1]);
-  const dParts = [[wpn, h.equip.weapon ? 'pR' : 'pC'], [ch, 'pC'], [mg, 'pM']].filter(p => Math.round(p[0][1]) > 0);
+  const mb = masteryBonus(h, w.kind), ms = tot.map(v => w.kind === 'bomb' ? 0 : v - v / (1 + mb.dmg / 100));   // (what mastery adds: the last factor)
+  const mg = tot.map((v, i) => v - wpn[i] - ch[i] - ms[i]), rng = a => Math.round(a[0]) + '–' + Math.round(a[1]);
+  const dParts = [[wpn, h.equip.weapon ? 'pR' : 'pC'], [ch, 'pC'], [mg, 'pM'], [ms, 'pS']].filter(p => Math.round(p[0][1]) > 0);
   if (w.kind === 'bomb') rows.push(['Damage', `<span class="tot">fire ${FIRE.dps} / s</span>`, false]); else
   rows.push(['Damage', `<span class="tot">${rng(tot)}</span>` + (dParts.length > 1 ? ' <span class="parts">(' +
     dParts.map((p, i) => `<span class="${p[1]}">${i ? '+' : ''}${rng(p[0])}</span>`).join('') + ')</span>' : ''), false]);
   // critical: 5 % + 0.2 % per Dexterity + critical bonuses
-  const crC = 5 + b.dex * 0.2, crR = g(R, 'dex') * 0.2 + g(R, 'crit'), f1 = v => v.toFixed(1);
-  rows.push(row('Critical', f1(st.crit), [[crC, 'pC'], [crR, 'pR'], [st.crit - crC - crR, 'pM']], f1, '%'));
+  const crC = 5 + b.dex * 0.2, crR = g(R, 'dex') * 0.2 + g(R, 'crit'), f1 = v => v.toFixed(1), crS = w.kind === 'bomb' ? 0 : mb.crit;
+  rows.push(row('Critical', f1(st.crit + crS), [[crC, 'pC'], [crR, 'pR'], [st.crit - crC - crR, 'pM'], [crS, 'pS']], f1, '%'));
   // move speed: 100 % + speed bonuses (built-in on Leather Boots, affixes on boots)
   rows.push(row('Move speed', Math.round(st.speed / 4.2 * 100), [[100, 'pC'], [g(R, 'speed'), 'pR'], [g(M, 'speed'), 'pM']], v => Math.round(v), '%'));
   return rows;
@@ -5773,7 +5844,7 @@ function refreshUI() {
   });
   const st = h.st, w = weaponOf(h);
   const rows = [['Level', h.lvl], ['Experience', h.xp + ' / ' + xpNeed(h.lvl)], ...statRows(h), ['Kills', h.kills], ['Gold', h.gold]];
-  rows.splice(rows.findIndex(r => r[0] === 'Damage') + 1, 0, ['Attack speed', (1 / w.cd).toFixed(2) + ' / s']);
+  rows.splice(rows.findIndex(r => r[0] === 'Damage') + 1, 0, ['Attack speed', (1 / heroCd(h, w)).toFixed(2) + ' / s']);
   $('eqTitle').textContent = G.hero.name || 'Equipment';
   // attack button: the equipped weapon, as big as the button's inside, so only the round edge crops it
   const ai = $('atkIco'), as = $('atk').clientWidth || 80;
@@ -5783,8 +5854,25 @@ function refreshUI() {
   if (hd && hd.gold) ai.style.cssText = goldIconCss(as);
   else ai.style.cssText = shown ? itemIconCss(shown, as) + `width:${as}px;height:${as}px;` : '';
   $('atkAmt').textContent = !hd ? '' : hd.gold ? (hd.out ? '−' : '+') + hd.gold : hd.n > 1 ? '×' + hd.n : '';
+  masteryPanel(h);
   $('stats').innerHTML = rows.map(r => `<div class="row${r[2] ? ' temp' : ''}"><span class="lbl">${r[0]}</span><span class="val">${r[1]}</span></div>`).join('');
   if (G.uiHover && !tipPinned()) showRefTip(G.uiHover);
+}
+// weapon mastery in the Equipment overlay (under the portrait): each kind's level and a bar to its cap, the train
+// threshold (a notch) and, up to Adept, the threshold that raises the level by itself (a gold notch); the
+// equipped weapon's kind lit
+function masteryPanel(h) {
+  const el = $('mastery'); if (!el) return; const M = MASTERY, cur = weaponOf(h).kind;
+  el.innerHTML = Object.keys(M.kinds).map(k => { const q = masteryOf(h, k), C = M.cap[q.lvl], tr = M.train[q.lvl], au = M.auto[q.lvl], b = masteryBonus(h, k);
+    const canTrain = q.lvl + 1 < M.shown && tr != null, pct = v => (v / C * 100).toFixed(1) + '%';
+    const tip = `${M.names[q.lvl]} ${M.who[k]} · ${Math.floor(q.m)} / ${C}` + (canTrain ? ` · a teacher can train you from ${tr}` : '') + (au != null ? ` · ${M.names[q.lvl + 1]} by itself at ${au}` : '') +
+      ` · now +${b.dmg.toFixed(1)} % damage, +${b.spd.toFixed(1)} % attack speed, +${b.crit.toFixed(1)} % critical`;
+    return `<div class="msRow${k === cur ? ' cur' : ''}" title="${tip}"><span class="msKind">${M.kinds[k]}</span><span class="msLvl">${M.names[q.lvl]}</span>` +
+      `<span class="msBar"><span class="msFill" style="width:${pct(q.m)}"></span>${canTrain ? `<span class="msTr${q.m >= tr ? ' ok' : ''}" style="left:${pct(tr)}"></span>` : ''}${au != null ? `<span class="msAu" style="left:${pct(au)}"></span>` : ''}</span></div>`; }).join('');
+}
+function masteryLine(kind) {   // a weapon's tooltip: the hero's mastery of its kind
+  if (!G || !MASTERY.kinds[kind]) return ''; const q = masteryOf(G.hero, kind), b = masteryBonus(G.hero, kind);
+  return `<div class="ty">Your mastery: <b>${MASTERY.names[q.lvl]}</b>` + (b.dmg >= 0.5 ? ` (+${Math.round(b.dmg)} % damage, +${Math.round(b.spd)} % speed, +${b.crit.toFixed(1)} % critical)` : '') + '</div>';
 }
 function toggleEquip() { const e = $('equip'); e.classList.toggle('hidden'); $('exitAsk').classList.add('hidden'); if (e.classList.contains('hidden')) { G.uiHover = null; hideTip(); } else { refreshUI(); fitUI(); } }
 // The equipment overlay's Exit (since v266): back to the title screen. On the surface the hero is saved first (not
@@ -6282,7 +6370,7 @@ function update(dt) {
       if (p.friendly && !p.ghost && p.life > 0) for (const e of pvpTargets()) if (Math.hypot(e.x - p.x, e.y - p.y) < 0.28 + 0.18) { netPvpHit(e, p.dmg, p.crit); p.life = 0; break; }   // blades drawn: our arrow strikes another hero (net.js)
       if (p.life <= 0) break;
       if (p.friendly) { for (const mo of G.monsters) { if (mo.dead) continue; const t = near(mo, p.x, p.y);
-        if (Math.hypot(t.x - p.x, t.y - p.y) < t.r + 0.18) { if (!p.ghost) { if (mo.parts) mo.hitPart = t; damageMonster(mo, p.dmg * (t.head ? DRAGON_HEAD : 1), p.crit); chargeOnShot(mo); } p.life = 0; break; } } }   // (another player's arrow, seen only: its shooter decides what it hits)
+        if (Math.hypot(t.x - p.x, t.y - p.y) < t.r + 0.18) { if (!p.ghost) { if (mo.parts) mo.hitPart = t; damageMonster(mo, p.dmg * (t.head ? DRAGON_HEAD : 1), p.crit); chargeOnShot(mo); if (p.mk && !mo.owner) masteryGain(p.mk, mo, mo.dead); } p.life = 0; break; } } }   // (another player's arrow, seen only: its shooter decides what it hits)
       else for (const e of G.heroes) { if (e === G.hero && G.dead) continue;   // a monster's bolt: whichever hero it reaches (a seen-only bolt just stops)
         if (Math.hypot(e.x - p.x, e.y - p.y) < (e.r || 0.28) + 0.2) { if (!p.ghost) hitHero(e, p.dmg, p.src); p.life = 0; break; } }
     }
@@ -8847,7 +8935,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=267'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=268'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
