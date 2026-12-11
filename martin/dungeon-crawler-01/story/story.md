@@ -51,6 +51,21 @@ After each answer the hero can ask another.
 On a click (he doesn't call out again): he is glad to see the hero still in one piece, and the same questions are
 open.
 
+### Teaching the bow
+
+Garrick is a good shot, an **Adept** archer (see README, Weapon mastery), and teaches the bow **for free**: he'd
+sooner the hero came back than paid him. He doesn't offer it at the first meeting; from the second on the hero can
+ask **Will you teach me the bow?** The first time he says he's no master, but what he knows he'll show, and to keep
+the coin. Then (and on **Can you teach me more of the bow?** after that):
+
+- if the hero is already an Adept archer or better: there's nothing more he can teach; they shoot as well as he does,
+  better maybe; for more they'll need a better teacher than an old hunter. He isn't asked again.
+- if the hero's bow mastery hasn't reached the training threshold: not yet; they haven't loosed enough arrows for
+  his words to stick; shoot a few things down there and come back.
+- otherwise he trains them one level (a short lesson: feet apart, loose at the bottom of the breath); if they are
+  then ready for the next level too, he says they've a feel for it already and trains them again (this can only
+  happen at the low levels).
+
 ### Walking away
 
 Mid-conversation, he lets the hero go with a dry remark ("Mind the dark, then."); coming back, he picks up

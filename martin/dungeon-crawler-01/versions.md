@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v269 — Garrick teaches the bow (2026-12-11)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 269`)*
+
+- Garrick the Hunter teaches the bow, for free, up to Adept, from the second meeting on (voiced): not yet while
+  the hero hasn't shot enough, twice in a row at the low levels, and nothing more once the hero is an Adept.
+
 ## v268 — weapon mastery (2026-12-11)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 268`)*
+Commit: e72cffe
 
 - Weapon mastery: the hero gets better with each kind of weapon by using it (Novice, Apprentice, Journeyman, Adept;
   Expert and Master by training, to come), more damage, attack speed and critical chance, a little with every

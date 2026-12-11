@@ -597,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 268;
+const VERSION = 269;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -4925,6 +4925,7 @@ function storyScope(c) {
     heal: () => { h.hp = h.st.maxHp; refreshUI(); }, xp: n => gainXp(n), log: (t, col) => log(t, col || '#e8dcc4'), sound: k => sfx(k),
     market: () => { c.after = 'market'; c.stop = true; }, end: () => { c.stop = true; },
     attack: () => { const m = c.npc; if (m && m.b && !m.dead) chase(m); },
+    skill: k => masteryOf(h, k).lvl, canTrain: (k, tl) => masteryCanTrain(h, k, tl), train: (k, tl) => masteryTrain(h, k, tl),
   };
 }
 function dlgTry(f, c, dflt = false) {
@@ -8935,7 +8936,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=268'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=269'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

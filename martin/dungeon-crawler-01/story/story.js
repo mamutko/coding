@@ -50,6 +50,8 @@ STORIES.story = {
           { text: 'Can you help me?', if: '!N.potion', to: 'help', act: "Hopeful and a bit sheepish, asking a favour." },
           { text: 'Could you spare another potion?', if: 'N.potion', to: 'more', act: "Sheepish, pushing your luck, with a little wince." },
           { text: 'Do you have another of those scrolls?', if: "N.scroll && !has('escape') && !has('return')", to: 'scroll', act: "A little embarrassed, but relieved and glad to be alive." },
+          { text: 'Will you teach me the bow?', if: "seen('garrick-again') && !N.bow", to: 'bow', act: "Hopeful, a little shy, nodding at the bow on his back." },
+          { text: 'Can you teach me more of the bow?', if: "N.bow && !N.bowDone", to: 'bowMore', act: "Eager, flexing the fingers of your drawing hand." },
           { text: 'Goodbye.', to: 'bye', act: "Warm and grateful, then resolute: you are going in." },
         ] },
       ],
@@ -81,6 +83,38 @@ STORIES.story = {
       ],
       more: [
         { say: 'garrick', text: "That was the only one I could spare, traveller. The rest are for my own hide.", act: "Apologetic but firm, with a gruff laugh on 'my own hide'." },
+        { go: 'start' },
+      ],
+      // the bow: free training, up to Adept (README, Weapon mastery: training); not on the first meeting
+      bow: [
+        { do: 'N.bow = true' },
+        { say: 'garrick', text: "Teach you to shoot? Aye. I'm no master of it, mind you. But what I know, I'll show you.", act: "Surprised to be asked, then a modest, pleased gruffness; honest about his limits." },
+        { say: 'garrick', text: "And keep your coin. I'd sooner you came back up those stairs than paid me.", act: "Waving off payment, gruff kindness, a little embarrassed by it." },
+        { go: 'bowMore' },
+      ],
+      bowMore: [
+        { go: 'bowDone', if: "skill('bow') >= 3" },
+        { go: 'bowLater', if: "!canTrain('bow', 3)" },
+        { say: 'garrick', text: "Show me your draw. Feet apart. Breathe out, and loose at the bottom of the breath.", act: "Instructing patiently, a teacher's calm, low voice; slow and deliberate." },
+        { do: "train('bow', 3)" },
+        { say: 'garrick', text: "That's better. Much better.", act: "Quietly impressed, approving nod." },
+        { go: 'bowAgain', if: "canTrain('bow', 3)" },
+        { go: 'start' },
+      ],
+      bowAgain: [
+        { say: 'garrick', text: "You've a feel for it already. Again. Hold it longer this time.", act: "Pleasantly surprised, pushing them on, warmer now." },
+        { do: "train('bow', 3)" },
+        { say: 'garrick', text: "Ha! Now you're shooting like a hunter.", act: "A short delighted laugh, genuinely proud of them." },
+        { go: 'start' },
+      ],
+      bowLater: [
+        { say: 'garrick', text: "Not yet. You've not loosed enough arrows for my words to stick. Shoot a few things down there, then come back.", act: "Kind but firm, like a patient old teacher; a dry smile on 'shoot a few things'." },
+        { go: 'start' },
+      ],
+      bowDone: [
+        { do: 'N.bowDone = true' },
+        { say: 'garrick', text: "There's nothing more I can teach you. You shoot as well as I do now. Better, maybe.", act: "Proud and a little wistful, a gruff chuckle on 'Better, maybe'." },
+        { say: 'garrick', text: "If you want more, you'll need a better teacher than an old hunter.", act: "Thoughtful, honest, a gentle shrug in the voice." },
         { go: 'start' },
       ],
       bye: [

@@ -2226,6 +2226,9 @@ bare hands; fire bombs have none. Each has a mastery value *m* and a level, save
   threshold the level rises by itself, which only goes up to Adept. Two trainings in a row are possible only where
   the next level's train threshold is below the current cap: Novice → Journeyman (from *m* 70) and Apprentice →
   Adept (from 220); from Journeyman on, never.
+- **Teachers:** *Garrick the Hunter* (an Adept archer) teaches the **bow** for free, up to Adept, from the second
+  meeting on (story/story.md, *Teaching the bow*); a twinblade master is to come. A teacher is a conversation that
+  calls the scope's `canTrain(kind, teacherLevel)` / `train(kind, teacherLevel)` (see [The scope](#the-scope-what-conditions-and-effects-can-use)).
 
 | Level | Cap | Train to next at | Rises by itself at | Damage at cap | Attack speed | Critical |
 |---|---|---|---|---|---|---|
@@ -2957,6 +2960,7 @@ The expressions are JavaScript, run with these names in reach (`storyScope`):
 | `heal()`, `xp(n)`, `log(text, color)`, `sound(name)` | Full life, experience, a log line, a sound effect. |
 | `market()` | End the conversation and open this keeper's market. |
 | `attack()` | This character, a monster, attacks (wakes and pursues the hero). |
+| `skill(kind)`, `canTrain(kind, tl)`, `train(kind, tl)` | Weapon mastery (see [Weapon mastery](#weapon-mastery)): the hero's level with a kind of weapon (`bow`, `sword`, … 0 = Novice); whether a teacher of level `tl` can train it one level now; train it (false if not). |
 | `end()` | End the conversation. |
 | `hero`, `npc`, `G` | The hero, the character's game entity, the whole game state: anything else, at your own risk. |
 
