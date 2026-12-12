@@ -767,7 +767,9 @@ are stored row by row: `map.t[y * map.w + x]`.
   hero and most monsters 32 × 15 at 55 % black, 2 px below the ground point; the wide-bodied spider 66 × 30 at
   60 %, extra soft (70 % shade reached at 0.3 of the radius instead of 0.55), 28 px above it; the demon 42 × 19
   at 60 %, 14 px above it. Those two sheets stand above their ground point, so their shadows move up under the
-  body.
+  body. The Keepers and the story's characters use the same table (since v275); the slender Hermit
+  (`master`) has a small, tight one, 22 × 9 at 70 %, 5 px above the ground point, so it sits between his feet
+  instead of spreading below them (with the hero's he seemed to float).
   - **The hero's look** (`heroLook`): normally its own sheet; the sandbox's character viewer can give it any sheet
     in `META.characters` (`G.hero.look`). It is then drawn at that character's scale (`lookScale`: a monster's
     `scale`, a keeper's `KEEPER.scale`, else 1), with its shadow, hovering like a wraith if it is one, its walk

@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v275 — the Hermit's shadow (2026-12-12)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 275`)*
+
+- The Hermit's shadow is smaller and tucked under his feet, so he no longer seems to float. Keepers and story
+  characters now take their shadows from the characters' table (`CHAR_SHADOW`).
+
 ## v274 — ruts in mud patches (2026-12-12)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 274`)*
+Commit: eeaf841
 
 - The wagon tracks show only in small, slightly darker patches of soft mud along the road; the rest of it is hard
   ground without them.

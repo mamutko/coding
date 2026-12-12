@@ -597,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 274;
+const VERSION = 275;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -7846,8 +7846,9 @@ const PROP_STYLE = { chest: [0.6, 8], chestopen: [0.6, 8], satchel: [0.5, 8], sa
   mtable: [0.5, 12], mrack: [0.5, 8], mchest: [0.42, 8], mshelf: [0.46, 10], mcrates: [0.46, 8], mbarrel: [0.42, 6], mlantern: [0.55, 4], mrug: [0.62, 0] };
 // Character shadows: [half-width, half-height, opacity, softness, offset of the centre below the ground point]
 // (px, × scale). Wide-bodied monsters get a bigger, softer one; the spider's and demon's sheets stand a little
-// above their ground point, so their shadows move up to sit under the body and the feet.
-const CHAR_SHADOW = { hero: [32, 15, 0.55, 0.55, 2], spider: [66, 30, 0.6, 0.3, -28], demon: [42, 19, 0.6, 0.4, -14] };
+// above their ground point, so their shadows move up to sit under the body and the feet. The Hermit (master), slender
+// and with his feet close together, has a small, tight one centred a little up under his soles (since v275).
+const CHAR_SHADOW = { hero: [32, 15, 0.55, 0.55, 2], master: [22, 9, 0.7, 0.6, -5], spider: [66, 30, 0.6, 0.3, -28], demon: [42, 19, 0.6, 0.4, -14] };
 const PROP_SHADOW = { chest: 'box', chestopen: 'box', satchel: 'mound', satchelopen: 'mound', sarcophagus: 'box', altar: 'box', throne: 'box', skullpile: 'mound', bones: 'mound',
   urn: 'post', brazier: 'tripod', candelabrum: 'post', banner: 'post', pillar: 'post',
   keeper1: 'post', keeper2: 'post', keeper3: 'post', keeper4: 'post', mtable: 'box', mrack: 'post', mchest: 'box', mshelf: 'box', mcrates: 'box', mbarrel: 'post', mlantern: 'tripod' };   // stairs and gold cast none
@@ -8040,7 +8041,7 @@ function drawKeeper(o) {   // also a story NPC (type 'npc'): its own sheet (o.sh
   const name = o.type === 'npc' ? o.sheet : 'keeper' + o.look, md = META.characters[name], [sx, sy] = iso(o.fx, o.fy), s = o.type === 'npc' ? lookScale(name) : KEEPER.scale;
   if (!md || !IMG[name]) return;
   const w = md.fw * s, hgt = md.fh * s, dx = sx - w / 2, dy = sy - md.footY * s;
-  softShadow(sx, sy + 2 * s, 32 * s, 15 * s, 0.55, 0.55);
+  const [shw, shh, sha, shm, shy] = CHAR_SHADOW[name] || CHAR_SHADOW.hero; softShadow(sx, sy + shy * s, shw * s, shh * s, sha, shm);   // (CHAR_SHADOW, like the characters')
   const hov = G.hover && G.hover.r === o, frame = o.moving ? Math.floor(o.anim) % md.frames : stillFrame(md);
   drawSprite(IMG[name], frame * md.fw, o.dir * md.fh, md.fw, md.fh, dx, dy, w, hgt, { filter: hov ? 'brightness(1.35)' : '', bright: hov ? 1.35 : 1 });
   G.pick.push({ kind: 'obj', r: o, x: sx - w * 0.3, y: dy + hgt * 0.1, w: w * 0.6, h: hgt * 0.9 });
@@ -9035,7 +9036,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=274'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=275'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
