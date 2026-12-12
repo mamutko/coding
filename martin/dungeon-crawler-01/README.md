@@ -1173,7 +1173,7 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     - a **trail** (`'light'`, 1 tile) from the crypt's door south-west down to the track;
     - a **lake trail** (`'trail'`, 1.4 tiles, since v272) from the road by the tavern west round the lake's south
       shore, past the Hermit's shed and on west into the woods (to x −90);
-    - a **portal trail** (`'trail'`, 1.4 tiles, since v272) branching off the crypt's trail by the crypt, north-west
+    - a **portal trail** (`'light'`, 1.2 tiles; v272 `'trail'`, lightly worn since v273) branching off the crypt's trail by the crypt, north-west
       to the Rift's portal, ending at its dial.
     Each is painted in layers (`PATH_WEAR[wear]`: texture, width beyond the path's `w`, ragged edge, soft edge,
     holes): the widest with the grassiest texture first (`assets/path_light.webp`, trodden grass with bare
@@ -1194,7 +1194,10 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     `RUTS.sway`) and fades in and out along it (a second, slower noise), so the tracks cross, merge and vanish like
     many carts'. Each rut is shaded as a groove only: a thin dark core (`RUT_COL.dark`, at most 42 %), set a little
     toward its shaded side, and a light rim on the wall facing the light (from the upper left, world −x;
-    `RUT_COL.light`, 22 %), with grit noise, faded out toward the road's edges. They are worked out on a grid twice
+    `RUT_COL.light`, 22 %), with grit noise, faded out toward the road's edges. Not everywhere (since v273): the ground under the road is
+    soft in some stretches and hard in others (`pathNoise` at `RUTS.soil`, 1/0.06 tiles, from `RUTS.hard` to
+    `RUTS.hard + RUTS.soft` eased from no ruts to full), so with the lanes' own fading the road has stretches of
+    clear tracks, of faint ones, and of bare hard ground with none (by the tavern, for one). They are worked out on a grid twice
     as fine as the paths' mask (`RUTS.fine`) and drawn after the textures, on the game's thread (`pathSteps`) and in
     the ground worker alike.
     **Nothing grows on a path** or within 0.6 tiles of its edge (`onPath`, in `chunkThings`), and a big tree keeps 3
