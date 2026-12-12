@@ -597,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 273;
+const VERSION = 274;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2733,11 +2733,11 @@ function pathsNear(x0, x1, y0, y1) {   // (cheap) any path's box near the tiles 
 }
 // Wagon tracks (a path's ruts: README, The surface: Paths): over its worn middle, RUTS.lanes pairs of wheel ruts
 // (RUTS.gauge apart) that wander across the road and fade in and out along it (slow value noise over the world), so
-// they cross and merge like many carts' tracks, none of them clear, and only where the ground is soft (RUTS.soil). Each rut is shaded as a groove: a dark core and,
+// they cross and merge like many carts' tracks, none of them clear, and only in small patches of soft mud (RUTS.soil), each a little darker. Each rut is shaded as a groove: a dark core and,
 // on the wall that faces the light (from the upper left: world −x), a light rim. Works out two alpha grids (0-1) over
 // the mask's cells (world tiles wx, wy): dark and light, or null. (Also in the ground worker.)
 const RUT_COL = { dark: '#24180e', light: '#e2cfa8' };
-const RUTS = { lanes: [-0.55, -0.25, 0.05, 0.3, 0.6], gauge: 0.95, sway: 0.7, groove: 0.045, dark: 0.42, light: 0.22, edge: 0.35, fine: 2, soil: 0.06, hard: 0.38, soft: 0.2 };   // soil: the scale (1/tiles) of the patches of soft and hard ground; hard..hard+soft: the noise from no ruts to full   // fine: the ruts' grid is this many times finer than the paths' mask
+const RUTS = { lanes: [-0.55, -0.25, 0.05, 0.3, 0.6], gauge: 0.95, sway: 0.7, groove: 0.045, dark: 0.42, light: 0.22, edge: 0.35, fine: 2, soil: 0.3, hard: 0.6, soft: 0.14, mud: 0.1 };   // soil: the scale (1/tiles) of the noise whose peaks are the soft mud patches; hard..hard+soft: the noise from no ruts to full; mud: the patches' darkening   // fine: the ruts' grid is this many times finer than the paths' mask
 function rutCells(inv, grid, mw, mh) {   // the world tile under each cell of a grid over a piece (inv: screen -> world)
   const wx = new Float32Array(mw * mh), wy = new Float32Array(mw * mh);
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
@@ -2755,19 +2755,19 @@ function rutMasks(near, wx, wy, N, R) {
         if (v < Math.abs(sd[k])) { sd[k] = ex * -uy + ey * ux; nxA[k] = -uy; } } }   // signed: along the normal (−uy, ux)
     for (let k = 0; k < N; k++) { const s0 = sd[k]; if (Math.abs(s0) > half) continue;
       if (!D) { D = new Float32Array(N); L = new Float32Array(N); }
-      const x = wx[k], y = wy[k], soil = Math.max(0, Math.min(1, (pathNoise(x * R.soil + 71.3, y * R.soil + 13.7) - R.hard) / R.soft));   // soft ground takes ruts, hard ground few or none
+      const x = wx[k], y = wy[k], soil = Math.max(0, Math.min(1, (pathNoise(x * R.soil + 71.3, y * R.soil + 13.7) - R.hard) / R.soft));   // only patches of soft mud keep the ruts
       if (!soil) continue;
       const fade = Math.min(1, (half - Math.abs(s0)) / R.edge) * soil * soil * (3 - 2 * soil), lit = nxA[k] > 0 ? 1 : -1, face = 0.4 + 0.6 * Math.abs(nxA[k]);
       let dk = 0, lt = 0;
       R.lanes.forEach((c0, j) => {
         const c = c0 + (pathNoise(x * 0.12 + j * 37.1, y * 0.12 + j * 11.3) - 0.5) * R.sway;   // the lane's middle, wandering
-        const vis = Math.max(0, Math.min(1, (pathNoise(x * 0.09 + j * 19.7 + 5, y * 0.09 + 3.1 * j) - 0.42) / 0.22));   // and fading in and out
+        const vis = Math.max(0, Math.min(1, (pathNoise(x * 0.09 + j * 19.7 + 5, y * 0.09 + 3.1 * j) - 0.3) / 0.2));   // and fading in and out
         if (!vis) return;
         for (const side of [-0.5, 0.5]) { const d = s0 - (c + side * R.gauge), g = R.groove;
           dk = Math.max(dk, vis * Math.exp(-(((d + lit * 0.4 * g) / g) ** 2)));
           lt = Math.max(lt, vis * face * Math.exp(-(((d - lit * 1.3 * g) / (0.8 * g)) ** 2))); } });
       const n = 0.75 + 0.5 * pathNoise(x * 3.1 + 7, y * 3.1 + 2);   // grit along the ruts
-      D[k] = Math.max(D[k], dk * fade * n * R.dark); L[k] = Math.max(L[k], lt * fade * n * R.light); }
+      D[k] = Math.max(D[k], dk * fade * n * R.dark, fade * R.mud); L[k] = Math.max(L[k], lt * fade * n * R.light); }
   }
   return D && { D, L };
 }
@@ -9035,7 +9035,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=273'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=274'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

@@ -1194,10 +1194,10 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     `RUTS.sway`) and fades in and out along it (a second, slower noise), so the tracks cross, merge and vanish like
     many carts'. Each rut is shaded as a groove only: a thin dark core (`RUT_COL.dark`, at most 42 %), set a little
     toward its shaded side, and a light rim on the wall facing the light (from the upper left, world −x;
-    `RUT_COL.light`, 22 %), with grit noise, faded out toward the road's edges. Not everywhere (since v273): the ground under the road is
-    soft in some stretches and hard in others (`pathNoise` at `RUTS.soil`, 1/0.06 tiles, from `RUTS.hard` to
-    `RUTS.hard + RUTS.soft` eased from no ruts to full), so with the lanes' own fading the road has stretches of
-    clear tracks, of faint ones, and of bare hard ground with none (by the tavern, for one). They are worked out on a grid twice
+    `RUT_COL.light`, 22 %), with grit noise, faded out toward the road's edges. Only in patches of soft mud (since v274; v273 had long soft and hard stretches): a few tiles
+    across each, where a finer noise (`pathNoise` at `RUTS.soil`, 1/0.3 tiles) peaks above `RUTS.hard`, eased in over
+    `RUTS.soft`; each patch is also a little darker (`RUTS.mud`, 10 % of the dark colour), and the rest of the road
+    is hard, packed ground with no ruts. They are worked out on a grid twice
     as fine as the paths' mask (`RUTS.fine`) and drawn after the textures, on the game's thread (`pathSteps`) and in
     the ground worker alike.
     **Nothing grows on a path** or within 0.6 tiles of its edge (`onPath`, in `chunkThings`), and a big tree keeps 3

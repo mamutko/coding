@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v274 — ruts in mud patches (2026-12-12)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 274`)*
+
+- The wagon tracks show only in small, slightly darker patches of soft mud along the road; the rest of it is hard
+  ground without them.
+
 ## v273 — lighter portal trail, ruts on soft ground only (2026-12-12)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 273`)*
+Commit: 0dbfa36
 
 - The trail to the Rift's portal is lightly worn.
 - The wagon tracks press into soft ground only: some stretches of the road show them clearly, some faintly, and
