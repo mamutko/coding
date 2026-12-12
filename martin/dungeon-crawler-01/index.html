@@ -597,7 +597,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 271;
+const VERSION = 272;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -2143,14 +2143,18 @@ const SURF = { chunk: 32, n: 3, seed: 7919, crypt: [13, 12], cryptN: 5,
     // the tavern: 10 x 8 tiles, its middle 30 tiles due south (on screen) of the cottage's
     { at: [13, 54], look: 'tavern', nx: 10, ny: 8 }],
   // the village's dirt paths (README, The surface: Paths): world tiles along the middle, w tiles wide, wear 'worn',
-  // 'mid' or 'light' (drawPaths). A road past the tavern's door, east and west; a cattle track from it north through
+  // 'mid', 'light' or 'trail' (drawPaths). A road past the tavern's door, east and west; a cattle track from it north through
   // the cottage's livestock gate; a footpath from the cottage's door out of its garden gate to the track; a trail from
-  // the crypt's door down to the track
+  // the crypt's door down to the track; a trail from the road by the tavern west round the lake's south shore, past
+  // the Hermit's shed and on into the woods; a trail from the crypt's trail north-west to the Rift's portal (its dial).
+  // ruts: wagon tracks (RUTS)
   paths: [
-    { wear: 'worn', w: 3, pts: [[-110, 67], [-70, 63.5], [-40, 66], [-15, 64.5], [5, 64.2], [18, 64.6], [35, 63.6], [60, 65.8], [90, 64], [130, 66]] },
+    { wear: 'worn', w: 3, ruts: true, pts: [[-110, 67], [-70, 63.5], [-40, 66], [-15, 64.5], [5, 64.2], [18, 64.6], [35, 63.6], [60, 65.8], [90, 64], [130, 66]] },
     { wear: 'mid', w: 2, pts: [[6, 64], [5, 58], [3.6, 51], [4.2, 46], [3.8, 42], [2.4, 40], [-0.2, 40]] },
     { wear: 'mid', w: 1, pts: [[-3.5, 39.3], [-3.5, 43], [-3, 46], [-1, 48.6], [3.7, 50]] },
-    { wear: 'light', w: 1, pts: [[15.5, 17.4], [15.2, 22], [13, 28], [9.5, 34], [6.2, 40], [4.1, 44.5]] }],
+    { wear: 'light', w: 1, pts: [[15.5, 17.4], [15.2, 22], [13, 28], [9.5, 34], [6.2, 40], [4.1, 44.5]] },
+    { wear: 'trail', w: 1.4, pts: [[14, 64.6], [11, 68], [7, 74], [3.5, 81], [-1, 89], [-6, 95.2], [-12, 96.4], [-19, 96], [-27, 93.8], [-36, 94.3], [-47, 97], [-60, 95.5], [-75, 97.5], [-90, 96]] },
+    { wear: 'trail', w: 1.4, pts: [[15.2, 21.5], [11.5, 20.6], [8, 17], [5.5, 11], [2, 4], [-4, -3.5], [-11, -10], [-16, -16.5], [-20.5, -20.5]] }],
   // the lake (README, The surface: The lake): a pond south of the road, west of the village (left of the tavern on
   // screen): its middle (world tile) and radii (tiles); see lakeWet
   lake: { at: [-14, 80], rx: 10, ry: 7.5, trees: [[-24, 70, 'birch'], [-17, 69, 'oak2'], [-28, 76, 'pine2'], [-4, 71, 'maple'], [3, 76, 'birch3'], [-29, 83, 'oak']] },
@@ -2682,7 +2686,7 @@ function drawSurfaceGround() {
   if (GC.m.size > max) [...GC.m].sort((a, b) => a[1].t - b[1].t).slice(0, GC.m.size - max).forEach(([k, e]) => { pieceFree(e); GC.m.delete(k); });
 }
 // The village's dirt paths (README, The surface: Paths): SURF.paths, world-tile polylines (rounded off once by
-// pathSmooth), w tiles wide, worn as a road ('worn'), a footpath ('mid') or a trail ('light'). Each is painted into
+// pathSmooth), w tiles wide, worn as a road ('worn'), a footpath ('mid'), a trail ('light') or a lightly worn trail ('trail', between the two). Each is painted into
 // the ground's pieces (groundPrep) in layers, PATH_WEAR[wear]: [texture, width (+ the path's w), ragged edge (tiles
 // of noise added to the distance from the middle), soft edge (tiles), holes (a share where the grass shows
 // through)], the widest (the grassiest texture) first, so a path fades from grass through trodden grass into
@@ -2692,7 +2696,8 @@ function drawSurfaceGround() {
 const PATH_WEAR = {
   worn: [['light', 1.1, 0.6, 0.45, 0.35], ['mid', 0.3, 0.45, 0.35, 0.1], ['worn', -0.8, 0.4, 0.4, 0]],
   mid: [['light', 0.8, 0.5, 0.35, 0.3], ['mid', 0.1, 0.4, 0.3, 0.06], ['worn', -0.55, 0.3, 0.25, 0.25]],
-  light: [['light', 0.6, 0.5, 0.4, 0.35], ['mid', -0.4, 0.35, 0.25, 0.42]] };
+  light: [['light', 0.6, 0.5, 0.4, 0.35], ['mid', -0.4, 0.35, 0.25, 0.42]],
+  trail: [['light', 0.8, 0.5, 0.4, 0.25], ['mid', 0, 0.35, 0.25, 0.15], ['worn', -0.55, 0.3, 0.22, 0.22]] };   // (since v272: between light and mid, dirt showing in patches)
 const PATH_GRID = 4, pathPats = {}, PMASK = document.createElement('canvas');
 function pathSmooth(pts, n = 3) {   // Chaikin's corner cutting: the ends stay, the corners round off
   for (let k = 0; k < n; k++) { const o = [pts[0]];
@@ -2726,6 +2731,44 @@ function pathNoise(x, y) {   // smooth value noise over world tiles, 0-1: cells 
 function pathsNear(x0, x1, y0, y1) {   // (cheap) any path's box near the tiles [x0, x1] x [y0, y1]
   return pathsReady().some(p => { const m = p.w / 2 + 2.5; return p.box[0] - m < x1 && p.box[2] + m > x0 && p.box[1] - m < y1 && p.box[3] + m > y0; });
 }
+// Wagon tracks (a path's ruts: README, The surface: Paths): over its worn middle, RUTS.lanes pairs of wheel ruts
+// (RUTS.gauge apart) that wander across the road and fade in and out along it (slow value noise over the world), so
+// they cross and merge like many carts' tracks, none of them clear. Each rut is shaded as a groove: a dark core and,
+// on the wall that faces the light (from the upper left: world −x), a light rim. Works out two alpha grids (0-1) over
+// the mask's cells (world tiles wx, wy): dark and light, or null. (Also in the ground worker.)
+const RUT_COL = { dark: '#24180e', light: '#e2cfa8' };
+const RUTS = { lanes: [-0.55, -0.25, 0.05, 0.3, 0.6], gauge: 0.95, sway: 0.7, groove: 0.045, dark: 0.42, light: 0.22, edge: 0.35, fine: 2 };   // fine: the ruts' grid is this many times finer than the paths' mask
+function rutCells(inv, grid, mw, mh) {   // the world tile under each cell of a grid over a piece (inv: screen -> world)
+  const wx = new Float32Array(mw * mh), wy = new Float32Array(mw * mh);
+  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const X = (i + 0.5) * grid, Y = (j + 0.5) * grid, k = j * mw + i;
+    wx[k] = inv.a * X + inv.c * Y + inv.e; wy[k] = inv.b * X + inv.d * Y + inv.f; }
+  return [wx, wy];
+}
+function rutMasks(near, wx, wy, N, R) {
+  let D = null, L = null;
+  for (const p of near) { if (!p.ruts) continue;
+    const half = p.w / 2, sd = new Float32Array(N).fill(1e9), nxA = new Float32Array(N);
+    for (const [[ax, ay], [bx, by]] of p.segs) { const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+      const lx = Math.min(ax, bx) - half, hx = Math.max(ax, bx) + half, ly = Math.min(ay, by) - half, hy = Math.max(ay, by) + half;
+      for (let k = 0; k < N; k++) { const x = wx[k], y = wy[k]; if (x < lx || x > hx || y < ly || y > hy) continue;
+        const t = Math.max(0, Math.min(l, (x - ax) * ux + (y - ay) * uy)), ex = x - ax - t * ux, ey = y - ay - t * uy, v = Math.hypot(ex, ey);
+        if (v < Math.abs(sd[k])) { sd[k] = ex * -uy + ey * ux; nxA[k] = -uy; } } }   // signed: along the normal (−uy, ux)
+    for (let k = 0; k < N; k++) { const s0 = sd[k]; if (Math.abs(s0) > half) continue;
+      if (!D) { D = new Float32Array(N); L = new Float32Array(N); }
+      const x = wx[k], y = wy[k], fade = Math.min(1, (half - Math.abs(s0)) / R.edge), lit = nxA[k] > 0 ? 1 : -1, face = 0.4 + 0.6 * Math.abs(nxA[k]);
+      let dk = 0, lt = 0;
+      R.lanes.forEach((c0, j) => {
+        const c = c0 + (pathNoise(x * 0.12 + j * 37.1, y * 0.12 + j * 11.3) - 0.5) * R.sway;   // the lane's middle, wandering
+        const vis = Math.max(0, Math.min(1, (pathNoise(x * 0.09 + j * 19.7 + 5, y * 0.09 + 3.1 * j) - 0.42) / 0.22));   // and fading in and out
+        if (!vis) return;
+        for (const side of [-0.5, 0.5]) { const d = s0 - (c + side * R.gauge), g = R.groove;
+          dk = Math.max(dk, vis * Math.exp(-(((d + lit * 0.4 * g) / g) ** 2)));
+          lt = Math.max(lt, vis * face * Math.exp(-(((d - lit * 1.3 * g) / (0.8 * g)) ** 2))); } });
+      const n = 0.75 + 0.5 * pathNoise(x * 3.1 + 7, y * 3.1 + 2);   // grit along the ruts
+      D[k] = Math.max(D[k], dk * fade * n * R.dark); L[k] = Math.max(L[k], lt * fade * n * R.light); }
+  }
+  return D && { D, L };
+}
 function drawPaths(g, T, x0, x1, y0, y1) { for (const f of pathSteps(g, T, x0, x1, y0, y1)) f(); }
 // drawPaths in steps (a ring piece's: one a turn): the first works out the mask's distances and noise, each further
 // one paints a texture's layer
@@ -2733,7 +2776,7 @@ function pathsNearSegs(x0, x1, y0, y1) {   // the paths near a piece, each cut d
   return pathsReady().map(p => { const m = p.w / 2 + 2.5, q = p.pts, segs = [];
     for (let i = 0; i < q.length - 1; i++) { const [ax, ay] = q[i], [bx, by] = q[i + 1];
       if (Math.max(ax, bx) + m > x0 && Math.min(ax, bx) - m < x1 && Math.max(ay, by) + m > y0 && Math.min(ay, by) - m < y1) segs.push([q[i], q[i + 1]]); }
-    return segs.length ? { w: p.w, wear: p.wear, segs } : null; }).filter(Boolean);
+    return segs.length ? { w: p.w, wear: p.wear, ruts: p.ruts, segs } : null; }).filter(Boolean);
 }
 // The ground worker (DEBUG.worker, the debug panel's Paint the ground in a worker; a prototype since v251, whole pieces
 // and the crowns' tiles since v253): a Web Worker paints the ground's pieces and the crowns' tiles on OffscreenCanvases,
@@ -2770,8 +2813,8 @@ function gworkOn() {
   if (GWORK.ok !== null) return GWORK.ok;
   try {
     if (!window.OffscreenCanvas || !window.Worker || !window.createImageBitmap || !new OffscreenCanvas(1, 1).getContext('2d')) throw new Error('no OffscreenCanvas');
-    const src = [srand, vnoise, pathNoise, wkGround, wkDraw, wkSelfTest, wkPlay, wkDe, wkPath].map(f => f.toString()).join('\n') + `
-const PATH_WEAR = ${JSON.stringify(PATH_WEAR)}; const SURF = { seed: 0 }; let PNOISE = null, PATS = null; const IMGS = new Map();
+    const src = [srand, vnoise, pathNoise, rutCells, rutMasks, wkGround, wkDraw, wkSelfTest, wkPlay, wkDe, wkPath].map(f => f.toString()).join('\n') + `
+const PATH_WEAR = ${JSON.stringify(PATH_WEAR)}, RUTS = ${JSON.stringify(RUTS)}, RUT_COL = ${JSON.stringify(RUT_COL)}; const SURF = { seed: 0 }; let PNOISE = null, PATS = null; const IMGS = new Map();
 onmessage = ev => { const d = ev.data; if (d.init) { PNOISE = d.pnoise; PATS = d.pats; postMessage({ selftest: wkSelfTest() }); return; } if (d.img) { IMGS.set(d.img, d.bmp); return; }
   SURF.seed = d.seed; const t = performance.now(); let bmp = null, err = '';
   try { const c = d.kind === 'ground' ? wkGround(d, PATS) : new OffscreenCanvas(d.w, d.h);
@@ -2923,6 +2966,20 @@ function wkGround(d, pats) {
       wkDraw(lg, pm, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
       g.setTransform(1, 0, 0, 1, 0, 0); wkDraw(g, L, rx, ry, rw, rh, rx, ry, rw, rh);
     }
+    if (near.some(p => p.ruts)) { const grid = d.grid / RUTS.fine, mw = Math.ceil(w / grid), mh = Math.ceil(h / grid), N = mw * mh;   // the wagon tracks (as pathSteps)
+    const [rx0, ry0] = rutCells(inv, grid, mw, mh), RM = rutMasks(near, rx0, ry0, N, RUTS), pm = new OffscreenCanvas(mw, mh), pc = pm.getContext('2d', o2);
+    if (RM) for (const [F, col] of [[RM.D, RUT_COL.dark], [RM.L, RUT_COL.light]]) {
+      const im = pc.createImageData(mw, mh), A = im.data; let i0 = mw, i1 = -1, j0 = mh, j1 = -1;
+      for (let k = 0; k < N; k++) { const v = Math.round(F[k] * 255); if (!v) continue; A[k * 4 + 3] = v; const i = k % mw, j = (k - i) / mw;
+        if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+      if (i1 < 0) continue;
+      pc.clearRect(0, 0, mw, mh); pc.putImageData(im, 0, 0);
+      const rx = Math.max(0, Math.floor((i0 - 1) * grid)), ry = Math.max(0, Math.floor((j0 - 1) * grid)), rw = Math.min(w, Math.ceil((i1 + 2) * grid)) - rx, rh = Math.min(h, Math.ceil((j1 + 2) * grid)) - ry;
+      lg.globalCompositeOperation = 'source-over'; lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(rx, ry, rw, rh); lg.fillStyle = col; lg.fillRect(rx, ry, rw, rh);
+      lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true;
+      wkDraw(lg, pm, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
+      g.setTransform(1, 0, 0, 1, 0, 0); wkDraw(g, L, rx, ry, rw, rh, rx, ry, rw, rh);
+    } }
   }
   return c;
 }
@@ -2992,6 +3049,25 @@ function pathSteps(g, T, x0, x1, y0, y1) {
   for (let k = 0; k < need.length; k++) if (need[k]) { nz[k] = pathNoise(wx[k], wy[k]); hz[k] = pathNoise(wx[k] * 2.1 + 13, wy[k] * 2.1 + 7); }
   };
   const texs = ['light', 'mid', 'worn'].filter(tex => near.some(p => PATH_WEAR[p.wear].some(l => l[0] === tex)));
+  let RM = null, rg, rmw, rmh;
+  const rut = (key, col) => () => {   // the wagon tracks: an alpha grid (rutMasks, RUTS.fine × finer) filled with a colour, like a texture's mask
+    const F = RM && RM[key]; if (!F) return;
+    const mw = rmw, mh = rmh, grid = rg;
+    if (mask.width !== mw || mask.height !== mh) { mask.width = mw; mask.height = mh; }
+    const img = mc.createImageData(mw, mh), A = img.data; let i0 = mw, i1 = -1, j0 = mh, j1 = -1;
+    for (let k = 0; k < F.length; k++) { const v = Math.round(F[k] * 255); if (!v) continue; A[k * 4 + 3] = v; const i = k % mw, j = (k - i) / mw;
+      if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+    if (i1 < 0) return;
+    mc.clearRect(0, 0, mw, mh); mc.putImageData(img, 0, 0);
+    const rx = Math.max(0, Math.floor((i0 - 1) * grid)), ry = Math.max(0, Math.floor((j0 - 1) * grid)), rw = Math.min(W, Math.ceil((i1 + 2) * grid)) - rx, rh = Math.min(H, Math.ceil((j1 + 2) * grid)) - ry;
+    lc2.globalCompositeOperation = 'source-over'; lc2.setTransform(1, 0, 0, 1, 0, 0); lc2.clearRect(rx, ry, rw, rh);
+    lc2.fillStyle = col; lc2.fillRect(rx, ry, rw, rh);
+    lc2.globalCompositeOperation = 'destination-in'; lc2.imageSmoothingEnabled = true;
+    lc2.drawImage(mask, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lay, rx, ry, rw, rh, rx, ry, rw, rh);
+  };
+  const rutSteps = near.some(p => p.ruts) ? [() => { rg = grid / RUTS.fine; rmw = Math.ceil(W / rg); rmh = Math.ceil(H / rg);
+    const [ax, ay] = rutCells(inv, rg, rmw, rmh); RM = rutMasks(near, ax, ay, rmw * rmh, RUTS); }, rut('D', RUT_COL.dark), rut('L', RUT_COL.light)] : [];
   return [prep, ...texs.map(tex => () => {
     // (the mask: PMASK and GLAYER are shared by every piece, so a step sizes PMASK again: another piece may have used it between)
     if (mask.width !== mw || mask.height !== mh) { mask.width = mw; mask.height = mh; }
@@ -3013,7 +3089,7 @@ function pathSteps(g, T, x0, x1, y0, y1) {
     lc2.globalCompositeOperation = 'destination-in'; lc2.imageSmoothingEnabled = true;
     lc2.drawImage(mask, rx / grid, ry / grid, rw / grid, rh / grid, rx, ry, rw, rh);
     g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(lay, rx, ry, rw, rh, rx, ry, rw, rh);
-  })];
+  }), ...rutSteps];
 }
 const SURF_SHADOW = { bush: [22, 9, 0.3] };   // a bush's small contact shadow (its cast shadow: drawSurfShadow)
 // Cast shadows of the surface's small things (bushes, flowers, rocks, mushrooms, grass tufts), falling to the lower
@@ -8957,7 +9033,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=271'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=272'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

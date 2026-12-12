@@ -9,9 +9,18 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v272 — trails and wagon tracks (2026-12-12)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 272`)*
+
+- A lightly worn trail from the road by the tavern west round the lake's south shore, past the Hermit's shed and
+  on into the woods.
+- A trail branching off the crypt's trail north-west to the Rift's portal.
+- Many faint wagon tracks on the big road, shaded as grooves (dark core, lit rim) that wander, cross and fade.
+
 ## v271 — the Hermit at full size (2026-12-11)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 271`)*
+Commit: fcf50e6
 
 - The twinblade master is drawn about as tall as the hero (a little shorter) instead of as a miniature.
 

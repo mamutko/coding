@@ -1170,7 +1170,11 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
       tiles into the plot;
     - a **footpath** (`'mid'`, 1 tile) from the cottage's door straight out of its garden gate, then curving east
       into the track;
-    - a **trail** (`'light'`, 1 tile) from the crypt's door south-west down to the track.
+    - a **trail** (`'light'`, 1 tile) from the crypt's door south-west down to the track;
+    - a **lake trail** (`'trail'`, 1.4 tiles, since v272) from the road by the tavern west round the lake's south
+      shore, past the Hermit's shed and on west into the woods (to x −90);
+    - a **portal trail** (`'trail'`, 1.4 tiles, since v272) branching off the crypt's trail by the crypt, north-west
+      to the Rift's portal, ending at its dial.
     Each is painted in layers (`PATH_WEAR[wear]`: texture, width beyond the path's `w`, ragged edge, soft edge,
     holes): the widest with the grassiest texture first (`assets/path_light.webp`, trodden grass with bare
     patches), then `path_mid.webp` (a footpath's packed dirt with a few tufts), then for the road and the footpaths a
@@ -1181,7 +1185,18 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     tufts of grass show through; it is worked out on a grid of 4 world px (`PATH_GRID`), stretched over the piece
     (only over the part it covers), and each texture (4 tiles a repeat, like the grass) cut to it. The road's
     layers: trodden grass 1.1 tiles wider than the road, dirt 0.3 wider, bare earth 0.8 narrower; a footpath's: 0.8
-    wider, 0.1 wider, 0.55 narrower; the trail's: 0.6 wider with many holes, and dirt 0.4 narrower with more.
+    wider, 0.1 wider, 0.55 narrower; the trail's: 0.6 wider with many holes, and dirt 0.4 narrower with more; the
+    `'trail'` wear's (between the two, as the plain trail hardly shows on the olive grass by the lake): trodden
+    grass 0.8 wider, dirt as wide as the path with a few holes, and bare earth 0.55 narrower in patches.
+    **Wagon tracks** (the road's `ruts: true`; `RUTS`, `rutMasks`, since v272): not one clear track but many faint
+    ones. Over the road's middle, five lanes (`RUTS.lanes`, offsets across the road), each a pair of wheel ruts
+    `RUTS.gauge` (0.95 tiles) apart; each lane's middle wanders across the road (`pathNoise` along the world times
+    `RUTS.sway`) and fades in and out along it (a second, slower noise), so the tracks cross, merge and vanish like
+    many carts'. Each rut is shaded as a groove only: a thin dark core (`RUT_COL.dark`, at most 42 %), set a little
+    toward its shaded side, and a light rim on the wall facing the light (from the upper left, world −x;
+    `RUT_COL.light`, 22 %), with grit noise, faded out toward the road's edges. They are worked out on a grid twice
+    as fine as the paths' mask (`RUTS.fine`) and drawn after the textures, on the game's thread (`pathSteps`) and in
+    the ground worker alike.
     **Nothing grows on a path** or within 0.6 tiles of its edge (`onPath`, in `chunkThings`), and a big tree keeps 3
     tiles off it. The minimap draws them as brown lines.
   - **Trees** (`drawBigTree`): see below.
