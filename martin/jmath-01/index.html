@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jmath</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f5f0;
+    --paper: #ffffff;
+    --ink: #1f2328;
+    --muted: #6a6f76;
+    --accent: #2f6fb3;
+    --accent-soft: #e8f0fa;
+    --line: #e2ded6;
+    --good: #2e7d4f;
+    --good-soft: #e7f4ec;
+    --warn: #a3561a;
+    --warn-soft: #fbefe4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.6 Georgia, "Times New Roman", serif;
+  }
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 16px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  nav .brand { font-weight: 700; color: var(--accent); text-decoration: none; font-size: 15px; }
+  nav .title { flex: 1; text-align: center; font-weight: 600; font-size: 16px;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav .title small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  nav button {
+    font: inherit; font-size: 20px; line-height: 1;
+    width: 40px; height: 36px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+    cursor: pointer;
+  }
+  nav button:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+  nav button:disabled { opacity: .3; cursor: default; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 18px 80px; }
+  .source { color: var(--muted); font-family: system-ui, sans-serif; font-size: 14px; margin: 0 0 4px; }
+  h1 { margin: 0 0 20px; font-size: 30px; line-height: 1.2; }
+  h2 { font-family: system-ui, sans-serif; font-size: 15px; letter-spacing: .08em;
+       text-transform: uppercase; color: var(--muted); margin: 36px 0 10px; }
+  h3 { font-size: 19px; margin: 26px 0 6px; }
+  .statement {
+    background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 6px; padding: 14px 18px;
+  }
+  .answer {
+    background: var(--good-soft); border: 1px solid #bfe0cb; border-radius: 6px;
+    padding: 12px 18px; margin-top: 18px;
+  }
+  .answer strong { color: var(--good); }
+  .math-block { overflow-x: auto; padding: 4px 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  details.caveat {
+    background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--warn);
+    border-radius: 6px; margin: 10px 0; padding: 0 18px;
+  }
+  details.caveat > summary {
+    cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--warn);
+    font-family: system-ui, sans-serif; font-size: 16px;
+  }
+  details.caveat[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  details.caveat > div { padding-bottom: 12px; }
+  .wrong { background: var(--warn-soft); border-radius: 4px; padding: 0 4px; }
+  figure { margin: 14px 0; }
+  figure img { max-width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: 14px; }
+  .missing { text-align: center; color: var(--muted); padding: 60px 0; }
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="#" title="First problem">jmath</a>
+  <button id="prev" aria-label="Previous problem" title="Previous problem (←)">&#8592;</button>
+  <div class="title" id="navTitle"></div>
+  <button id="next" aria-label="Next problem" title="Next problem (→)">&#8594;</button>
+</nav>
+<main id="page"></main>
+
+<script>
+// ---------------------------------------------------------------------------
+// Problems. Each entry becomes one page, reachable at index.html#<id>.
+// Math is written in LaTeX between \( \) (inline) or \[ \] (display) and is
+// rendered by KaTeX. Strings use String.raw so backslashes stay intact.
+// ---------------------------------------------------------------------------
+const PROBLEMS = [
+  {
+    id: "ch7-24",
+    title: "Rattlesnake masses",
+    source: "Chapter 7: Systems of Linear Equations — Problem 24",
+    statement: String.raw`
+      <p>Researchers at the Nk'Mip Desert and Heritage Centre in Osoyoos, B.C., measured
+      the masses of 45 female rattlesnakes and 100 male rattlesnakes as part of a study.
+      The mean mass of all the snakes was 194 g. The mean mass of the males was 37.7 g
+      greater than the mean mass of the females. What was the mean mass of the males and
+      the mean mass of the females? Show your work.</p>`,
+    solution: String.raw`
+      <h3>1. Name the unknowns</h3>
+      <p>Let \(m\) be the mean mass of the <b>males</b> (in grams) and \(f\) the mean mass
+      of the <b>females</b> (in grams).</p>
+
+      <h3>2. Turn each sentence into an equation</h3>
+      <p><i>"The mean mass of the males was 37.7 g greater than the mean mass of the
+      females"</i>:</p>
+      <div class="math-block">\[ m = f + 37.7 \qquad (1) \]</div>
+      <p><i>"The mean mass of all the snakes was 194 g"</i>. A mean is
+      <i>total mass ÷ number of snakes</i>. If 45 females average \(f\) grams, together they
+      weigh \(45f\) grams; the 100 males together weigh \(100m\) grams. There are
+      \(45 + 100 = 145\) snakes in all, so</p>
+      <div class="math-block">\[ \frac{45f + 100m}{145} = 194 \qquad (2) \]</div>
+      <p class="note">Notice this is a <i>weighted</i> mean — there are more males than
+      females, so the males pull the overall mean closer to their own mean. That is why we
+      can't just write \(\frac{m+f}{2} = 194\).</p>
+
+      <h3>3. Clear the fraction</h3>
+      <p>Multiply both sides of (2) by 145:</p>
+      <div class="math-block">\[ 45f + 100m = 145 \cdot 194 = 28\,130 \qquad (3) \]</div>
+
+      <h3>4. Substitute</h3>
+      <p>From (1), \(f = m - 37.7\). Put that into (3):</p>
+      <div class="math-block">\[
+        \begin{aligned}
+          45(m - 37.7) + 100m &= 28\,130 \\
+          45m - 1696.5 + 100m &= 28\,130 \\
+          145m - 1696.5 &= 28\,130
+        \end{aligned}
+      \]</div>
+
+      <h3>5. Solve for \(m\)</h3>
+      <p>To get \(145m\) by itself we must undo the "\(-\,1696.5\)", so we <b>add</b> 1696.5
+      to both sides:</p>
+      <div class="math-block">\[
+        \begin{aligned}
+          145m &= 28\,130 + 1696.5 = 29\,826.5 \\
+          m &= \frac{29\,826.5}{145} = 205.7
+        \end{aligned}
+      \]</div>
+
+      <h3>6. Find \(f\)</h3>
+      <div class="math-block">\[ f = m - 37.7 = 205.7 - 37.7 = 168.0 \]</div>
+
+      <h3>7. Check</h3>
+      <p>Total mass of all snakes: \(45 \cdot 168.0 + 100 \cdot 205.7 = 7560 + 20\,570 = 28\,130\) g.
+      Mean: \(28\,130 \div 145 = 194\) g ✓. Difference of means: \(205.7 - 168.0 = 37.7\) g ✓.</p>
+      <p class="note">Sanity check: the overall mean (194 g) should lie between the two group
+      means (168 g and 205.7 g), and closer to the males' mean because there are more males.
+      It does.</p>
+
+      <div class="answer">
+        <strong>Answer:</strong> the mean mass of the males was <b>205.7 g</b> and the mean
+        mass of the females was <b>168.0 g</b>.
+      </div>`,
+    caveats: [
+      {
+        title: "Our first attempt got m = 182.3 g — a sign error when moving 1696.5",
+        body: String.raw`
+          <p>Our first attempt set the problem up exactly right: the same two equations,
+          the same substitution \(f = m - 37.7\), and the correct expansion
+          \(45 \cdot 37.7 = 1696.5\). Everything was fine up to</p>
+          <div class="math-block">\[ 145 \cdot 194 = 45m - 1696.5 + 100m \]</div>
+          <p>The next line in the notebook was</p>
+          <div class="math-block">\[ \colorbox{#fbefe4}{$26\,433.5$} = 145m \]</div>
+          <p>and \(26\,433.5\) is \(28\,130 - 1696.5\). The 1696.5 was <b>subtracted</b>
+          when moving it across the equals sign, but it has to be <b>added</b>. On the right
+          side it appears as "\(-\,1696.5\)", and the opposite of subtracting is adding:</p>
+          <div class="math-block">\[
+            \begin{aligned}
+              28\,130 &= 145m - 1696.5 \\
+              28\,130 \,\mathbf{+}\, 1696.5 &= 145m \\
+              29\,826.5 &= 145m
+            \end{aligned}
+          \]</div>
+          <p>That one sign gives \(m = 205.7\) instead of \(182.3\).</p>
+          <p><b>How we could have caught it:</b> plug the answer back in. With \(m = 182.3\),
+          \(f = 144.6\), and the overall mean would be
+          \((45 \cdot 144.6 + 100 \cdot 182.3) \div 145 \approx 170.6\) g — not 194 g. Even
+          faster: the overall mean (194) must lie <i>between</i> the female and male means,
+          but 182.3 is already below 194, so the males' mean can't be 182.3.</p>
+          <figure>
+            <img src="images/ch7-24-notebook.jpg" alt="Notebook page with the first attempt at problem 24" loading="lazy">
+            <figcaption>The first attempt (bottom half of the page, problem 24).</figcaption>
+          </figure>`
+      }
+    ]
+  }
+];
+
+// ---------------------------------------------------------------------------
+// Routing and rendering
+// ---------------------------------------------------------------------------
+const page = document.getElementById("page");
+const navTitle = document.getElementById("navTitle");
+const prevBtn = document.getElementById("prev");
+const nextBtn = document.getElementById("next");
+
+function currentIndex() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id) return 0;
+  return PROBLEMS.findIndex(p => p.id === id);
+}
+
+function go(i) {
+  if (i < 0 || i >= PROBLEMS.length) return;
+  location.hash = PROBLEMS[i].id;
+}
+
+function renderMath(el) {
+  if (window.renderMathInElement) {
+    renderMathInElement(el, {
+      delimiters: [
+        { left: "\\[", right: "\\]", display: true },
+        { left: "\\(", right: "\\)", display: false }
+      ],
+      throwOnError: false
+    });
+  }
+}
+
+function render() {
+  const i = currentIndex();
+  prevBtn.disabled = i <= 0;
+  nextBtn.disabled = i < 0 || i >= PROBLEMS.length - 1;
+  if (i < 0) {
+    navTitle.textContent = "Problem not found";
+    document.title = "jmath";
+    page.innerHTML = `<p class="missing">No problem with the id
+      “${location.hash.slice(1).replace(/</g, "&lt;")}”. <a href="#">Go to the first problem</a>.</p>`;
+    return;
+  }
+  const p = PROBLEMS[i];
+  navTitle.innerHTML = `${p.title}<small>${i + 1} / ${PROBLEMS.length}</small>`;
+  document.title = `${p.title} · jmath`;
+  const caveats = (p.caveats || []).map(c => `
+    <details class="caveat">
+      <summary>${c.title}</summary>
+      <div>${c.body}</div>
+    </details>`).join("");
+  page.innerHTML = `
+    <p class="source">${p.source}</p>
+    <h1>${p.title}</h1>
+    <h2>Problem</h2>
+    <div class="statement">${p.statement}</div>
+    <h2>Solution</h2>
+    <div class="solution">${p.solution}</div>
+    ${caveats ? `<h2>Caveats</h2>${caveats}` : ""}`;
+  renderMath(page);
+  window.scrollTo(0, 0);
+}
+
+prevBtn.addEventListener("click", () => go(currentIndex() - 1));
+nextBtn.addEventListener("click", () => go(currentIndex() + 1));
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input, textarea")) return;
+  if (e.key === "ArrowLeft") go(currentIndex() - 1);
+  if (e.key === "ArrowRight") go(currentIndex() + 1);
+});
+window.addEventListener("hashchange", render);
+window.addEventListener("DOMContentLoaded", render);
+</script>
+</body>
+</html>
