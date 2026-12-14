@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v277 — a clean short sword (2026-12-14)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 277`)*
+
+- The Short Sword's icon is clean steel (it looked bloody), and the hero's first sword is a plain *Short Sword*
+  (no longer *Rusty*; saved heroes' too).
+- The catalog has a *Bare hands* group: the fists and the two knuckles (never dropped).
+
 ## v276 — the healer, knuckles, the Hermit's gift (2026-12-14)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 276`)*
+Commit: 58f6a4b
 
 - Aldric the Healer in the cottage with the garden (new art, voiced): heals fully for 1 gold a point of missing
   life, sells no potions, and won't serve a hero holding a weapon.

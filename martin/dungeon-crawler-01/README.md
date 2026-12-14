@@ -929,7 +929,7 @@ depth 1 (`descend`). It has its own music (see [Music](#music)). One person live
 the lawn by the crypt's door (a story NPC: see [Dialogue](#dialogue)); no monsters, loot or keepers. About 50 tiles
 north of the crypt stands the **portal to the Rift** with its dial (see [The Rift](#the-rift)). 40 tiles west of the
 portal (due west on screen: `SURF.satchel`, 28 tiles less x and 28 more y) a **satchel** lies in a small clearing,
-an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Rusty Short Sword*, *Iron
+an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Short Sword*, *Iron
 Knuckles* (since v276), a pair of *Leather Gloves* and two *Scrolls of Frost* (one bundle, since v220; read one by the surface lake to walk on it),
 dropped beside it (no experience), and lies open for the rest of the visit (`G.surf.satchel`).
 Like the surface's dropped items it isn't saved: back on the surface later, it is full again. (The only thing kept
@@ -1961,7 +1961,7 @@ Each depth `d` from 1 gets a freshly generated level (depth 0 is the surface, ab
 
 ## Hero
 
-- Starts with: STR 10, DEX 10, VIT 10, a *Rusty Short Sword* (equipped), a *Short Bow* in the pack, and a
+- Starts with: STR 10, DEX 10, VIT 10, a *Short Sword* (equipped; v1–v276 a *Rusty Short Sword*, its icon red-stained, now clean steel), a *Short Bow* in the pack, and a
   stack of 3 health potions in the pack. Quick keys start as 1 = sword, 2 = bow, 3 = health potion.
 - **Maximum life:** `40 + 4·VIT + 6·level + life bonuses`.
 - **No regeneration.** Life regeneration is switched off because it rewarded stalling: `REGEN` (the share of
@@ -3743,6 +3743,10 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
     from the atlas on magenta as the style reference: six knuckle dusters. Cell 1 (iron wrapped in leather straps)
     is the Iron Knuckles (`ironknuckles`), cell 3 (blackened steel with spikes) the Spiked Knuckles
     (`spikedknuckles`); row 10 of `items.webp`.
+  - `tools/raw/shortswords.png` (v277): Google `gemini-3.1-flash-image` `edit` (~$0.07) with six sword and weapon
+    icons from the atlas on magenta as the style reference: six clean short swords. Cell 0 replaces the original
+    Short Sword icon in its own cell (`REPLACE` in `tools/add_items.py`): the first one was rusty and red-stained
+    and looked bloody, too creepy for the hero's first weapon.
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
 - **Stairs up** (built by `tools/add_stairs.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
   `gemini-3.1-flash-image` `edit` (1K, 1:1) with the stairs down (on magenta) as the style reference: "a NEW

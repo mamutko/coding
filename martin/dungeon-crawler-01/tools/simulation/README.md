@@ -47,7 +47,7 @@ except the fights runs the game's own code:
   from `armorReduce`;
 - XP and level-ups from `gainXp`; kills, loot drops and potion drops from `killMonster` and `act`.
 
-Each simulated hero starts as a new hero (Rusty Short Sword, Short Bow, 3 health potions) and clears every
+Each simulated hero starts as a new hero (Short Sword, Short Bow, 3 health potions) and clears every
 depth completely:
 
 1. **Rooms in order, boss room last.** All monsters in a room fight at once, because a hit wakes the whole
