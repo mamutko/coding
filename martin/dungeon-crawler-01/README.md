@@ -2296,7 +2296,8 @@ bare hands; fire bombs have none. Each has a mastery value *m* and a level, save
   novice's damage per second; a twinblade (about 70 % of an axe's damage) is good once mastered, but behind any
   other mastered weapon.
 - **Knuckles** (since v276, `ironknuckles`, `spikedknuckles`, kind `fist`): weapons worn on the fists, trained as
-  bare hands; quick, short-reached. They never drop and aren't sold (`nodrop`, skipped by `genItem`): the Iron
+  bare hands; short-reached, and never better than a Short Sword (since v278: Iron 7 damage a second, Spiked 10;
+  v276–v277 10 and 27; saved ones are weakened too, `migrateHero`). They never drop and aren't sold (`nodrop`, skipped by `genItem`): the Iron
   Knuckles are in the satchel on the surface; the Spiked Knuckles have no place yet.
 - **Earning *m*** (`masteryGain`): 0.3 for a swing that lands (once a swing, however many it hits) or an arrow that
   hits, 1.5 for each kill (×2 a champion, ×5 a boss or the dragon), all × (1 + 0.25·(depth − 1)) (the Rift: the
@@ -2338,8 +2339,8 @@ sources (`LOOT_PLUS`, below). Every type has its own icon.
 | Twinblade | twinblade | 7–12, 0.85 s | 4 |
 | Dervish Blade | twinblade | 15–25, 0.9 s | 9 |
 | Moonsteel Twinblade | twinblade | 19–31, 0.9 s | 14 |
-| Iron Knuckles | fist | 3–6, 0.45 s | never dropped |
-| Spiked Knuckles | fist | 10–17, 0.5 s | never dropped |
+| Iron Knuckles | fist | 2–5, 0.5 s | never dropped |
+| Spiked Knuckles | fist | 4–7, 0.55 s | never dropped |
 | Short Bow | bow | 3–6, 0.6 s | 1 |
 | Hunting Bow | bow | 5–9, 0.65 s | 2 |
 | Yew Longbow | bow | 8–14, 0.75 s | 5 |

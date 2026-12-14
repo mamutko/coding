@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v278 — weaker knuckles (2026-12-14)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 278`)*
+
+- Knuckles never beat a Short Sword (10.9 damage a second): Iron Knuckles 2–5 every 0.5 s (7 a second), Spiked
+  Knuckles 4–7 every 0.55 s (10); ones already found are weakened too.
+
 ## v277 — a clean short sword (2026-12-14)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 277`)*
+Commit: 106caf3
 
 - The Short Sword's icon is clean steel (it looked bloody), and the hero's first sword is a plain *Short Sword*
   (no longer *Rusty*; saved heroes' too).
