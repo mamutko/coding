@@ -70,9 +70,10 @@ SHEETS = [
     ("twinblades.png", 3, 2, [(4, "twinblade"), (1, "dervishblade"), (2, "moonblade")]),
     ("knuckles.png", 3, 2, [(1, "ironknuckles"), (3, "spikedknuckles")]),
 ]
-# icons of the original rows painted over in their own cells: (sheet, cols, rows, cell index, item key)
+# icons of the original rows painted over in their own cells: (sheet, cols, rows, cell index, item key, scale)
 REPLACE = [
-    ("shortswords.png", 3, 2, 0, "shortsword"),   # v277: a clean blade (the first one looked bloody)
+    # v277: a clean blade (the first one looked bloody); v279: drawn at 75 % so it looks shorter than the Longsword
+    ("shortswords.png", 3, 2, 0, "shortsword", 0.75),
 ]
 
 
@@ -116,21 +117,22 @@ def key_cell(rgb, inset):
     return np.dstack([col, alpha * 255]).astype(np.uint8)
 
 
-def cut(name, cols, rows, idx):   # one cell of a raw sheet, keyed out, cut to its pixels and scaled to fit an icon
+def cut(name, cols, rows, idx, scale=1.0):   # one cell of a raw sheet, keyed out, cut to its pixels and scaled to fit an icon
     rgb = np.asarray(Image.open(RAW / name).convert("RGB")); H, W = rgb.shape[:2]
     r, c = divmod(idx, cols)
     y0, y1, x0, x1 = round(r * H / rows), round((r + 1) * H / rows), round(c * W / cols), round((c + 1) * W / cols)
     cell = keep_main(key_cell(rgb[y0:y1, x0:x1], 6), 0.3, True); b = bbox(cell)
-    im = Image.fromarray(cell[b[1]:b[3], b[0]:b[2]], "RGBA"); k = (ICON - 6) / max(im.size)
+    im = Image.fromarray(cell[b[1]:b[3], b[0]:b[2]], "RGBA"); k = (ICON - 6) * scale / max(im.size)
     return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
 
 
 def main():
     base = Image.open(GAME / "assets" / "items.webp").convert("RGBA").crop((0, 0, ICON * 6, ICON * BASE_ROWS))
     meta0 = json.loads((GAME / "assets" / "meta.json").read_text())["items"]
-    for name, cols, rows, idx, key in REPLACE:
+    for name, cols, rows, idx, key, scale in REPLACE:
         x, y = meta0[key]; base.paste(Image.new("RGBA", (ICON, ICON)), (x, y))
-        base.alpha_composite(cut(name, cols, rows, idx), (x + (ICON - cut(name, cols, rows, idx).width) // 2, y + (ICON - cut(name, cols, rows, idx).height) // 2))
+        im = cut(name, cols, rows, idx, scale)
+        base.alpha_composite(im, (x + (ICON - im.width) // 2, y + (ICON - im.height) // 2))
     icons = []
     for name, cols, rows, cells in SHEETS:
         rgb = np.asarray(Image.open(RAW / name).convert("RGB"))
