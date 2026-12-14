@@ -84,8 +84,8 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
 
 19. **Weapon mastery** (suggested 2026-11-30; **in progress**: the mastery itself since v268, see README, Weapon
     mastery; Garrick teaches the bow since v269, the Hermit (twinblade master, beyond the lake) since v270; still
-    to do: the balance simulation, teachers for the other weapons (and Expert/Master for them), the hidden Legend
-    level for the late game) — the hero has a separate experience level for each weapon type
+    to do: teachers for the other weapons (and Expert/Master for them; a brawler for bare hands and knuckles,
+    since v276), a place for the Spiked Knuckles (never dropped), the hidden Legend level for the late game) — the hero has a separate experience level for each weapon type
     (swords, axes, flails, polearms, twinblades, bows, bare hands), so they can be a *master* archer but a
     *novice* swordsman.
     - **Levels** — e.g. *Novice*, *Apprentice*, *Adept*, *Expert*, *Master*; each improves how well the hero

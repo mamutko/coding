@@ -112,7 +112,7 @@ it. They live in `sandbox.js`, apart from the game; the game itself never uses t
   https://claude.ai/artifact/T9nJm2WxgZYWtneTWFVqHa (private to its owner). It is built from the current
   `index.html` and `sandbox.js` by the repo's shared script (see the `artifact-sandbox` skill, which also covers
   publishing and testing):
-  `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline $(cd martin/dungeon-crawler-01 && ls assets/*.webp assets/*.jpg | grep -v -e master.webp -e shed.webp)`
+  `python .claude/skills/artifact-sandbox/build.py martin/dungeon-crawler-01 <out-dir> --title "Crypt Music Sandbox" --skip assets/meta.json assets/dragon.json assets/icons/icon-512.png assets/icons/apple-touch-icon.png 'assets/unused/*' --inline $(cd martin/dungeon-crawler-01 && ls assets/*.webp assets/*.jpg | grep -v -e master.webp -e shed.webp -e healer.webp -e girl.webp -e boy.webp -e duke.webp)` (those kept as files: the page stays under 16 MB)
   (from the repo's root). Since v270 the page is at its 16 MB limit (16.37
   MB), so the twinblade master's and the shed's pictures are kept as files beside it, not embedded; new pictures
   must be too.
@@ -929,8 +929,8 @@ depth 1 (`descend`). It has its own music (see [Music](#music)). One person live
 the lawn by the crypt's door (a story NPC: see [Dialogue](#dialogue)); no monsters, loot or keepers. About 50 tiles
 north of the crypt stands the **portal to the Rift** with its dial (see [The Rift](#the-rift)). 40 tiles west of the
 portal (due west on screen: `SURF.satchel`, 28 tiles less x and 28 more y) a **satchel** lies in a small clearing,
-an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Rusty Short Sword*, a pair of
-*Leather Gloves* and two *Scrolls of Frost* (one bundle, since v220; read one by the surface lake to walk on it),
+an old adventurer's leather bag. Click it to open it, like a chest: it holds a *Rusty Short Sword*, *Iron
+Knuckles* (since v276), a pair of *Leather Gloves* and two *Scrolls of Frost* (one bundle, since v220; read one by the surface lake to walk on it),
 dropped beside it (no experience), and lies open for the rest of the visit (`G.surf.satchel`).
 Like the surface's dropped items it isn't saved: back on the surface later, it is full again. (The only thing kept
 of the surface between visits is what lies on the portal's dial, `hero.dial`, besides where the hero stands when
@@ -983,7 +983,13 @@ saved, `surfAt`.) The level name is *The Surface*, depth 0. (A hero saved at dep
     - **the cottage**: a whitewashed, timber-framed cottage with a thatched roof, a stone chimney and a woodpile
       (`tools/raw/house.png`, painted with the crypt as the style and camera reference), 5 × 5 tiles at (−6, 34),
       about 20 tiles due west (on screen) of the crypt's lawn, its door on tile 2 of 5 from the west corner, in a
-      fenced plot with a vegetable garden and a well (see The plot fence);
+      fenced plot with a vegetable garden and a well (see The plot fence). **The healer** lives in it (since v276):
+      *Aldric the Healer* (story NPC `healer`, sheet `healer`), standing on house tile (2, 1) by the shelves, facing
+      the door. He heals the hero fully for gold, 1 gold a point of missing life (`HEALER.perLife`; the keepers
+      below ask 1 + 0.15 × depth), and sells no potions. He won't serve a hero holding a weapon (any: knuckles and
+      fire bombs too): "You come into my house with a weapon in your hand?" (the scope's `armed`); an empty quick
+      key puts the weapon away (see Equipment overlay). He greets a hero coming in once (`hail: 3`), later he
+      waits for a click (story/story.md, *The healer*);
     - **the tavern**: a long, tall single-storey timber-framed tavern with a hipped thatched roof, two dormers, a
       stone chimney and a sign with a tankard over its wide door, 10 × 8 tiles at (13, 54), its middle 30 tiles due
       south (on screen) of the cottage's, the village's road passing its door (see Paths); its doorway is 2 tiles (4 and 5 from the west corner). Its picture
@@ -2068,7 +2074,7 @@ gets its own damage and crit roll, then its own armor reduction.
 | Flail | 1.5 | π (all around; every monster full; knocks back) |
 | Polearm | 2.5 | 0.8 rad (a little narrower than a sword: its strength is the reach; the others 35 %) |
 | Twinblade | 1.5 | 1.1 rad in front **and** 1.1 rad behind (`back`; the others 40 %) |
-| Bare hands | 1.25 | 0.8 rad |
+| Bare hands, knuckles | 1.25 | 0.8 rad |
 
 **Crowd weapons** (since v154) are for when many monsters close in. A **flail** spins all the way round: every
 monster within reach takes the full blow and is **knocked back** (`knock` on the item: 0.6 tiles for a Flail, 0.7
@@ -2289,6 +2295,9 @@ bare hands; fire bombs have none. Each has a mastery value *m* and a level, save
   cooldown (`heroCd`: cooldown ÷ (1 + speed %)), critical adds percentage points. A Master deals about 2× a
   novice's damage per second; a twinblade (about 70 % of an axe's damage) is good once mastered, but behind any
   other mastered weapon.
+- **Knuckles** (since v276, `ironknuckles`, `spikedknuckles`, kind `fist`): weapons worn on the fists, trained as
+  bare hands; quick, short-reached. They never drop and aren't sold (`nodrop`, skipped by `genItem`): the Iron
+  Knuckles are in the satchel on the surface; the Spiked Knuckles have no place yet.
 - **Earning *m*** (`masteryGain`): 0.3 for a swing that lands (once a swing, however many it hits) or an arrow that
   hits, 1.5 for each kill (×2 a champion, ×5 a boss or the dragon), all × (1 + 0.25·(depth − 1)) (the Rift: the
   hero's deepest depth). With one weapon only, about 35 kills a depth: Apprentice at depth 2, Journeyman at 3,
@@ -2329,6 +2338,8 @@ sources (`LOOT_PLUS`, below). Every type has its own icon.
 | Twinblade | twinblade | 7–12, 0.85 s | 4 |
 | Dervish Blade | twinblade | 15–25, 0.9 s | 9 |
 | Moonsteel Twinblade | twinblade | 19–31, 0.9 s | 14 |
+| Iron Knuckles | fist | 3–6, 0.45 s | never dropped |
+| Spiked Knuckles | fist | 10–17, 0.5 s | never dropped |
 | Short Bow | bow | 3–6, 0.6 s | 1 |
 | Hunting Bow | bow | 5–9, 0.65 s | 2 |
 | Yew Longbow | bow | 8–14, 0.75 s | 5 |
@@ -3005,6 +3016,7 @@ The expressions are JavaScript, run with these names in reach (`storyScope`):
 | `market()` | End the conversation and open this keeper's market. |
 | `attack()` | This character, a monster, attacks (wakes and pursues the hero). |
 | `skill(kind)`, `canTrain(kind, tl)`, `train(kind, tl)`, `fee(kind)` | Weapon mastery (see [Weapon mastery](#weapon-mastery)): the hero's level with a kind of weapon (`bow`, `sword`, … 0 = Novice); whether a teacher of level `tl` can train it one level now; train it (false if not); a paid teacher's fee for its next level (`MASTERY.fee`). |
+| `armed`, `hurt`, `healFee` | The healer (since v276): the hero holds a weapon (any, knuckles and fire bombs included); the hero's life isn't full; his fee for the missing life (`HEALER.perLife` a point, at least 1). |
 | `end()` | End the conversation. |
 | `hero`, `npc`, `G` | The hero, the character's game entity, the whole game state: anything else, at your own risk. |
 
@@ -3043,7 +3055,11 @@ next to the gold. More hooks are added as the story needs them.
   is put aside quietly.
 - **Coming back:** the next time the conversation is picked up (the character hails the hero again, or the hero
   clicks it), its `@back` node plays first ("Back, are you? Where was I…"), then the line or choices
-  that were showing come again and it goes on. The history is kept.
+  that were showing come again and it goes on. The history is kept. Except **an answer a check chose** (since
+  v276): put aside in a reply that a conditional jump (`→ node if …`) led to, and before the next choice, it comes
+  back at that check (the first of the conditional jumps in a row there; `c.check`, `dlgSuspend`), so the check is
+  made again: Garrick's "not yet" to a bow lesson isn't repeated after the hero has gone and fought, he teaches.
+  Nothing before the check (a lesson's fee) is done twice.
 - **The end:** when a conversation runs out of lines (or jumps to `end`, or `end()` / `market()`), the panel fades
   out quickly (0.15 s, `DLG_T.fade`; so does a conversation put aside). The hero's death, the character's (a slain monster) or its disappearance end it at once. Going down
   the stairs puts it aside quietly.
@@ -3183,7 +3199,9 @@ If it doesn't fit the screen it is scaled down to fit (see HUD, Phones).
   and key tags show on bound items. A weapon key is `{ type: 'item', id }`; a potion key is
   `{ type: 'use', pot }`, bound to the potion type rather than the stack.
 - Outside the overlay (or while hovering nothing in it), a quick key queues equipping its weapon from the pack,
-  or queues a use of its potion (see [Actions](#actions)). The bottom hotbar shows the bound icons and the
+  or queues a use of its potion (see [Actions](#actions)). An **empty** quick key (since v276) queues putting the
+  equipped weapon away into the pack (an unequip, bare hands after it), e.g. before walking into the village; with
+  the pack full it says so in the log and does nothing. The bottom hotbar shows the bound icons and the
   stack count on potion keys (dimmed at 0), highlights the equipped weapon (or the potion being used), and can
   also be clicked.
 
@@ -3721,6 +3739,10 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
     icons from the atlas on magenta as the style reference: six double-bladed swords. Cell 4 (curved blades, a red
     cloth grip) is the Twinblade (`twinblade`), cell 1 (brass guards) the Dervish Blade (`dervishblade`), cell 2
     (blackened steel, a moonstone in the grip) the Moonsteel Twinblade (`moonblade`); row 10 of `items.webp`.
+  - `tools/raw/knuckles.png` (v276): Google `gemini-3.1-flash-image` `edit` (~$0.07) with six weapon and glove icons
+    from the atlas on magenta as the style reference: six knuckle dusters. Cell 1 (iron wrapped in leather straps)
+    is the Iron Knuckles (`ironknuckles`), cell 3 (blackened steel with spikes) the Spiked Knuckles
+    (`spikedknuckles`); row 10 of `items.webp`.
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
 - **Stairs up** (built by `tools/add_stairs.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
   `gemini-3.1-flash-image` `edit` (1K, 1:1) with the stairs down (on magenta) as the style reference: "a NEW
@@ -3962,13 +3984,22 @@ The four keepers (Aldric, Borin, Mirela, Old Tobias) walk with the same pipeline
 
 A slight, cloaked old man with a twinblade across his back, the story NPC `master` (sheet `master`, drawn at scale 1),
 standing still at his shed's door (README, The surface: The shed; `SURF.npcs`). He doesn't walk, so his sheet
-(`assets/master.webp`, `META.characters.master`: 112 × 152, `footY` 140) has **one frame** in each of the 8 rows.
+(`assets/master.webp`, `META.characters.master`: 112 × 176, `footY` 164; 152 and 140 before v276, too short for
+his blade over the hood at his new size) has **one frame** in each of the 8 rows.
 `tools/add_master.py` makes it from `tools/raw/master_design.png`, five standing views in one row (S, SW, W, NW,
 N; an OpenAI image edit with `cast_design2.png` as the style reference, transparent background, ~$0.03), each cut
-by its columns of opaque pixels, scaled so hood to soles is 122 px (a little shorter than the hero's 128, head to soles; v270 drew him at
-0.8 of 112, a miniature), its feet on `footY` and its cloak's middle in
+by its columns of opaque pixels, scaled so hood to soles is 132 px (since v276; the hero is 128 head to soles, but
+broad in armor; v270 drew him at 0.8 of 112, a miniature, v271 at 122), its feet on `footY` and its cloak's middle in
 the frame's middle; NE, E and SE are NW, W and SW mirrored. The script also writes the sheet's entry into
 `assets/meta.json` and `META`, and makes the shed's picture.
+
+#### The healer
+
+Aldric the Healer (see The surface: Houses), a sturdy, bearded man in a linen robe and a stained leather apron with
+herb pouches. His sheet (`assets/healer.webp`, 112 × 176, `footY` 164, one frame a row) is made by the same script
+the same way from `tools/raw/healer_design.png` (five standing views; an OpenAI image edit with
+`master_design.png` as the style and layout reference, transparent background, ~$0.03), head to soles 128 px
+(`HEALER_HEIGHT`, each view's own top). His shadow: `CHAR_SHADOW.healer`.
 
 #### The cast (villagers and nobles)
 

@@ -51,6 +51,8 @@
     <button class="sc" id="sbSurface"><b>The surface</b>A new level-1 hero at depth 0, a few steps from the crypt's entrance. Garrick the Hunter calls out and walks over (voiced: turn the sound on). Walk the endless woods around it (the land is made as you go), then click the dark doorway to go down to depth 1.</button>
     <button class="sc" id="sbPond"><b>By the lake</b>A new level-1 hero on the surface, on the north shore of the lake on the big road's west side (below it on screen), west of the village. Still water under the moon: it mirrors the trees, bushes and you (the still things painted ahead, the moving ones each frame), earth banks on its far side, and now and then a fish rises. 8 scrolls of frost on key 6 to freeze it and walk on the ice.</button>
     <button class="sc" id="sbHermit"><b>The twinblade master</b>A new level-1 hero on the surface by the shed beyond the lake (south of it), a twinblade in hand, 3000 gold and twinblade mastery 75 (a Novice, ready for two lessons in a row). The Hermit, a cloaked old man at his door, calls out (voiced: turn the sound on) and teaches the twinblade for gold, up to Master.</button>
+    <button class="sc" id="sbHermitBare"><b>The Hermit, empty-handed</b>As above, but with a longsword and no twinblade, and 0 twinblade mastery. Ask him to teach you: you say you have no twinblade, and he gives you one of his old ones (once).</button>
+    <button class="sc" id="sbHealer"><b>The healer</b>A new level-1 hero at the cottage with the garden, at half life, a short sword in hand and 200 gold. Aldric the Healer, inside, won't talk to you while you hold a weapon: press an empty quick key (5) to put it away, then go in (he greets you) and pay to be healed. He sells no potions.</button>
     <h2>Fire bombs</h2>
     <button class="sc" id="sbFirePack"><b>Fire bombs: pack fight</b>Depth 3, 15 fire bombs equipped, four skeletons and three ghouls rushing in. Right-click to throw at a monster or a spot (up to 7 tiles). Key 1 is your longsword, 2 the bombs. Mind the flames: they burn you too.</button>
     <button class="sc" id="sbFireLast"><b>Fire bombs: the last two</b>Only two bombs equipped and three skeletons coming. After the second throw your hands are empty until you equip the longsword (key 1).</button>
@@ -216,6 +218,20 @@
     h.gold = 3000; h.mastery = { twinblade: { m: 75, lvl: 0 } }; recalc(); refreshUI();
     shiftSurface(); G.camSnap = true;
     start('surface'); log('Test: the twinblade master. Walk up to the Hermit at his door; ask him to teach you.', '#c9a45c');
+  };
+  $('sbHermitBare').onclick = () => {   // as sbHermit, without a twinblade: he gives one (story.js, master-ask noBlade)
+    $('sbHermit').onclick(); const h = G.hero;
+    h.equip.weapon = mk('longsword', 'common', 2); h.hotkeys[0] = { type: 'item', id: h.equip.weapon.id };
+    h.mastery = {}; recalc(); refreshUI();
+    log('Test: the Hermit, empty-handed. Ask him to teach you the twinblade.', '#c9a45c');
+  };
+  $('sbHealer').onclick = () => {   // before the cottage's door (SURF.houses[0]); the healer inside (SURF.npcs)
+    newGame(null); const h = G.hero; h.name = 'Tester'; h.saveId = 'sandbox';
+    const c = SURF.houses[0], D = HOUSE_LOOKS.cottage.door;
+    h.x = c.at[0] + (D.t0 + D.t1) / 2 - G.surf.ox; h.y = c.at[1] + c.ny + 1.6 - G.surf.oy; h.dir = 4; h.path = [];
+    h.gold = 200; recalc(); h.hp = Math.round(h.st.maxHp / 2); refreshUI();
+    shiftSurface(); G.camSnap = true;
+    start('surface'); log('Test: the healer. Put your weapon away (an empty quick key, e.g. 5), open the door and go in.', '#c9a45c');
   };
   $('sbEscape').onclick = () => {
     testHero(5); const h = G.hero, m = G.map;

@@ -191,10 +191,18 @@
   },
   "master": {
    "fw": 112,
-   "fh": 152,
+   "fh": 176,
    "frames": 1,
    "idle": 0,
-   "footY": 140,
+   "footY": 164,
+   "fpt": 5
+  },
+  "healer": {
+   "fw": 112,
+   "fh": 176,
+   "frames": 1,
+   "idle": 0,
+   "footY": 164,
    "fpt": 5
   }
  },
@@ -429,6 +437,14 @@
   ],
   "moonblade": [
    288,
+   864
+  ],
+  "ironknuckles": [
+   384,
+   864
+  ],
+  "spikedknuckles": [
+   480,
    864
   ]
  },

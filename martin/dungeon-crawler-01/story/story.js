@@ -14,12 +14,18 @@ STORIES.story = {
       '@leave': [ { say: 'master', text: 'Go, then. I was busy anyway.', act: "Dry and unbothered, a small sniff, turning back to his own thoughts." } ],
       '@back': [ { say: 'master', text: 'You again. Well?', act: "Mildly impatient, but there's a flicker of interest." } ],
     } },
+    // the healer in the cottage with the garden (SURF.npcs; his sheet: tools/add_master.py)
+    healer: { name: 'Aldric the Healer', nodes: {
+      '@leave': [ { say: 'healer', text: 'Mind the step on your way out.', act: "Mild and friendly, calling after them, already turning back to his herbs." } ],
+      '@back': [ { say: 'healer', text: 'Now, where were we?', act: "Warm, unhurried, wiping his hands on his apron." } ],
+    } },
   },
 
   // the voices the lines are spoken in (tools/story/voice.js; README, Dialogue: Voice-over): each speaker's brief,
   // to which a line's own direction (its `act`) is added as "In this line: …"
   voices: {
     garrick: { voice: 'ash', style: "You are voice-acting Garrick, a weathered hunter in his fifties, in a dark fantasy game. Low, gravelly voice, rural northern English accent; dry humour with warmth underneath. This is a performance, not a narration: you are talking to a young traveller standing right in front of you at the mouth of a haunted crypt, at dusk. Act it like a scene in a film: real feeling, natural pauses and breaths, emphasis, changes of pace and volume." },
+    healer: { voice: 'onyx', style: "You are voice-acting Aldric, a village healer in his late forties, in a dark fantasy game. Warm, low, steady voice; calm and kind, a little weary, with a quiet firmness he doesn't need to raise. This is a performance, not a narration: you are standing in your cottage among drying herbs, at dusk, talking to a young adventurer who has just come in. Real feeling, natural pauses, small breaths." },
     master: { voice: 'fable', style: "You are voice-acting the Hermit, a very small, wiry old man in a hooded cloak, a retired master of the twinblade, in a dark fantasy game. Thin, dry, slightly raspy voice; quiet, precise and economical with words, never hurried; sardonic and faintly amused, with a teacher's sternness and buried kindness. This is a performance, not a narration: you are standing at the door of your shed by a lake, at dusk, talking to a young adventurer right in front of you. Real feeling, natural pauses, small breaths." },
     hero: {
       m: { voice: 'echo', style: "You are voice-acting a young male adventurer in a dark fantasy game, talking to an old hunter at the mouth of a haunted crypt, at dusk. This is a performance, not a narration: speak to him like a scene in a film, conversational and alive, curiosity and nerves held in check, a hint of bravado." },
@@ -166,6 +172,7 @@ STORIES.story = {
         { go: 'start' },
       ],
       teach: [
+        { go: 'noBlade', if: "!(has('twinblade') || has('dervishblade') || has('moonblade'))" },
         { go: 'done', if: "skill('twinblade') >= 5" },
         { go: 'notYet', if: "!canTrain('twinblade', 5)" },
         { go: 'offer' },
@@ -193,6 +200,21 @@ STORIES.story = {
         { do: 'N.more = true' },
         { go: 'offer' },
       ],
+      // no twinblade of any kind: the hero says so, and he gives the plainest one (once; after that he won't)
+      noBlade: [
+        { say: 'hero', text: "I don't have a twinblade.", act: "A little embarrassed, showing your empty hands." },
+        { go: 'lostBlade', if: 'N.blade' },
+        { say: 'master', text: "No blade, and you want lessons? Hm.", act: "Dry and incredulous, a small disbelieving huff." },
+        { say: 'master', text: "Wait here.", act: "Curt, turning toward the shed's door." },
+        { say: 'master', text: "Take this one. An old one of mine. It's seen worse hands than yours.", act: "Gruff, handing over a worn blade; a hidden fondness for it." },
+        { do: "give('twinblade', 1); N.blade = true" },
+        { say: 'master', text: "Use it down there. When it feels like part of your arm, come back.", act: "Stern instruction, slow, a teacher's last word." },
+        { go: 'start' },
+      ],
+      lostBlade: [
+        { say: 'master', text: "Then where's the one I gave you? Lost it, did you? I'm a teacher, not a smithy.", act: "Sharp and exasperated, a dry scold." },
+        { go: 'start' },
+      ],
       notYet: [
         { say: 'master', text: "Not yet. Your hands don't know the blade. Use it. Bleed with it. Then come back.", act: "Stern and patient, slow, each sentence a command." },
         { go: 'start' },
@@ -204,6 +226,62 @@ STORIES.story = {
       ],
       bye: [
         { say: 'master', text: "Mind the lake on your way. It's deeper than it looks.", act: "Dry, a hint of warning and odd kindness." },
+      ],
+    } },
+
+    // the healer (README, The surface: The healer; story/story.md, The healer): he heals for gold (no potions), and
+    // won't while the hero holds a weapon (armed). He greets the hero coming in, once; later he waits for a click
+    { id: 'healer-armed-first', who: 'healer', when: 'armed', hail: 3, priority: 1, nodes: {
+      start: [
+        { say: 'healer', text: "Stop there, friend.", act: "Calm but firm, raising a hand, not afraid." },
+        { go: 'healer-armed' },
+      ],
+    } },
+    { id: 'healer-armed', who: 'healer', when: 'armed', repeat: true, priority: 1, nodes: {
+      start: [
+        { say: 'healer', text: "You come into my house with a weapon in your hand? Not in here. Put it away, and then we'll talk.", act: "Quietly offended and immovable, steady and low; a pointed pause before 'Not in here'." },
+      ],
+    } },
+    { id: 'healer-first', who: 'healer', when: '!armed', hail: 3, nodes: {
+      start: [
+        { say: 'healer', text: "Come in, come in. Mind the herbs by the door.", act: "Welcoming and warm, a little distracted, looking up from his work table." },
+        { say: 'healer', text: "I'm Aldric. I patch up what the crypt leaves of people. Cuts, bites, burns. The odd curse.", act: "Matter-of-fact and gentle, with a tired, dry smile on 'The odd curse'." },
+        { say: 'healer', text: "I don't brew potions, mind. My hands do the work, not bottles. And I don't work for nothing.", act: "Kindly but plain about it, a small apologetic shrug at the end." },
+        { go: 'healer-ask' },
+      ],
+    } },
+    { id: 'healer-again', who: 'healer', when: "seen('healer-first') && !armed", repeat: true, nodes: {
+      start: [
+        { say: 'healer', text: "Back again? Let me look at you. Hm. Sit down.", if: 'hurt', act: "Concerned but unflustered, looking them over, a small frown." },
+        { say: 'healer', text: "Back again, and in one piece. That's how I like to see you.", if: '!hurt', act: "Pleased and warm, a gentle smile in the voice." },
+        { go: 'healer-ask' },
+      ],
+    } },
+    // the questions (the two above jump here; when there's no wound, no healing on offer)
+    { id: 'healer-ask', who: 'healer', when: 'false', repeat: true, nodes: {
+      start: [
+        { choose: [
+          { text: "Heal my wounds. ({healFee} gold)", if: 'hurt', to: 'heal' },
+          { text: 'Will you sell me a potion?', to: 'potion', act: "Hopeful, a little cheeky." },
+          { text: 'Goodbye.', to: 'bye', act: "Grateful and polite, heading for the door." },
+        ] },
+      ],
+      heal: [
+        { go: 'poor', if: 'gold < healFee' },
+        { do: "gold -= healFee; heal(); sound('potion')" },
+        { say: 'healer', text: "Hold still. This will sting. There. Good as new, near enough.", act: "Soothing and practised, a brief pause while he works, then satisfied." },
+        { go: 'start' },
+      ],
+      poor: [
+        { say: 'healer', text: "Your purse is lighter than your wounds, friend. Come back when it isn't.", act: "Rueful and sympathetic, but not budging; a soft sigh." },
+        { go: 'start' },
+      ],
+      potion: [
+        { say: 'healer', text: "No. I don't trust bottles. The keepers down below sell them, if you trust the keepers.", act: "Gently dismissive, a dry, knowing note on the last words." },
+        { go: 'start' },
+      ],
+      bye: [
+        { say: 'healer', text: "Go carefully. And come back whole, or at least in few pieces.", act: "Warm and a little worried, a dry joke to soften it." },
       ],
     } },
   ],

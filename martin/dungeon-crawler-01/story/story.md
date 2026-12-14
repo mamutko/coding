@@ -69,13 +69,14 @@ the coin. Then (and on **Can you teach me more of the bow?** after that):
 ### Walking away
 
 Mid-conversation, he lets the hero go with a dry remark ("Mind the dark, then."); coming back, he picks up
-("Where were we?").
+("Where were we?"). If the hero walked off on a "not yet" to a lesson, he doesn't repeat it: he looks again, and if
+they're ready now, he teaches (the game makes the check again; README, Dialogue: How a conversation plays).
 
 The hero's side is voiced too, in both hero voices (male and female, by the hero's look).
 
 ## The Hermit, the twinblade master
 
-A slight, wiry old man, a little shorter than the hero, in a long, worn, hooded grey cloak, a twinblade (a double-ended sword) strapped across
+A slight, wiry old man, about as tall as the hero (slender, so he looks taller), in a long, worn, hooded grey cloak, a twinblade (a double-ended sword) strapped across
 his back. He lives alone in a shed beyond the lake (south of it, out of the way: few find it) and stands at its
 door; he doesn't walk about. Dry, sardonic, economical with words; a stern teacher with buried kindness. Once a
 master of the twinblade; now he would rather be left alone, but he teaches, for gold. His name is Wren, which he
@@ -95,6 +96,10 @@ their hands. Then the hero can ask (and later, on a click, after "Back again. St
 - **Why the twinblade?** A sword guards one side; a twinblade has no back: you turn, it turns. Done badly, it's a
   weak weapon; done well, the blade is always coming.
 - **Teach me the twinblade.** (not once he has said there's nothing more)
+  - the hero has no twinblade of any kind: the hero says so ("I don't have a twinblade."); no blade, and they want
+    lessons? He goes in and gives them one of his old ones (a plain Twinblade): it's seen worse hands than theirs;
+    use it down there, and when it feels like part of their arm, come back. Only once: asked again without one,
+    where's the one he gave them? Lost it, did they? He's a teacher, not a smithy.
   - a Master already: there's nothing more he can teach; they're a master now, try to act like one (not asked again);
   - not at the training threshold: not yet; their hands don't know the blade; use it, bleed with it, come back;
   - otherwise the lesson costs (the fee for the next level, see README, Weapon mastery: Teachers); if they can't
@@ -106,3 +111,30 @@ their hands. Then the hero can ask (and later, on a click, after "Back again. St
 - **Goodbye.** Mind the lake on the way; it's deeper than it looks.
 
 Walking away: "Go, then. I was busy anyway."; coming back: "You again. Well?"
+
+## The healer
+
+**Aldric the Healer**, a sturdy, kindly man in his late forties with a short grey-streaked beard and tied-back hair,
+in a long linen robe with rolled sleeves and a stained leather apron hung with herb pouches. He lives in the cottage
+with the garden and patches up what the crypt leaves of people. He heals with his hands and his herbs, not potions:
+he doesn't trust bottles, and sells none. Calm, warm, a little weary; firm without raising his voice. He never says
+the hero's name.
+
+**Voice:** warm, low and steady, calm and kind, a little weary.
+
+**A weapon in hand.** He won't serve anyone holding a weapon in his house. A hero who comes in armed the first time
+is stopped ("Stop there, friend."); any time a hero holding a weapon talks to him: "You come into my house with a
+weapon in your hand? Not in here. Put it away, and then we'll talk." Nothing else until it's put away.
+
+**The first meeting** (unarmed; he greets the hero coming in): come in, mind the herbs by the door. He's Aldric; he
+patches up what the crypt leaves of people: cuts, bites, burns, the odd curse. He doesn't brew potions: his hands do
+the work, not bottles; and he doesn't work for nothing. **Later** (on a click): wounded, "Back again? Let me look at
+you. Hm. Sit down."; whole, "Back again, and in one piece. That's how I like to see you." Then the hero can ask:
+
+- **Heal my wounds. (N gold)** (only when wounded; N: 1 gold a point of missing life): if they can't pay, their
+  purse is lighter than their wounds, come back when it isn't. Else they pay and he heals them fully: hold still,
+  this will sting; there, good as new, near enough.
+- **Will you sell me a potion?** No: he doesn't trust bottles. The keepers below sell them, if you trust the keepers.
+- **Goodbye.** Go carefully, and come back whole, or at least in few pieces.
+
+Walking away: "Mind the step on your way out."; coming back: "Now, where were we?"

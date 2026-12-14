@@ -28,6 +28,9 @@ Raw sheets (tools/raw):
               twinblade) as the style reference, 3 x 2 cells on magenta: six double-bladed swords; cell 4 (curved
               blades, red grip; the user's pick) is the Twinblade, cell 1 (brass guards) the Dervish Blade, cell 2
               (blackened steel, a moonstone in the grip) the Moonsteel Twinblade.
+  knuckles.png  Google gemini-3.1-flash-image edit with six weapon and glove icons from the atlas as the style
+              reference, 3 x 2 cells on magenta: six knuckle dusters (v276); cell 1 (iron wrapped in leather
+              straps) is the Iron Knuckles, cell 3 (blackened steel with spikes) the Spiked Knuckles.
 Then it rewrites assets/meta.json and the inline `const META = ...` line in index.html.
 """
 import ast, json, pathlib, re, sys
@@ -62,6 +65,7 @@ SHEETS = [
     ("crossbows.png", 3, 2, [(0, "crossbow"), (2, "arbalest")]),
     ("crowd.png", 3, 2, [(0, "flail"), (1, "morningstar"), (3, "glaive"), (5, "halberd")]),
     ("twinblades.png", 3, 2, [(4, "twinblade"), (1, "dervishblade"), (2, "moonblade")]),
+    ("knuckles.png", 3, 2, [(1, "ironknuckles"), (3, "spikedknuckles")]),
 ]
 
 
