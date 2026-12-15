@@ -113,9 +113,6 @@ in `README.md` and remove it from this list (keep the numbers of the remaining i
     weapon, and armor such as helm, body armor, gloves), and the weapon is animated in combat (the sword swings,
     the bow draws) instead of the swing being shown only as an effect.
 
-23. **Item value in the pack** (suggested 2026-11-30) — show an item's value when hovering over or clicking it
-    in the inventory (today the price is shown only in a keeper's market).
-
 24. **Hero skills** (suggested 2026-11-30; builds on weapon mastery, #19) — besides weapon mastery, the hero can
     learn other skills, each with its own levels, learned by doing and by training with NPCs (as in #19):
     - **Combat skills** — special combo attacks (e.g. a sequence of blows that ends in a stronger one), and

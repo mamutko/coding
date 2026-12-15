@@ -9,9 +9,16 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v282 — item value in the pack (2026-12-15)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 282`)*
+
+- Pack and equipped items' tooltips (hover, or the action box on a click or tap) show their value and what a
+  keeper pays for them, per piece for stacks (todo #23).
+
 ## v281 — smaller knuckle icons (2026-12-15)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 281`)*
+Commit: 80ee2d8
 
 - The Iron and Spiked Knuckles icons are drawn at 50 % of their cell (the Short Sword at 60 %).
 

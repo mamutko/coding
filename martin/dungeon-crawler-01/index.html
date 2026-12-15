@@ -233,6 +233,7 @@
      action buttons; the mouse hints are hidden */
   #tooltip.pinned { pointer-events: auto; }
   #tooltip.pinned .mh { display: none; }
+  #tooltip .val { margin-top: 3px; } #tooltip .val b { color: #e8c35a; }
   #tooltip .tActs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   #tooltip .tActs button { padding: 7px 12px; font-size: 13px; }
   #tooltip .tKeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 7px; font-size: 13px; color: var(--ink-dim); }
@@ -550,12 +551,12 @@
     <button id="dbgProf" title="Stand still where it is slow: each layer of the picture is left out in turn for a moment and the frames timed (about 30 s)">Profile rendering</button>
     <div id="dbgProfOut"></div></div>
 
-<script src="story/story.js?v=281"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=281"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=281"></script>
-<script src="net.js?v=281"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=281"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=281"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=282"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=282"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=282"></script>
+<script src="net.js?v=282"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=282"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=282"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // Recipes for the ground worker (GWORK, REC): what a gradient or a pattern was made from (RECIPE: its kind,
@@ -597,7 +598,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 281;
+const VERSION = 282;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -5877,10 +5878,17 @@ function compareHtml(it) {
   return `<div class="cmp">${label}: <span class="cmpName">${cur.name}</span>` + (rows.length
     ? '<table class="cmpT">' + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</table>' : '<br>No differences.') + '</div>';
 }
+// An item's worth in the pack and equipment tooltips (v282): its value (what a keeper sells it for) and what a
+// keeper pays for it (KEEPER.sell of the value); per piece for a stack, with the stack's total
+function valueLine(it) {
+  const n = stackCount(it), each = n > 1 ? ' each' : '';
+  return `<div class="ty val">Value <b>${itemValue(it, true)}</b> gold${each}${n > 1 ? ' (' + itemValue(it) + ' for ' + n + ')' : ''}` +
+    ` · a keeper pays <b>${sellPrice(it, true)}</b>${each}</div>`;
+}
 function showRefTip(ref, cmp = true) {   // cmp false: the action box adds the comparison itself, below its buttons
   const t = $('tooltip');
   const it = refItem(ref); if (!it) { hideTip(); return; }
-  let s = itemLines(it);
+  let s = itemLines(it) + valueLine(it);
   if (it.slot === 'use') s += `<div class="ty mh" style="margin-top:4px">Click for actions · double-click to use · right-click or Shift+click to drop · 1–0 to bind</div>`;
   else if (ref.startsWith('inv:')) {
     if (cmp) s += compareHtml(it);
@@ -9059,7 +9067,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=281'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=282'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>
