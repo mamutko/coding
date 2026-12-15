@@ -3743,7 +3743,8 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
   - `tools/raw/knuckles.png` (v276): Google `gemini-3.1-flash-image` `edit` (~$0.07) with six weapon and glove icons
     from the atlas on magenta as the style reference: six knuckle dusters. Cell 1 (iron wrapped in leather straps)
     is the Iron Knuckles (`ironknuckles`), cell 3 (blackened steel with spikes) the Spiked Knuckles
-    (`spikedknuckles`); row 10 of `items.webp`.
+    (`spikedknuckles`); row 10 of `items.webp`. Since v281 both are drawn at 50 % of their cell (`SCALE` in
+    `tools/add_items.py`), so they look smaller than a sword.
   - `tools/raw/shortswords.png` (v277): Google `gemini-3.1-flash-image` `edit` (~$0.07) with six sword and weapon
     icons from the atlas on magenta as the style reference: six clean short swords. Cell 0 replaces the original
     Short Sword icon in its own cell (`REPLACE` in `tools/add_items.py`): the first one was rusty and red-stained

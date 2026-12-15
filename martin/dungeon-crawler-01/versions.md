@@ -9,9 +9,15 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v281 — smaller knuckle icons (2026-12-15)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 281`)*
+
+- The Iron and Spiked Knuckles icons are drawn at 50 % of their cell (the Short Sword at 60 %).
+
 ## v280 — a still smaller short sword icon (2026-12-15)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 280`)*
+Commit: 222fc52
 
 - The Short Sword's icon is drawn at 60 % of its cell (v279: 75 %).
 

@@ -70,6 +70,9 @@ SHEETS = [
     ("twinblades.png", 3, 2, [(4, "twinblade"), (1, "dervishblade"), (2, "moonblade")]),
     ("knuckles.png", 3, 2, [(1, "ironknuckles"), (3, "spikedknuckles")]),
 ]
+# icons drawn smaller than their cell (the scale of the fitted size), so they don't look as big as a sword:
+# v281 knuckles at 50 % (a hand-sized thing; the Short Sword is at 60 %)
+SCALE = {"ironknuckles": 0.5, "spikedknuckles": 0.5}
 # icons of the original rows painted over in their own cells: (sheet, cols, rows, cell index, item key, scale)
 REPLACE = [
     # v277: a clean blade (the first one looked bloody); v279: drawn at 75 % so it looks shorter than the Longsword, v280: 60 %
@@ -143,7 +146,7 @@ def main():
             cell = keep_main(key_cell(rgb[y0:y1, x0:x1], 6), 0.3, True)
             b = bbox(cell)
             im = Image.fromarray(cell[b[1]:b[3], b[0]:b[2]], "RGBA")
-            k = (ICON - 6) / max(im.size)
+            k = (ICON - 6) * SCALE.get(key, 1.0) / max(im.size)
             icons.append((key, im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)))
     meta = json.loads((GAME / "assets" / "meta.json").read_text())
     keep = {k: v for k, v in meta["items"].items() if v[1] < ICON * BASE_ROWS}
