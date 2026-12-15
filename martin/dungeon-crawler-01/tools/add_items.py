@@ -72,8 +72,8 @@ SHEETS = [
 ]
 # icons of the original rows painted over in their own cells: (sheet, cols, rows, cell index, item key, scale)
 REPLACE = [
-    # v277: a clean blade (the first one looked bloody); v279: drawn at 75 % so it looks shorter than the Longsword
-    ("shortswords.png", 3, 2, 0, "shortsword", 0.75),
+    # v277: a clean blade (the first one looked bloody); v279: drawn at 75 % so it looks shorter than the Longsword, v280: 60 %
+    ("shortswords.png", 3, 2, 0, "shortsword", 0.6),
 ]
 
 

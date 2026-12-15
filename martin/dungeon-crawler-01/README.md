@@ -3747,7 +3747,7 @@ walk cycles, plus small tests; since then $1.58 for the four keepers' walk cycle
   - `tools/raw/shortswords.png` (v277): Google `gemini-3.1-flash-image` `edit` (~$0.07) with six sword and weapon
     icons from the atlas on magenta as the style reference: six clean short swords. Cell 0 replaces the original
     Short Sword icon in its own cell (`REPLACE` in `tools/add_items.py`): the first one was rusty and red-stained
-    and looked bloody, too creepy for the hero's first weapon. Since v279 it is drawn at 75 % of the cell
+    and looked bloody, too creepy for the hero's first weapon. Since v280 it is drawn at 60 % of the cell (v279: 75 %)
     (the `scale` in `REPLACE`), so it looks shorter than the Longsword (every other icon fills its cell).
   - The **quiver** icon (`quiver`) isn't used yet; it is meant for limited ammo (todo #15).
 - **Stairs up** (built by `tools/add_stairs.py`, ~$0.07): `tools/raw/stairs_up.png`, Google
