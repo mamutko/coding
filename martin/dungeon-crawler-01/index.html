@@ -551,12 +551,12 @@
     <button id="dbgProf" title="Stand still where it is slow: each layer of the picture is left out in turn for a moment and the frames timed (about 30 s)">Profile rendering</button>
     <div id="dbgProfOut"></div></div>
 
-<script src="story/story.js?v=282"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
-<script src="story/demo.js?v=282"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
-<script src="story/story.voices.js?v=282"></script>
-<script src="net.js?v=282"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
-<script src="account.js?v=282"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
-<script src="realm.js?v=282"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
+<script src="story/story.js?v=283"></script>   <!-- the dialogue (STORIES.story), written from story/story.md: see README, Dialogue -->
+<script src="story/demo.js?v=283"></script>   <!-- the sandbox's demo dialogue (STORIES.demo), from story/demo.md -->
+<script src="story/story.voices.js?v=283"></script>
+<script src="net.js?v=283"></script>   <!-- the Rift's network: Supabase presence and WebRTC (see README, The Rift; multiplayer.md) -->
+<script src="account.js?v=283"></script>   <!-- signing in and heroes kept on the server (see README, Accounts) -->
+<script src="realm.js?v=283"></script>   <!-- the Rift: the portal and its dial on the surface, realms (see README, The Rift; multiplayer.md) -->   <!-- the story's voice clips (VOICE_CLIPS), made by tools/story/voice.js -->
 <script>
 'use strict';
 // Recipes for the ground worker (GWORK, REC): what a gradient or a pattern was made from (RECIPE: its kind,
@@ -598,7 +598,7 @@ const DIR_ROW = [0, 7, 6, 5, 4, 3, 2, 1];      // screen sector (S,SE,E,NE,N,NW,
 const $ = id => document.getElementById(id);
 // Game version, shown muted at the bottom right of the title screen. Increment it before every push, so a player
 // can tell whether the page is up to date (and regenerate catalog.html, see README).
-const VERSION = 282;
+const VERSION = 283;
 const rnd = Math.random;
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pick = a => a[Math.floor(rnd() * a.length)];
@@ -4796,7 +4796,7 @@ function objCenter(o) { return o.fx !== undefined ? [o.fx, o.fy] : [o.x + 0.5, o
 // =====================================================================================
 // A keeper stands in a quiet, furnished room of its own on every KEEPER.every-th depth (3, 6, 9, ...). Clicking it
 // opens the market: its wishes (things it wants, each traded for a magic or rare item), its goods for gold (gear of
-// depth + KEEPER.plus, sometimes magic or rare), selling pack items for KEEPER.sell of their value, and healing.
+// depth + KEEPER.plus, sometimes magic or rare), selling pack items for KEEPER.sell of its price, and healing.
 const HEALER = { perLife: 1 };   // the village healer's fee: gold per point of missing life (a keeper's: KEEPER.heal)
 const KEEPER = { every: 3, plus: 3, sell: 0.25, stock: [4, 6], wishes: 2, heal: d => 1 + 0.15 * d, reach: 3,
   meet: 1.4, speed: 1.6, walkMax: 8, scale: 1 };   // walking up to the hero: stops meet tiles away, at speed tiles/s, for at most walkMax s
@@ -4806,21 +4806,24 @@ const KEEPERS = [null,
   { name: 'Mirela the Peddler', greet: 'Potions, trinkets, a little luck. Come and look.' },
   { name: 'Old Tobias', greet: 'Ah, a customer! Rare finds for rare folk.' }];
 const keeperAt = d => d % KEEPER.every === 0;
-// Item value (the keeper's price; it buys for KEEPER.sell of it): 12 · L² + 50 for an item type unlocking at depth L
-// (rings and amulets count as L = 3 + 3 · affix tier), × 2.5 for magic and × 5 for rare items, + 15 % per affix
-// tier above 1. Potions and fire bombs have fixed prices per piece.
+// A keeper's price (what it sells an item for; it buys for KEEPER.sell of it): 12 · L² + 50 for an item type
+// unlocking at depth L (rings and amulets count as L = 3 + 3 · affix tier), × 2.5 for magic and × 5 for rare items,
+// + 15 % per affix tier above 1. Potions and fire bombs have fixed prices per piece.
 const UNIT_VALUE = { health: 40, ironskin: 60, frost: 150, escape: 60, return: 60, firebomb: 50 };
-function itemValue(it, one = false) {
+function keeperPrice(it, one = false) {
   if (it.slot === 'use') return UNIT_VALUE[it.pot] * (one ? 1 : it.count);
   if (isBomb(it)) return UNIT_VALUE.firebomb * (one ? 1 : it.count);
   const b = BASES[it.base] || { lvl: 1 }, tier = itemTier(it), L = JEWELRY[it.slot] ? 3 + 3 * Math.max(1, tier) : b.lvl;
   const mult = it.rarity === 'rare' ? 5 : it.rarity === 'magic' ? 2.5 : 1;
   return Math.round((12 * L * L + 50) * mult * (1 + 0.15 * Math.max(0, tier - 1)));
 }
-const sellPrice = (it, one) => Math.max(1, Math.round(itemValue(it, one) * KEEPER.sell));
+// An item's value (v283, shown in tooltips and the market): the middle of the keepers' 4× spread, half what a keeper
+// sells it for and twice what it pays (√KEEPER.sell of the price)
+const itemValue = (it, one = false) => Math.max(1, Math.round(keeperPrice(it, one) * Math.sqrt(KEEPER.sell)));
+const sellPrice = (it, one) => Math.max(1, Math.round(keeperPrice(it, one) * KEEPER.sell));
 // The price of a keeper's goods: its value, less the discount the story gave with this keeper (its N.discount, 0-0.9)
 const mkDiscount = () => { const o = MK.o; if (!o || !G.hero.story) return 0; const d = +npcBag(storyIds(o)[0]).discount || 0; return Math.min(0.9, Math.max(0, d)); };
-const buyPrice = it => Math.max(1, Math.round(itemValue(it) * (1 - mkDiscount())));
+const buyPrice = it => Math.max(1, Math.round(keeperPrice(it) * (1 - mkDiscount())));
 // Wishes: what a keeper wants, and the magic (or rare) item it offers for it. Gear wishes take the least valuable
 // matching item from the pack; potion and bomb wishes take that many from a stack.
 const WISH_GEAR = [['head', 'any helm', 'a magic or rare helm'], ['chest', 'any body armor', 'magic or rare body armor'],
@@ -4850,7 +4853,7 @@ const wishMatches = (w, it) => !!it && (w.kind === 'gear' ? !isBomb(it) && it.sl
   : w.kind === 'potion' ? it.slot === 'use' && it.pot === w.pot && it.count >= w.n : isBomb(it) && it.count >= w.n);
 function wishGive(w) {   // the pack index the wish would take, or -1
   const h = G.hero; let best = -1;
-  h.inv.forEach((it, i) => { if (wishMatches(w, it) && (best < 0 || itemValue(it) < itemValue(h.inv[best]))) best = i; });
+  h.inv.forEach((it, i) => { if (wishMatches(w, it) && (best < 0 || keeperPrice(it) < keeperPrice(h.inv[best]))) best = i; });
   return best;
 }
 // ---- The market screen
@@ -5878,12 +5881,12 @@ function compareHtml(it) {
   return `<div class="cmp">${label}: <span class="cmpName">${cur.name}</span>` + (rows.length
     ? '<table class="cmpT">' + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</table>' : '<br>No differences.') + '</div>';
 }
-// An item's worth in the pack and equipment tooltips (v282): its value (what a keeper sells it for) and what a
-// keeper pays for it (KEEPER.sell of the value); per piece for a stack, with the stack's total
+// An item's worth in the pack and equipment tooltips (v282): its value (v283: the middle of the keepers' spread) and
+// what a keeper pays for it; per piece for a stack, with the stack's total
 function valueLine(it) {
   const n = stackCount(it), each = n > 1 ? ' each' : '';
   return `<div class="ty val">Value <b>${itemValue(it, true)}</b> gold${each}${n > 1 ? ' (' + itemValue(it) + ' for ' + n + ')' : ''}` +
-    ` · a keeper pays <b>${sellPrice(it, true)}</b>${each}</div>`;
+    ` · a keeper sells for <b>${keeperPrice(it, true)}</b>, pays <b>${sellPrice(it, true)}</b>${each}</div>`;
 }
 function showRefTip(ref, cmp = true) {   // cmp false: the action box adds the comparison itself, below its buttons
   const t = $('tooltip');
@@ -9067,7 +9070,7 @@ loadAll().then(() => {
 <!-- sandbox:start -->
 <script>
 // ?sandbox in the address: load the test scenarios (sandbox.js, see README, Sandbox)
-if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=282'; document.body.appendChild(sb); }
+if (new URLSearchParams(location.search).has('sandbox')) { const sb = document.createElement('script'); sb.src = 'sandbox.js?v=283'; document.body.appendChild(sb); }
 </script>
 <!-- sandbox:end -->
 </body>

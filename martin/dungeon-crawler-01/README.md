@@ -2581,7 +2581,7 @@ Spells written on scrolls, read aloud. A scroll is a use item like a potion (it 
 is used from the pack, the equipment overlay or its key (see [Actions](#actions)). Using one is **reading it**:
 the scroll is used up, the hero speaks its incantation (`time` s, the weapon hand busy: no attacks; walking goes on),
 it shows as the equipped item meanwhile (its quick key lit, the attack button showing it) and above the hero's head,
-then its spell goes off and the weapon comes back. Keepers buy and sell it like a potion (value 150 a scroll).
+then its spell goes off and the weapon comes back. Keepers buy and sell it like a potion (a keeper sells one for 150 gold; value 75).
 
 **Scrolls of travel** (`root: true`: the hero stands still while reading them; walking, attacking and other actions
 wait) take the hero between the crypt and the surface. Their stacks: a scroll of return stacks only with others of
@@ -2611,7 +2611,7 @@ its depth (`stackOf(pot, depth)`; `makePotion('return', n, depth)` names it "Scr
   swallows you. You return to depth N: <name>." The scroll is **used up**; the hero is saved.
 - **Where they come from:** Garrick gives the hero a scroll of surface escape in their first meeting, and another
   whenever asked while the hero carries none (see [Dialogue](#dialogue)); every keeper sells them, one at a time,
-  never sold out (see [Keepers of the Crypt](#keepers-of-the-crypt-the-market)). Value 60 gold each (both kinds).
+  never sold out (see [Keepers of the Crypt](#keepers-of-the-crypt-the-market)). A keeper sells them for 60 gold each (both kinds; value 30).
 
 Scrolls of frost are found in three places: the satchel on the surface holds 2 (see [The surface](#the-surface-depth-0)), the guardian's chest in a dragon's lair holds 3–5 scrolls of frost besides its loot (see [The dragon](#the-dragon)), and the chest on the lake room's shore holds 4 scrolls of frost (see
 [Dungeon generation](#dungeon-generation)). Nothing else drops them.
@@ -2838,20 +2838,22 @@ constants are `KEEPER` in the code.
     a stack, for the offered item. It goes into the pack, or onto the floor if the pack is full. The wish is then
     done. Equipped items never count.
 - **For sale** (`KEEPER.stock`, 4–6 items, `makeMarket`): gear of depth + 3 (`KEEPER.plus`) rolled like loot with a
-  0.25 rarity boost, so mostly common items, with magic and rare ones if you're lucky. Buying costs the item's
-  value (less the keeper's story discount, if any: see [Dialogue](#dialogue)) and needs a free pack cell. A
+  0.25 rarity boost, so mostly common items, with magic and rare ones if you're lucky. Buying costs the keeper's
+  price (twice the item's value; less the keeper's story discount, if any: see [Dialogue](#dialogue)) and needs a free pack cell. A
   bought item's cell stays empty.
 - **Scrolls of surface escape, always** (the first stock cell; `endless`): bought one at a time for 60 gold (less
   the discount), onto the pack's stack or into a free cell; the cell never empties (its tooltip says "The keeper
   has plenty."). See [Scrolls](#scrolls).
-- **Your pack** shows every pack item with its sell price. Selling gives `KEEPER.sell` (25 %) of the value, for
+- **Your pack** shows every pack item with its sell price. Selling gives `KEEPER.sell` (25 %) of the keeper's price (half the value), for
   one at a time from a stack (or the whole stack), and clears quick keys bound to a sold item.
 - **Services:** **heal** to full life for `1 + 0.15 × depth` gold per missing life point (1.45 at depth 3, 1.9 at
   depth 6).
-- **Values** (`itemValue`):
-  - an item type unlocking at depth L is worth `12 × L² + 50` (a Short Sword 62, a Broadsword 350, a War Bow 2750);
+- **Prices and values** (`keeperPrice`, `itemValue`). A keeper sells for 4 × what it pays; an item's **value** is
+  the middle of that spread (since v283; before, the value was the keeper's price): half the keeper's price and
+  twice what a keeper pays (a Short Sword: sold for 62, value 31, bought for 16). The keeper's price:
+  - an item type unlocking at depth L costs `12 × L² + 50` (a Short Sword 62, a Broadsword 350, a War Bow 2750);
   - rings and amulets count as L = 3 + 3 × their affix tier;
-  - magic items are worth × 2.5 and rare ones × 5, plus 15 % per affix tier above 1;
+  - magic items cost × 2.5 and rare ones × 5, plus 15 % per affix tier above 1;
   - potions, scrolls and fire bombs have fixed prices per piece: health 40, iron skin 60, scroll of frost 150, fire bomb 50.
 
   For comparison, a level holds about 250 × depth gold (100 at depth 1, 370 at 3, 1300 at 6, 2400 at 9), so a hero
@@ -3155,9 +3157,10 @@ If it doesn't fit the screen it is scaled down to fit (see HUD, Phones).
   armor, and every bonus. For pack items the comparison follows (see *Comparing* below), then the hint line. A potion's tooltip shows its name in its colour, "Potion ·
   instant use", its effect and the stack count. A hint line lists the mouse actions.
 - **Item value** (since v282, `valueLine`; in the tooltip and the action box of pack and equipped items, not on
-  the HUD's quick keys): "Value *N* gold · a keeper pays *M*", the item's value (what a keeper sells it for,
-  `itemValue`) and what a keeper buys it for (`sellPrice`, 25 % of the value). For a potion, scroll or fire bomb
-  stack it is per piece, with the stack's total ("Value 40 gold each (400 for 10) · a keeper pays 10 each").
+  the HUD's quick keys): "Value *N* gold · a keeper sells for *P*, pays *M*": the item's value (`itemValue`, the
+  middle of the keepers' spread since v283), what a keeper sells it for (`keeperPrice`, twice the value) and what a
+  keeper buys it for (`sellPrice`, half the value). For a potion, scroll or fire bomb stack it is per piece, with
+  the stack's total ("Value 20 gold each (200 for 10) · a keeper sells for 40, pays 10 each").
 - **Comparing** (`compareHtml`, in a pack item's tooltip and action box; not for potions, scrolls or fire bombs):
   - **What it is compared with** (`compareTarget`): a weapon with the **last equipped weapon of its class**,
     melee (swords, axes) or ranged (bows, crossbows): the equipped weapon if it is of that class ("Equipped:"),

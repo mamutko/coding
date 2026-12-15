@@ -9,9 +9,17 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v283 — an item's value is the middle of the keepers' spread (2026-12-15)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 283`)*
+
+- Keepers' prices are unchanged (they sell for 4 × what they pay), but an item's value is now the middle: half
+  what a keeper sells it for, twice what it pays (a Short Sword: value 31, sold for 62, bought for 16). Tooltips
+  show all three: "Value 31 gold · a keeper sells for 62, pays 16".
+
 ## v282 — item value in the pack (2026-12-15)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 282`)*
+Commit: 105a581
 
 - Pack and equipped items' tooltips (hover, or the action box on a click or tap) show their value and what a
   keeper pays for them, per piece for stacks (todo #23).
