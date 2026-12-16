@@ -3157,10 +3157,9 @@ If it doesn't fit the screen it is scaled down to fit (see HUD, Phones).
   armor, and every bonus. For pack items the comparison follows (see *Comparing* below), then the hint line. A potion's tooltip shows its name in its colour, "Potion ·
   instant use", its effect and the stack count. A hint line lists the mouse actions.
 - **Item value** (since v282, `valueLine`; in the tooltip and the action box of pack and equipped items, not on
-  the HUD's quick keys): "Value *N* gold · a keeper sells for *P*, pays *M*": the item's value (`itemValue`, the
-  middle of the keepers' spread since v283), what a keeper sells it for (`keeperPrice`, twice the value) and what a
-  keeper buys it for (`sellPrice`, half the value). For a potion, scroll or fire bomb stack it is per piece, with
-  the stack's total ("Value 20 gold each (200 for 10) · a keeper sells for 40, pays 10 each").
+  the HUD's quick keys): "Value *N* gold", the item's value (`itemValue`, the middle of the keepers' spread since
+  v283). Keeper prices are left to the market (shown there; in the tooltip v283 only). For a potion, scroll or fire
+  bomb stack it is per piece, with the stack's total ("Value 20 gold each (200 for 10)").
 - **Comparing** (`compareHtml`, in a pack item's tooltip and action box; not for potions, scrolls or fire bombs):
   - **What it is compared with** (`compareTarget`): a weapon with the **last equipped weapon of its class**,
     melee (swords, axes) or ranged (bows, crossbows): the equipped weapon if it is of that class ("Equipped:"),

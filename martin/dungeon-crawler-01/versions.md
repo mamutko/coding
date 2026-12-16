@@ -9,9 +9,15 @@ Small changes that build on the one before are merged into one entry (e.g. *v38�
 list. The **Commit** line names the commit of the entry's last version; the newest entry gets its commit when
 the next version is recorded.
 
+## v284 — just the value in item tooltips (2026-12-16)
+
+Commit: *(the next version records it; until then, the latest commit that set `VERSION = 284`)*
+
+- Pack and equipment tooltips show only the item's value ("Value 31 gold"); the keepers' prices are in the market.
+
 ## v283 — an item's value is the middle of the keepers' spread (2026-12-15)
 
-Commit: *(the next version records it; until then, the latest commit that set `VERSION = 283`)*
+Commit: 22826c0
 
 - Keepers' prices are unchanged (they sell for 4 × what they pay), but an item's value is now the middle: half
   what a keeper sells it for, twice what it pays (a Short Sword: value 31, sold for 62, bought for 16). Tooltips
